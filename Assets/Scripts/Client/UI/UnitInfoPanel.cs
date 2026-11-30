@@ -84,10 +84,12 @@ namespace MiniChess.Client.UI
         [Tooltip("스킬 버튼 테두리: 평소 / 지정 중.")]
         [SerializeField] private Color borderColor = new Color(1f, 1f, 1f, 0.12f);
         [SerializeField] private Color activeBorderColor = new Color(0.95f, 0.75f, 0.35f, 1f);
-        [Tooltip("스킬 설명(지정 중인 스킬 버튼 위 말풍선). 비우면 Resources/SkillDescriptionCatalog 를 불러온다.")]
+        [Tooltip("사용할 수 없는 스킬(AP 부족 등, 정보만 보는 유닛의 스킬 포함) 그림에 곱할 색(어둡게).")]
+        [SerializeField] private Color unusableArtColor = new Color(0.45f, 0.45f, 0.45f, 1f);
+        [Tooltip("스킬 설명(지정 중인 스킬 버튼 위 말풍선)과 스킬 그림. 비우면 Resources/SkillDescriptionCatalog 를 불러온다.")]
         [SerializeField] private SkillDescriptionCatalog skillDescriptions;
-        [Tooltip("평타 버튼 폭(스킬 버튼보다 좁게, 아이콘 + \"평타\").")]
-        [SerializeField, Min(0f)] private float attackButtonWidth = 120f;
+        [Tooltip("평타 버튼 폭. 0 이면 스킬 버튼과 같은 폭(템플릿의 LayoutElement).")]
+        [SerializeField, Min(0f)] private float attackButtonWidth;
 
         private GameSession _session;
         private SelectionController _selection;
@@ -319,6 +321,10 @@ namespace MiniChess.Client.UI
 
                 _skillButtons[i].Set(DisplayName(unit, skill.Id, skill.Definition), cost, null,
                     active ? activeColor : usable ? usableColor : unusableColor, active ? activeBorderColor : borderColor);
+
+                float artFocus = 0.5f;
+                Sprite art = skillDescriptions != null ? skillDescriptions.FindIcon(skill.Id, out artFocus) : null;
+                _skillButtons[i].SetArt(art, artFocus, usable || active ? Color.white : unusableArtColor);
             }
 
             RefreshTooltip();
@@ -332,8 +338,9 @@ namespace MiniChess.Client.UI
             _attackButton.transform.SetAsFirstSibling();
             _attackButton.gameObject.SetActive(true);
             var size = _attackButton.GetComponent<LayoutElement>();
-            if (size != null)
+            if (size != null && attackButtonWidth > 0f)
                 size.minWidth = size.preferredWidth = attackButtonWidth;
+            _attackButton.SetArt(null, 0.5f, Color.white);
 
             _attackButton.Button.onClick.AddListener(OnAttackClicked);
             HoverRelay relay = HoverRelay.Attach(_attackButton.gameObject);

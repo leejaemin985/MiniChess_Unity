@@ -22,7 +22,7 @@ namespace MiniChess.Client.UI
     {
         /// <summary>위 정보 바(TopBar 프리팹의 Bar)와 하단 HUD(UnitInfoPanel 프리팹의 Bottom) 높이. 보드 카메라가 그 사이에 보드를 맞춘다.</summary>
         private const float TopBarHeight = 170f;
-        private const float BottomHudHeight = 470f;
+        private const float BottomHudHeight = 628f;
 
         /// <summary>턴 종료 버튼(과 전투 정보 창)의 위쪽 끝. 위 정보 바 바로 아래.</summary>
         private const float EndTurnTop = TopBarHeight + 16f;

@@ -5,9 +5,10 @@ using UnityEngine.UI;
 namespace MiniChess.Client.UI
 {
     /// <summary>
-    /// 하단 패널의 스킬 버튼 하나(프리팹 템플릿): 짧은 스킬 이름과 비용(◆ 3). 상세 설명은 마우스를 올리면 말풍선으로 본다.
+    /// 하단 패널의 스킬 버튼 하나(프리팹 템플릿): 위쪽 그림 영역, 짧은 스킬 이름과 비용(◆ 3). 상세 설명은 마우스를 올리면 말풍선으로 본다.
     /// 모양은 프리팹에서 자유롭게 바꾸고, 아래 참조만 유지하면 된다.
-    /// 아이콘은 스킬 아이콘이 정해지기 전까지 비어 있을 수 있다(비면 숨김).
+    ///   - 그림(art): 스킬 그림을 그림 영역에 꽉 채워 그린다(넘치는 쪽은 자름). 그림이 없는 스킬은 숨긴다.
+    ///   - 아이콘(icon): 그림 영역 가운데의 작은 기호(평타의 칼 등). 비면 숨긴다.
     /// </summary>
     public class SkillButtonView : MonoBehaviour
     {
@@ -16,6 +17,8 @@ namespace MiniChess.Client.UI
         [SerializeField] private Image background;
         [Tooltip("지정 중이면 강조색으로 칠할 테두리. 비워도 된다.")]
         [SerializeField] private Image frame;
+        [Tooltip("그림 영역을 꽉 채우는 스킬 그림. 비워도 된다.")]
+        [SerializeField] private CoverImage art;
         [SerializeField] private Image icon;
         [SerializeField] private TMP_Text nameText;
         [SerializeField] private TMP_Text costText;
@@ -36,6 +39,17 @@ namespace MiniChess.Client.UI
                 icon.sprite = iconSprite;
                 icon.gameObject.SetActive(iconSprite != null);
             }
+        }
+
+        /// <summary>스킬 그림. focus 는 보일 세로 위치(0 = 아래, 0.5 = 가운데, 1 = 위), tint 는 곱할 색(사용 불가면 어둡게). sprite 가 null 이면 숨긴다.</summary>
+        public void SetArt(Sprite sprite, float focus, Color tint)
+        {
+            if (art == null)
+                return;
+
+            art.gameObject.SetActive(sprite != null);
+            if (sprite != null)
+                art.Set(sprite, focus, tint);
         }
     }
 }
