@@ -95,22 +95,11 @@ namespace MiniChess.Client.Visuals
             _offSocket = GetSocket(weapon.OffHand);
         }
 
-        /// <summary>
-        /// 지금 따라갈 세기: 전환 중이면 들어가는 상태, 아니면 지금 상태에서 무기가 정한 값.
-        /// 진행 프레임은 클립 길이로 구한다(상태 길이는 Animator 속도를 타서 멈추면 무한대가 된다). 반복 상태(대기)는 한 바퀴 안의 프레임이다.
-        /// </summary>
+        /// <summary>지금 따라갈 세기: 전환 중이면 들어가는 상태, 아니면 지금 상태의 진행 프레임에서 무기가 정한 값.</summary>
         private float GetTargetWeight()
         {
-            bool next = _animator.IsInTransition(0);
-            AnimatorStateInfo state = next ? _animator.GetNextAnimatorStateInfo(0) : _animator.GetCurrentAnimatorStateInfo(0);
-            if (next)
-                _animator.GetNextAnimatorClipInfo(0, _clips);
-            else
-                _animator.GetCurrentAnimatorClipInfo(0, _clips);
-
-            float clipLength = _clips.Count > 0 ? _clips[0].clip.length : 0f;
-            float progress = state.loop ? Mathf.Repeat(state.normalizedTime, 1f) : state.normalizedTime;
-            return weapon.GetOffHandWeight(state.shortNameHash, progress * clipLength * OffHandRelease.FrameRate);
+            CharacterWeapon.GetStateFrame(_animator, _clips, out int stateHash, out float frame);
+            return weapon.GetOffHandWeight(stateHash, frame);
         }
 
         private void LateUpdate()
