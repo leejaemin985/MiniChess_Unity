@@ -144,6 +144,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   hand: 0
   offHandGrip: {fileID: 4462628046226843125}
+  offHandReleases:
+  - state: 3
+    from: 0
+    to: -1
+    blend: 0
+  - state: 4
+    from: 0
+    to: -1
+    blend: 0
 --- !u!114 &2741958306127450001
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -154,8 +163,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 01f0111fb7ce4935a1c64d6e51e2b961, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
+  m_Name: 
+  m_EditorClassIdentifier: 
   bladeBase: {fileID: 2741958306127450012}
   bladeTip: {fileID: 2741958306127450022}
   material: {fileID: 2100000, guid: 7b3e9d2a41c84f5e9a0d6c1b2e3f4a51, type: 2}

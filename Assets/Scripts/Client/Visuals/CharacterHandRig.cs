@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace MiniChess.Client.Visuals
@@ -8,16 +9,12 @@ namespace MiniChess.Client.Visuals
     ///   - 무기는 CharacterWeapon.Hand 쪽 소켓의 자식이다. 반대손은 무기의 OffHandGrip 에 그 손의 소켓이 겹치도록 2본 IK(위팔-아래팔-손)로 잡는다.
     ///   - IK 는 애니메이션이 뼈를 쓴 뒤(LateUpdate) 같은 프레임에 풀어서 빠른 동작에서도 손이 무기에서 밀리지 않는다.
     ///     팔꿈치는 애니메이션이 굽힌 방향을 그대로 쓴다.
-    ///   - 세기(0~1)는 재생 중인 클립의 OffHandIK 커브(Animator float 파라미터)가 정한다. 클립마다 들어 있으므로 캐릭터별(오버라이드 클립)·구간별로 다를 수 있다.
-    ///     커브가 없는 클립이면 파라미터가 기본값(-1, 음수)으로 돌아오고, 그때는 Animator 상태의 OffHandIKState 값을 쓴다. 어느 쪽이든 여기서 부드럽게 따라간다.
+    ///   - 세기(0~1)는 무기의 동작별 떼는 구간(CharacterWeapon.GetOffHandWeight)이 정한다. 지금 Animator 상태(전환 중이면 들어가는 상태)와
+    ///     그 상태의 진행 프레임으로 고르며, 구간 밖이면 양손으로 쥔다. 상태가 바뀔 때 튀지 않게 여기서 부드럽게 따라간다.
     /// </summary>
     [RequireComponent(typeof(Animator))]
     public class CharacterHandRig : MonoBehaviour
     {
-        /// <summary>클립 커브로 반대손 IK 세기를 넣는 Animator float 파라미터(기본값 -1 = 커브 없음).</summary>
-        public const string OffHandIKParameter = "OffHandIK";
-        private static readonly int OffHandIKId = Animator.StringToHash(OffHandIKParameter);
-
         /// <summary>손바닥 지점: 중지 뿌리 쪽으로 이만큼(손 뼈 → 중지 뿌리 대비).</summary>
         private const float PalmRatio = 0.8f;
         private const float Epsilon = 0.0001f;
@@ -28,14 +25,13 @@ namespace MiniChess.Client.Visuals
         [Tooltip("반대손 IK 세기가 목표값을 따라가는 속도(초당).")]
         [SerializeField, Min(0f)] private float blendSpeed = 8f;
 
+        private readonly List<AnimatorClipInfo> _clips = new List<AnimatorClipInfo>();
         private Animator _animator;
-        private bool _hasCurve;
         private Transform _upper;
         private Transform _lower;
         private Transform _hand;
         private Transform _offSocket;
         private float _weight;
-        private float _targetWeight;
 
         public CharacterWeapon Weapon => weapon;
 
@@ -47,12 +43,6 @@ namespace MiniChess.Client.Visuals
             rightSocket = right;
             leftSocket = left;
             weapon = equipped;
-        }
-
-        /// <summary>반대손 IK 목표 세기(0~1, 재생 중인 클립에 OffHandIK 커브가 없을 때 쓰는 값). 한손 무기거나 무기가 없으면 무시된다.</summary>
-        public void SetOffHandWeight(float target)
-        {
-            _targetWeight = Mathf.Clamp01(target);
         }
 
         /// <summary>
@@ -103,22 +93,24 @@ namespace MiniChess.Client.Visuals
             _lower = _animator.GetBoneTransform(right ? HumanBodyBones.RightLowerArm : HumanBodyBones.LeftLowerArm);
             _hand = _animator.GetBoneTransform(right ? HumanBodyBones.RightHand : HumanBodyBones.LeftHand);
             _offSocket = GetSocket(weapon.OffHand);
-
-            foreach (AnimatorControllerParameter parameter in _animator.parameters)
-            {
-                if (parameter.nameHash == OffHandIKId && parameter.type == AnimatorControllerParameterType.Float)
-                    _hasCurve = true;
-            }
         }
 
-        /// <summary>지금 따라갈 세기: 클립 커브가 있으면(0 이상) 그 값, 없으면 상태 값.</summary>
+        /// <summary>
+        /// 지금 따라갈 세기: 전환 중이면 들어가는 상태, 아니면 지금 상태에서 무기가 정한 값.
+        /// 진행 프레임은 클립 길이로 구한다(상태 길이는 Animator 속도를 타서 멈추면 무한대가 된다). 반복 상태(대기)는 한 바퀴 안의 프레임이다.
+        /// </summary>
         private float GetTargetWeight()
         {
-            if (!_hasCurve)
-                return _targetWeight;
+            bool next = _animator.IsInTransition(0);
+            AnimatorStateInfo state = next ? _animator.GetNextAnimatorStateInfo(0) : _animator.GetCurrentAnimatorStateInfo(0);
+            if (next)
+                _animator.GetNextAnimatorClipInfo(0, _clips);
+            else
+                _animator.GetCurrentAnimatorClipInfo(0, _clips);
 
-            float curve = _animator.GetFloat(OffHandIKId);
-            return curve >= 0f ? Mathf.Clamp01(curve) : _targetWeight;
+            float clipLength = _clips.Count > 0 ? _clips[0].clip.length : 0f;
+            float progress = state.loop ? Mathf.Repeat(state.normalizedTime, 1f) : state.normalizedTime;
+            return weapon.GetOffHandWeight(state.shortNameHash, progress * clipLength * OffHandRelease.FrameRate);
         }
 
         private void LateUpdate()
