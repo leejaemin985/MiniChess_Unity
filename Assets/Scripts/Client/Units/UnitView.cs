@@ -12,7 +12,7 @@ namespace MiniChess.Client.Units
     /// 유닛 하나의 표시(몸체 + 발밑 팀 고리 + 머리 위 작은 얼굴, HP 바, 상태 아이콘, 실드가 있으면 몸을 감싸는 공용 실드 막). 몸체는 캐릭터 모델 프리팹이 있으면 그것을, 없으면 캡슐을 쓴다(UnitBody).
     /// 이름과 정확한 HP 숫자는 머리 위에 띄우지 않고 하단 유닛 카드에서 본다.
     /// 모델 몸체는 팀 색을 칠하지 않으므로 팀은 발밑 고리로 구분하고, 이번 턴 행동을 마치면 고리를 어둡게 한다. 몸체는 처음에 상대 진영 쪽(facingYaw)을 보고,
-    /// 평타/스킬을 쓰거나(FaceTowards) 걸어서 이동하면 그 방향으로 부드럽게 틀어 그대로 유지한다.
+    /// 평타/스킬을 쓰면(FaceTowards) 시전 방향으로 부드럽게 틀어 그대로 유지한다(이동으로는 방향을 바꾸지 않는다).
     /// 얼굴은 시각 데이터가 있을 때만 몸체 위에 띄운다. 코어 Unit 을 읽기만 하며, Sync 로 상태를 그대로 반영한다.
     /// 상태 표시 데이터에 몸체 머티리얼이 있는 상태(봉인 등)에 걸려 있으면 몸체 머티리얼을 그것으로 바꾼다.
     /// </summary>
@@ -86,9 +86,6 @@ namespace MiniChess.Client.Units
         private float _moveDuration;
         /// <summary>경로 전체에 감속을 거는지(돌진). 아니면 일정한 속도로 칸을 지난다.</summary>
         private bool _moveEaseOut;
-        /// <summary>경로 구간마다 가는 방향으로 몸을 트는지(걸어서 이동). _moveFacedSegment 는 마지막으로 방향을 맞춘 구간.</summary>
-        private bool _moveFaceDirection;
-        private int _moveFacedSegment;
         /// <summary>몸체 모델의 원래 회전(프리팹). 방향(yaw)은 그 위에 곱한다.</summary>
         private Quaternion _bodyBaseRotation;
         /// <summary>몸체가 보는 방향(도, 0 = +z)과 도는 중인 구간(시작 → 목표, 시작 시각).</summary>
@@ -339,10 +336,9 @@ namespace MiniChess.Client.Units
         /// 지금 자리에서 cells(거치는 칸들의 월드 위치, 마지막이 도착 칸)를 차례로 지나 duration 초 동안 옮긴다. Sync 전에 호출한다.
         /// easeOut 이면 경로 전체에 감속을 건다(돌진, 밀려남), 아니면 일정한 속도로 지난다(일반 이동).
         /// delay 초 동안은 제자리에 있다가 출발한다(밀려남을 타격 시점에 맞출 때).
-        /// faceDirection 이면 구간(칸)마다 가는 방향으로 몸을 틀고, 도착한 뒤에도 그 방향을 유지한다(걸어서 이동).
         /// 끝나면 경로 끝(마지막 칸)에 둔다. 이 연출 없이 Sync 하면 바로 옮겨진다(워프 등).
         /// </summary>
-        public void BeginMove(IReadOnlyList<Vector3> cells, float duration, bool easeOut, float delay = 0f, bool faceDirection = false)
+        public void BeginMove(IReadOnlyList<Vector3> cells, float duration, bool easeOut, float delay = 0f)
         {
             if (!gameObject.activeInHierarchy || duration <= 0f || cells == null || cells.Count == 0)
                 return;
@@ -353,8 +349,6 @@ namespace MiniChess.Client.Units
             _moveStart = Time.time + delay;
             _moveDuration = duration;
             _moveEaseOut = easeOut;
-            _moveFaceDirection = faceDirection;
-            _moveFacedSegment = -1;
         }
 
         /// <summary>
@@ -452,13 +446,6 @@ namespace MiniChess.Client.Units
             float scaled = t * (_movePath.Count - 1);
             int segment = Mathf.Min((int)scaled, _movePath.Count - 2);
             transform.localPosition = Vector3.Lerp(_movePath[segment], _movePath[segment + 1], scaled - segment);
-
-            // 걸어서 이동: 새 구간에 들어서면 그 구간 방향으로 몸을 튼다(출발 대기 중에는 틀지 않는다).
-            if (_moveFaceDirection && segment != _moveFacedSegment && Time.time >= _moveStart)
-            {
-                _moveFacedSegment = segment;
-                TurnToDirection(_movePath[segment + 1] - _movePath[segment]);
-            }
         }
 
         private void UpdatePortal()

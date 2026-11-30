@@ -97,7 +97,7 @@ namespace MiniChess.Client.Units
         /// <summary>
         /// 유닛을 지금 자리에서 cells(거치는 칸, 마지막이 도착 칸)를 차례로 지나 옮긴다. Sync 전에 호출한다.
         /// 돌진은 칸 수와 상관없이 dashDuration 동안 감속하며 그동안 무기 궤적을 끄고, 밀려남/당겨짐은 knockbackDelay 뒤 칸마다 knockbackCellDuration 으로 감속하며 미끄러진다.
-        /// 그 밖(일반 이동)은 칸마다 moveCellDuration 의 일정한 속도로 지나며, 칸마다 가는 방향으로 몸을 튼다.
+        /// 그 밖(일반 이동)은 칸마다 moveCellDuration 의 일정한 속도로 지난다. 이동으로는 몸 방향을 바꾸지 않는다.
         /// </summary>
         public void PlayMove(int unitId, IReadOnlyList<Position> cells, UnitMoveStyle style)
         {
@@ -119,7 +119,7 @@ namespace MiniChess.Client.Units
                     view.BeginMove(_movePoints, knockbackCellDuration * cells.Count, easeOut: true, knockbackDelay);
                     break;
                 default:
-                    view.BeginMove(_movePoints, moveCellDuration * cells.Count, easeOut: false, faceDirection: true);
+                    view.BeginMove(_movePoints, moveCellDuration * cells.Count, easeOut: false);
                     break;
             }
         }
