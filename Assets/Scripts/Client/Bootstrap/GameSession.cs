@@ -896,6 +896,7 @@ namespace MiniChess.Client.Bootstrap
         ///     Hit 이벤트가 없는 스킬은 지금처럼 PlayEvents 에서 바로 모션과 이펙트를 함께 재생한다.
         ///     조준하는 투사체(장거리 조준)가 있는 스킬은 모션과 함께 투사체를 먼저 쏘고, 명중까지 걸리는 시간을 타격 시점으로 쓴다.
         ///     연속 베기는 모션과 함께 대상 위들을 거쳐 착지 칸으로 순간이동하는 연출을 시작하고, 착지 시간을 타격 시점으로 쓴다(PlayChainStrikeTravel).
+        ///   - 모션을 시작할 때 시전 방향으로 몸을 튼다(평타: 맞는 유닛/장애물 칸, 스킬: 첫 지정 칸). 도는 시간이 짧아 타격 전에 다 돈다.
         /// </summary>
         private float PlayActionStart(IReadOnlyList<GameEvent> events)
         {
@@ -905,6 +906,7 @@ namespace MiniChess.Client.Bootstrap
                 int actorId;
                 UnitAction action;
                 float? hitTime;
+                Vector3? facePoint = null;
                 switch (gameEvent)
                 {
                     case UnitAttackedEvent attacked:
@@ -912,7 +914,10 @@ namespace MiniChess.Client.Bootstrap
                         action = UnitAction.Attack;
                         hitTime = unitsView.GetHitTime(actorId, action) ?? defaultHitDelay;
                         if (unitsView.TryGetView(attacked.TargetId, out UnitView target))
+                        {
+                            facePoint = target.transform.position;
                             hitTime += LaunchBasicAttackProjectile(actorId, target.transform.position, hitTime.Value);
+                        }
                         ShowActionIcon(actorId, characterVisuals?.BasicAttackIcon);
                         break;
                     case ObstacleHitEvent hit:
@@ -920,12 +925,16 @@ namespace MiniChess.Client.Bootstrap
                         action = UnitAction.Attack;
                         hitTime = unitsView.GetHitTime(actorId, action) ?? defaultHitDelay;
                         if (Coordinates != null)
-                            hitTime += LaunchBasicAttackProjectile(actorId, Coordinates.ToWorld(hit.Position), hitTime.Value);
+                        {
+                            facePoint = Coordinates.ToWorld(hit.Position);
+                            hitTime += LaunchBasicAttackProjectile(actorId, facePoint.Value, hitTime.Value);
+                        }
                         ShowActionIcon(actorId, characterVisuals?.BasicAttackIcon);
                         break;
                     case SkillUsedEvent used:
                         actorId = used.CasterId;
                         action = GetSkillAction(used.CasterId, used.SkillId);
+                        facePoint = GetSkillFacePoint(used);
                         hitTime = unitsView.GetHitTime(actorId, action);
                         if (State.Skills.Find(used.SkillId)?.Targeting is ChainStrikeTargeting)
                         {
@@ -948,12 +957,26 @@ namespace MiniChess.Client.Bootstrap
                         continue;
                 }
 
+                if (facePoint.HasValue)
+                    unitsView.FaceTowards(actorId, facePoint.Value);
                 unitsView.PlayAction(actorId, action);
                 if (hitDelay <= 0f)
                     hitDelay = Mathf.Max(hitTime.Value, Mathf.Epsilon);
             }
 
             return hitDelay;
+        }
+
+        /// <summary>
+        /// 스킬 시전 방향: 첫 지정 칸(대상 유닛, 설치 칸, 돌진 칸, 연속 베기의 첫 대상 등). 자기 칸이면 UnitView 가 돌지 않는다.
+        /// 지정 칸이 숨겨진 스킬(상대의 덫/포격)은 null 이라 돌지 않는다(방향으로 위치가 드러나지 않게).
+        /// </summary>
+        private Vector3? GetSkillFacePoint(SkillUsedEvent used)
+        {
+            if (Coordinates == null || used.Targets == null || used.Targets.Count == 0)
+                return null;
+
+            return Coordinates.ToWorld(used.Targets[0]);
         }
 
         /// <summary>
@@ -1055,6 +1078,8 @@ namespace MiniChess.Client.Bootstrap
                         // 스킬 클립에 Hit 이벤트가 있으면 모션, 아이콘, 손 시전 이펙트는 PlayActionStart 가 타격 시점보다 먼저 시작했다.
                         if (!_startedSkills.Remove(used))
                         {
+                            if (GetSkillFacePoint(used) is Vector3 facePoint)
+                                unitsView.FaceTowards(used.CasterId, facePoint);
                             unitsView.PlayAction(used.CasterId, GetSkillAction(used.CasterId, used.SkillId));
                             ShowActionIcon(used.CasterId, characterVisuals?.SkillCastIcon);
                             skillEffectsView.PlayHandCast(used.CasterId, used.SkillId);

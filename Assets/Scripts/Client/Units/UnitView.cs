@@ -11,7 +11,8 @@ namespace MiniChess.Client.Units
     /// <summary>
     /// 유닛 하나의 표시(몸체 + 발밑 팀 고리 + 머리 위 작은 얼굴, HP 바, 상태 아이콘, 실드가 있으면 몸을 감싸는 공용 실드 막). 몸체는 캐릭터 모델 프리팹이 있으면 그것을, 없으면 캡슐을 쓴다(UnitBody).
     /// 이름과 정확한 HP 숫자는 머리 위에 띄우지 않고 하단 유닛 카드에서 본다.
-    /// 모델 몸체는 팀 색을 칠하지 않으므로 팀은 발밑 고리로 구분하고, 이번 턴 행동을 마치면 고리를 어둡게 한다. 몸체는 상대 진영 쪽(facingYaw)을 본다.
+    /// 모델 몸체는 팀 색을 칠하지 않으므로 팀은 발밑 고리로 구분하고, 이번 턴 행동을 마치면 고리를 어둡게 한다. 몸체는 처음에 상대 진영 쪽(facingYaw)을 보고,
+    /// 평타/스킬을 쓰거나(FaceTowards) 걸어서 이동하면 그 방향으로 부드럽게 틀어 그대로 유지한다.
     /// 얼굴은 시각 데이터가 있을 때만 몸체 위에 띄운다. 코어 Unit 을 읽기만 하며, Sync 로 상태를 그대로 반영한다.
     /// 상태 표시 데이터에 몸체 머티리얼이 있는 상태(봉인 등)에 걸려 있으면 몸체 머티리얼을 그것으로 바꾼다.
     /// </summary>
@@ -41,6 +42,8 @@ namespace MiniChess.Client.Units
         /// <summary>관문 이동에서 가라앉는 깊이(몸 높이보다 조금 깊게)와 가장 작아지는 크기.</summary>
         private const float PortalDepth = 1.2f;
         private const float PortalMinScale = 0.35f;
+        /// <summary>몸체가 새 방향으로 도는 시간(초). 짧은 쪽으로 감속하며 돈다.</summary>
+        private const float TurnTime = 0.15f;
         /// <summary>발밑 팀 색 고리(Resources, MiniChess/GlowMarker)와 지름(월드).</summary>
         private const string TeamRingPath = "Materials/TeamRing";
         private const float TeamRingSize = 0.8f;
@@ -83,6 +86,17 @@ namespace MiniChess.Client.Units
         private float _moveDuration;
         /// <summary>경로 전체에 감속을 거는지(돌진). 아니면 일정한 속도로 칸을 지난다.</summary>
         private bool _moveEaseOut;
+        /// <summary>경로 구간마다 가는 방향으로 몸을 트는지(걸어서 이동). _moveFacedSegment 는 마지막으로 방향을 맞춘 구간.</summary>
+        private bool _moveFaceDirection;
+        private int _moveFacedSegment;
+        /// <summary>몸체 모델의 원래 회전(프리팹). 방향(yaw)은 그 위에 곱한다.</summary>
+        private Quaternion _bodyBaseRotation;
+        /// <summary>몸체가 보는 방향(도, 0 = +z)과 도는 중인 구간(시작 → 목표, 시작 시각).</summary>
+        private float _yaw;
+        private float _turnFrom;
+        private float _turnTo;
+        private float _turnStart;
+        private bool _turning;
         /// <summary>관문 이동 중인지(출발 칸으로 가라앉았다가 도착 칸에서 솟아오름). 이동 중이면 Sync 가 자리를 바로 옮기지 않는다.</summary>
         private bool _portal;
         private Vector3 _portalFrom;
@@ -124,7 +138,8 @@ namespace MiniChess.Client.Units
             view._statusVisuals = statusVisuals;
             float scale = unit.IsSummon ? SummonScale : 1f;
             view._body = UnitBody.Create(root.transform, bodyPrefab, BodyHeight, BodyWidth, scale);
-            view._body.transform.localRotation = Quaternion.Euler(0f, facingYaw, 0f) * view._body.transform.localRotation;
+            view._bodyBaseRotation = view._body.transform.localRotation;
+            view.ApplyYaw(facingYaw);
             view.CreateTeamRing();
             view.CreateSharedShield(scale);
             view._pickBodyTop = BodyHeight * scale;
@@ -324,9 +339,10 @@ namespace MiniChess.Client.Units
         /// 지금 자리에서 cells(거치는 칸들의 월드 위치, 마지막이 도착 칸)를 차례로 지나 duration 초 동안 옮긴다. Sync 전에 호출한다.
         /// easeOut 이면 경로 전체에 감속을 건다(돌진, 밀려남), 아니면 일정한 속도로 지난다(일반 이동).
         /// delay 초 동안은 제자리에 있다가 출발한다(밀려남을 타격 시점에 맞출 때).
+        /// faceDirection 이면 구간(칸)마다 가는 방향으로 몸을 틀고, 도착한 뒤에도 그 방향을 유지한다(걸어서 이동).
         /// 끝나면 경로 끝(마지막 칸)에 둔다. 이 연출 없이 Sync 하면 바로 옮겨진다(워프 등).
         /// </summary>
-        public void BeginMove(IReadOnlyList<Vector3> cells, float duration, bool easeOut, float delay = 0f)
+        public void BeginMove(IReadOnlyList<Vector3> cells, float duration, bool easeOut, float delay = 0f, bool faceDirection = false)
         {
             if (!gameObject.activeInHierarchy || duration <= 0f || cells == null || cells.Count == 0)
                 return;
@@ -337,6 +353,48 @@ namespace MiniChess.Client.Units
             _moveStart = Time.time + delay;
             _moveDuration = duration;
             _moveEaseOut = easeOut;
+            _moveFaceDirection = faceDirection;
+            _moveFacedSegment = -1;
+        }
+
+        /// <summary>
+        /// 몸체를 worldPoint(대상 칸 중심 등) 쪽으로 돌린다(TurnTime 동안 짧은 쪽으로 감속). 돈 방향은 다음에 돌 때까지 유지한다.
+        /// 거의 같은 자리(자기 칸)면 돌지 않는다.
+        /// </summary>
+        public void FaceTowards(Vector3 worldPoint)
+        {
+            TurnToDirection(transform.InverseTransformDirection(worldPoint - transform.position));
+        }
+
+        /// <summary>localDirection(이 오브젝트 기준, 수평 성분만 씀) 쪽으로 돌기 시작한다. 길이가 거의 0 이면 무시.</summary>
+        private void TurnToDirection(Vector3 localDirection)
+        {
+            localDirection.y = 0f;
+            if (localDirection.sqrMagnitude < 0.0001f)
+                return;
+
+            float target = Mathf.Atan2(localDirection.x, localDirection.z) * Mathf.Rad2Deg;
+            _turnFrom = _yaw;
+            _turnTo = _yaw + Mathf.DeltaAngle(_yaw, target);
+            _turnStart = Time.time;
+            _turning = true;
+        }
+
+        private void UpdateTurn()
+        {
+            if (!_turning)
+                return;
+
+            float t = Mathf.Clamp01((Time.time - _turnStart) / TurnTime);
+            ApplyYaw(Mathf.Lerp(_turnFrom, _turnTo, 1f - (1f - t) * (1f - t)));
+            if (t >= 1f)
+                _turning = false;
+        }
+
+        private void ApplyYaw(float yaw)
+        {
+            _yaw = yaw;
+            _body.transform.localRotation = Quaternion.Euler(0f, yaw, 0f) * _bodyBaseRotation;
         }
 
         /// <summary>몸체가 쥔 무기의 궤적(WeaponTrail)을 seconds 초 동안 끄고 남은 궤적을 지운다(돌진 등 몸 전체가 빠르게 움직일 때).</summary>
@@ -367,6 +425,8 @@ namespace MiniChess.Client.Units
 
         private void Update()
         {
+            UpdateTurn();
+
             if (_portal)
             {
                 UpdatePortal();
@@ -392,6 +452,13 @@ namespace MiniChess.Client.Units
             float scaled = t * (_movePath.Count - 1);
             int segment = Mathf.Min((int)scaled, _movePath.Count - 2);
             transform.localPosition = Vector3.Lerp(_movePath[segment], _movePath[segment + 1], scaled - segment);
+
+            // 걸어서 이동: 새 구간에 들어서면 그 구간 방향으로 몸을 튼다(출발 대기 중에는 틀지 않는다).
+            if (_moveFaceDirection && segment != _moveFacedSegment && Time.time >= _moveStart)
+            {
+                _moveFacedSegment = segment;
+                TurnToDirection(_movePath[segment + 1] - _movePath[segment]);
+            }
         }
 
         private void UpdatePortal()
