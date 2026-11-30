@@ -102,8 +102,11 @@ namespace MiniChess.Client.Visuals.Effects
             return TravelTime > 0f ? TravelTime : (hit - launch).magnitude / speed;
         }
 
-        /// <summary>from → to 로 Place 했을 때 명중까지 걸리는 시간(초, 발사 전 대기 + 날아가는 시간).</summary>
-        public float GetArrivalTime(Vector3 from, Vector3 to) => LaunchDelay + GetFlightTime(from, to);
+        /// <summary>도착(impact 재생)부터 타격 결과(상태 반영, 피해 숫자)를 보일 때까지의 시간(초). 명중 연출 도중에 결과를 보이는 이펙트(정화 연소 등)가 바꾼다.</summary>
+        protected virtual float ResultDelay => 0f;
+
+        /// <summary>from → to 로 Place 했을 때 타격 결과를 보일 때까지 걸리는 시간(초, 발사 전 대기 + 날아가는 시간 + 결과 지연).</summary>
+        public float GetArrivalTime(Vector3 from, Vector3 to) => LaunchDelay + GetFlightTime(from, to) + ResultDelay;
 
         /// <param name="from">시전자 칸 윗면 중심(월드).</param>
         /// <param name="to">대상 칸 윗면 중심(월드).</param>

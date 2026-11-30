@@ -185,8 +185,8 @@ MonoBehaviour:
   - skillId: INQUISITOR_PURIFY
     prefab: {fileID: 0}
     castEffect: {fileID: 0}
-    hitEffect: {fileID: 8441192223872104837, guid: e49bb265fca47b44597832cf586db78f, type: 3}
-    projectileEffect: {fileID: 0}
+    hitEffect: {fileID: 0}
+    projectileEffect: {fileID: 8441192223872104837, guid: e49bb265fca47b44597832cf586db78f, type: 3}
     pathEffect: {fileID: 0}
     travelEffect: {fileID: 0}
     strikeEffect: {fileID: 0}
