@@ -13,7 +13,7 @@
 
 애셋 작업 흐름: `../MiniChess_EffectTest`에서 필요한 애셋을 테스트·커스터마이즈한 뒤, 결과와 필요한 의존성만 실 클라이언트 `MiniChess_unity`로 복사한다. EffectTest는 실 클라이언트가 아니다.
 
-AP/HP 토큰은 EffectTest의 Dragon을 기반으로 한 `Resources/Tokens/Materials/M_Token_AP.mat`, `M_Token_HP.mat`을 각각 사용한다. 본체와 프레넬 색은 HUD와 같은 AP 라벤더 `#B99CFF`, HP 연두 `(0.4, 0.8, 0.5, 1)`이다. 셰이더는 `Art/Tokens/Shaders/TokenDistortion.shader` (`MiniChess/Tokens/Distortion`), 노멀/높이 텍스처는 `Art/Tokens/Textures/`, 메시는 `Resources/Tokens/Meshes/SM_TokenGem.asset`, 커스텀 Inspector는 `Scripts/Client/Editor/TokenDistortionShaderGUI.cs`에 둔다. 토큰 메시/생성기에 UV0 및 흰 정점 색을 추가했고 URP의 Opaque Texture도 활성화했다. 원래 공용 머티리얼은 HP 전용으로 이름을 바꾸고 GUID를 유지했으며, AP 전용 머티리얼은 새 GUID로 분리했다.
+AP/HP 토큰 프리팹은 `Resources/Tokens/Materials/TokenGlass_AP.mat`, `TokenGlass_HP.mat`을 각각 사용한다. URP/Lit 기반의 투명 유리 재질이며 AP는 보라색, HP는 연두색이고 Emission의 HDR Intensity로 발광 밝기를 조절한다. 메시는 `Resources/Tokens/Meshes/SM_TokenGem.asset`이다. 이전 Dragon 기반 `M_Token_AP/HP`, 전용 TokenDistortion 셰이더, Inspector 코드, 전용 노멀/높이 텍스처는 미사용 상태를 확인한 뒤 제거했다.
 
 토큰은 `Resources/Tokens/Prefabs/P_Token_HP.prefab`, `P_Token_AP.prefab`으로 분리했다. `TokensView`는 종류에 맞는 프리팹을 Resources에서 불러와 보드 좌표에 Instantiate하고, 코어 상태가 바뀌면 제거/교체한다. Inspector의 hpPrefab/apPrefab으로 별도 프리팹을 지정할 수도 있다. 메시·전용 머티리얼·크기·높이는 각 프리팹의 Gem에서 편집한다. 루트의 `TokenView`가 Gem을 회전/부유시키며, 속도·진폭도 프리팹별로 저장한다. HP/AP 떠 있는 텍스트와 관련 TMP·Billboard·테두리 설정은 제거했다.
 
