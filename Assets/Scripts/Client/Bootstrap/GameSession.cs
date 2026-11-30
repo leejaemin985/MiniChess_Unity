@@ -814,7 +814,7 @@ namespace MiniChess.Client.Bootstrap
             if (hitDelay <= 0f)
             {
                 PlayEventsSafely(events);
-                apply();
+                ApplySafely(apply);
                 return;
             }
 
@@ -830,8 +830,11 @@ namespace MiniChess.Client.Bootstrap
             _presentRoutine = null;
             PlayEventsSafely(events);
             _presenting = false;
-            apply();
-            if (_presentQueue.Count > 0)
+            ApplySafely(apply);
+
+            // 꺼낸 갱신이 바로 끝나는 것(이동, 턴 종료 등)이면 다음 것도 이어서 꺼낸다. 하나만 꺼내면 나머지가 남은 채 연출이 끝난 것으로 보여,
+            // 새로 온 갱신이 먼저 재생되고 남은 것이 나중에 더 오래된 상태로 화면을 덮는다. 다시 타격을 기다리면 그 연출이 끝날 때 이어서 비운다.
+            while (!_presenting && _presentQueue.Count > 0)
                 _presentQueue.Dequeue()();
         }
 
@@ -844,6 +847,19 @@ namespace MiniChess.Client.Bootstrap
             try
             {
                 PlayEvents(events);
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+            }
+        }
+
+        /// <summary>상태 반영이 예외로 끊겨도 대기 중인 갱신은 이어서 처리되게 한다(PlayEventsSafely 와 같은 이유).</summary>
+        private static void ApplySafely(Action apply)
+        {
+            try
+            {
+                apply();
             }
             catch (Exception e)
             {
