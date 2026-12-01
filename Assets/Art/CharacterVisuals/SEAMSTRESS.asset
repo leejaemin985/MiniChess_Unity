@@ -13,12 +13,15 @@ MonoBehaviour:
   m_Name: SEAMSTRESS
   m_EditorClassIdentifier: 
   characterId: SEAMSTRESS
+  displayName: "\uC7AC\uBD09\uC0AC"
+  tagline: "\uC2E4\uB85C \uAE38\uC744 \uC787\uACE0 \uB9C9\uC544\uC694"
   illustration: {fileID: 21300000, guid: 79206c58778e13040b2a5f4285eda08e, type: 3}
   faceCenter: {x: 0.4875, y: 0.72291666}
   faceSize: 0.28
   bodyPrefab: {fileID: 7119488382743732208, guid: 59d783c6ecc0b384996d13d3181e4dfb, type: 3}
   animatorController: {fileID: 22100000, guid: 576337f80e50b7e45817c256b14c4bac, type: 2}
   weaponPrefab: {fileID: 2124514505393277440, guid: 598b8a9c379b9d548a5c786ce492ad3f, type: 3}
+  offHandWeaponPrefab: {fileID: 0}
   companions: []
   installStance:
     enabled: 0
@@ -30,9 +33,12 @@ MonoBehaviour:
     deployEulerAngles: {x: 0, y: 0, z: 0}
     bodyPosition: {x: 0, y: 0, z: 0}
     bodyYaw: 0
+  basicAttackEffect: {fileID: 0}
+  basicAttackProjectile: {fileID: 0}
   summonBodyMaterial: {fileID: 0}
   summonAura: {fileID: 0}
   summonSpawnEffect: {fileID: 0}
   summonAppearDelay: 0.25
   summonAppearTime: 0.35
   summonVanishEffect: {fileID: 0}
+  summonBasicAttackEffect: {fileID: 0}

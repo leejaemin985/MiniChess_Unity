@@ -47,6 +47,12 @@ namespace MiniChess.Client.Visuals
     public class CharacterVisual : ScriptableObject
     {
         [SerializeField, CoreCharacterId] private string characterId;
+
+        [Tooltip("캐릭터 선택 화면에 보일 짧은 이름(예: 화학자). 비우면 코어 캐릭터 이름.")]
+        [SerializeField] private string displayName;
+        [Tooltip("캐릭터 선택 화면에서 이름 아래 보일 한 줄 소개.")]
+        [SerializeField] private string tagline;
+
         [SerializeField] private Sprite illustration;
 
         [Tooltip("얼굴 중심. 일러스트 기준 0~1, 왼쪽 아래가 (0, 0).")]
@@ -92,7 +98,15 @@ namespace MiniChess.Client.Visuals
         [NonSerialized] private Sprite _faceSprite;
 
         public string CharacterId => characterId;
+
+        /// <summary>짧은 이름. 비어 있으면 null(코어 이름을 쓴다).</summary>
+        public string DisplayName => string.IsNullOrWhiteSpace(displayName) ? null : displayName;
+
+        public string Tagline => tagline;
         public Sprite Illustration => illustration;
+
+        /// <summary>얼굴 중심(일러스트 기준 0~1, 왼쪽 아래가 (0, 0)). 일러스트를 잘라 보일 때 얼굴 높이를 맞추는 데 쓴다.</summary>
+        public Vector2 FaceCenter => faceCenter;
 
         /// <summary>몸체 모델 프리팹. 지정하지 않았으면 null(캡슐).</summary>
         public GameObject BodyPrefab => bodyPrefab;

@@ -13,6 +13,8 @@ MonoBehaviour:
   m_Name: CHAIN_GUARD
   m_EditorClassIdentifier: 
   characterId: CHAIN_GUARD
+  displayName: "\uC0AC\uC2AC\uBC29\uD328"
+  tagline: "\uB3D9\uB8CC\uB97C \uC9C0\uD0A4\uACE0 \uC0AC\uC2AC\uB85C \uBB36\uC5B4\uC694"
   illustration: {fileID: 21300000, guid: 661321c31a045d047990f0c8db4719e9, type: 3}
   faceCenter: {x: 0.6375, y: 0.74583334}
   faceSize: 0.37

@@ -13,12 +13,26 @@ MonoBehaviour:
   m_Name: ARCHER
   m_EditorClassIdentifier: 
   characterId: ARCHER
+  displayName: "\uAD81\uC218"
+  tagline: "\uBA40\uB9AC\uC11C \uC800\uACA9\uD558\uACE0 \uBCFC\uB77C\uB85C \uBB36\uC5B4\uC694"
   illustration: {fileID: 21300000, guid: f1ad465cc0067ad4b9a46ae85ce3b7a0, type: 3}
   faceCenter: {x: 0.415625, y: 0.79791665}
   faceSize: 0.22
   bodyPrefab: {fileID: 5063452086268844138, guid: 338fc2543d23d354abf11c5860b8758f, type: 3}
   animatorController: {fileID: 22100000, guid: d87c53dbdc7ba684ebd7344bd2144f30, type: 2}
   weaponPrefab: {fileID: 7031658156007525841, guid: aaac5e8dfc8f65844b196fa798d1e113, type: 3}
+  offHandWeaponPrefab: {fileID: 0}
+  companions: []
+  installStance:
+    enabled: 0
+    stowBone: 0
+    stowPosition: {x: 0, y: 0, z: 0}
+    stowEulerAngles: {x: 0, y: 0, z: 0}
+    deployPrefab: {fileID: 0}
+    deployPosition: {x: 0, y: 0, z: 0}
+    deployEulerAngles: {x: 0, y: 0, z: 0}
+    bodyPosition: {x: 0, y: 0, z: 0}
+    bodyYaw: 0
   basicAttackEffect: {fileID: 0}
   basicAttackProjectile: {fileID: 7720915533180264003, guid: 4b0be18487b542cfa0c35f645999583f, type: 3}
   summonBodyMaterial: {fileID: 0}
@@ -27,3 +41,4 @@ MonoBehaviour:
   summonAppearDelay: 0.25
   summonAppearTime: 0.35
   summonVanishEffect: {fileID: 0}
+  summonBasicAttackEffect: {fileID: 0}

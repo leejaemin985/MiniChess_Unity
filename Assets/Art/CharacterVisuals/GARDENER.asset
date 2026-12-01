@@ -13,6 +13,8 @@ MonoBehaviour:
   m_Name: GARDENER
   m_EditorClassIdentifier: 
   characterId: GARDENER
+  displayName: "\uC815\uC6D0\uC0AC"
+  tagline: "\uCE58\uC720 \uCD08\uC6D0\uACFC \uBCF4\uD638\uB9C9\uC73C\uB85C \uBC84\uD168\uC694"
   illustration: {fileID: 21300000, guid: bbea10b9332089f4fb5a85edb2cb6035, type: 3}
   faceCenter: {x: 0.49375, y: 0.82916665}
   faceSize: 0.31

@@ -13,16 +13,32 @@ MonoBehaviour:
   m_Name: WARRIOR
   m_EditorClassIdentifier: 
   characterId: WARRIOR
+  displayName: "\uC804\uC0AC"
+  tagline: "\uB300\uAC80\uC744 \uD718\uB458\uB7EC \uC801\uC9C4\uC744 \uB3CC\uD30C\uD574\uC694"
   illustration: {fileID: 21300000, guid: 4d14a4543258d1148864a97b51a61000, type: 3}
   faceCenter: {x: 0.778125, y: 0.7270833}
   faceSize: 0.31
   bodyPrefab: {fileID: 458190977476248300, guid: c64b5e3d6cbd17d4b86967bc246e18ef, type: 3}
   animatorController: {fileID: 22100000, guid: f6b6f7272613de84a85500dfae97d729, type: 2}
   weaponPrefab: {fileID: 836486013886635766, guid: ec6043a8b345b58449bf174cc60f1fb3, type: 3}
+  offHandWeaponPrefab: {fileID: 0}
+  companions: []
+  installStance:
+    enabled: 0
+    stowBone: 0
+    stowPosition: {x: 0, y: 0, z: 0}
+    stowEulerAngles: {x: 0, y: 0, z: 0}
+    deployPrefab: {fileID: 0}
+    deployPosition: {x: 0, y: 0, z: 0}
+    deployEulerAngles: {x: 0, y: 0, z: 0}
+    bodyPosition: {x: 0, y: 0, z: 0}
+    bodyYaw: 0
   basicAttackEffect: {fileID: 2468013579246801357, guid: 4a1c7e9b2d3f4e5a8b6c0d1e2f3a4b64, type: 3}
+  basicAttackProjectile: {fileID: 0}
   summonBodyMaterial: {fileID: 0}
   summonAura: {fileID: 0}
   summonSpawnEffect: {fileID: 0}
   summonAppearDelay: 0.25
   summonAppearTime: 0.35
   summonVanishEffect: {fileID: 0}
+  summonBasicAttackEffect: {fileID: 0}

@@ -13,6 +13,8 @@ MonoBehaviour:
   m_Name: ASSASSIN
   m_EditorClassIdentifier: 
   characterId: ASSASSIN
+  displayName: "\uC554\uC0B4\uC790"
+  tagline: "\uC218\uB9AC\uAC80\uACFC \uC5F0\uC18D \uBCA0\uAE30\uB85C \uD30C\uACE0\uB4E4\uC5B4\uC694"
   illustration: {fileID: 21300000, guid: 945e1c7ea0926a24b8f862cda11f2d4d, type: 3}
   faceCenter: {x: 0.66, y: 0.765}
   faceSize: 0.27

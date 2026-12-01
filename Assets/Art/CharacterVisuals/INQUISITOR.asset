@@ -13,6 +13,8 @@ MonoBehaviour:
   m_Name: INQUISITOR
   m_EditorClassIdentifier: 
   characterId: INQUISITOR
+  displayName: "\uC774\uB2E8\uC2EC\uD310\uAD00"
+  tagline: "\uC815\uD654\uC640 \uC2EC\uD310\uC73C\uB85C \uC804\uC138\uB97C \uB4A4\uC9D1\uC5B4\uC694"
   illustration: {fileID: 21300000, guid: cda731d6cb3b51b45bdcfe63ba2edb91, type: 3}
   faceCenter: {x: 0.490625, y: 0.8520833}
   faceSize: 0.28

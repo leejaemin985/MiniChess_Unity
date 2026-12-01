@@ -13,6 +13,8 @@ MonoBehaviour:
   m_Name: SCYTHE
   m_EditorClassIdentifier: 
   characterId: SCYTHE
+  displayName: "\uB0AB"
+  tagline: "\uADF8\uB9BC\uC790 \uBD84\uC2E0\uACFC \uD568\uAED8 \uBCA0\uC5B4 \uB118\uACA8\uC694"
   illustration: {fileID: 21300000, guid: d9d303bb7b7aa914695d9fcee78d2074, type: 3}
   faceCenter: {x: 0.45625, y: 0.82708335}
   faceSize: 0.37
@@ -32,6 +34,7 @@ MonoBehaviour:
     bodyPosition: {x: 0, y: 0, z: 0}
     bodyYaw: 0
   basicAttackEffect: {fileID: 2468013579246801357, guid: b0d0899ad649dd441b43f842ce697bc6, type: 3}
+  basicAttackProjectile: {fileID: 0}
   summonBodyMaterial: {fileID: 2100000, guid: c030161f27dc6e6469a54a0e00dc64a7, type: 2}
   summonAura: {fileID: 7974265882471180318, guid: d25ea68fdbb399249a4e598e20290a6e, type: 3}
   summonSpawnEffect: {fileID: 8268960800848127791, guid: 24165d0e5b9cf1e4fa7c95b48b02d718, type: 3}
