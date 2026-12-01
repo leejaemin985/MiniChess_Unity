@@ -15,9 +15,10 @@ namespace MiniChess.Client.Interaction
 {
     /// <summary>
     /// 배치(Setup) 단계의 입력. 한 화면 교대 플레이라 선공 팀부터 한 팀씩 배치한다. 봇 팀은 BotDriver 가 배치한다.
-    ///   캐릭터 버튼 선택 → 자기 시작 칸(하이라이트) 클릭 → 배치. 놓인 칸을 다시 클릭하면 빼고 그 캐릭터를 다시 고른 상태가 된다.
+    ///   1) 편성: 캐릭터 선택 화면(CharacterSelectView)에서 팀 인원만큼 골라 확정한다(ConfirmLineup). 확정 전에는 배치 입력을 받지 않는다.
+    ///   2) 배치: 편성한 캐릭터 버튼 선택 → 자기 시작 칸(하이라이트) 클릭 → 배치. 놓인 칸을 다시 클릭하면 빼고 그 캐릭터를 다시 고른 상태가 된다.
     ///   팀 인원을 다 놓으면 확정할 수 있고, 확정은 코어 배치 요청으로 보낸다(규칙 검사는 코어가 한다).
-    /// 확정 전 배치는 클라이언트에만 있는 임시 목록이다.
+    /// 편성과 확정 전 배치는 클라이언트에만 있는 임시 목록이다(코어는 배치 요청의 캐릭터로 편성을 안다).
     /// </summary>
     public class PlacementController : MonoBehaviour
     {
@@ -26,6 +27,7 @@ namespace MiniChess.Client.Interaction
         private BoardView _boardView;
 
         private readonly Dictionary<Position, string> _pending = new Dictionary<Position, string>();
+        private readonly List<string> _lineup = new List<string>();
         private string _selectedCharacterId;
 
         /// <summary>임시 배치가 속한 경기(GameSession.MatchId). 온라인은 상태가 바뀔 때마다 Game 객체가 새로 만들어지므로 번호로 비교한다.</summary>
@@ -40,10 +42,16 @@ namespace MiniChess.Client.Interaction
         /// <summary>다음에 놓을 캐릭터. 없으면 null.</summary>
         public string SelectedCharacterId => _selectedCharacterId;
 
-        public int RequiredCount => _session.State?.Rules.Match.UnitsPerTeam ?? 0;
-        public bool CanConfirm => PlacingTeam.HasValue && _pending.Count == RequiredCount;
+        /// <summary>확정한 편성(고른 순서). 확정 전이면 마지막으로 확정했던 편성(다시 고를 때 처음 값)이고, 없으면 비어 있다.</summary>
+        public IReadOnlyList<string> Lineup => _lineup;
 
-        /// <summary>배치 중인 팀, 임시 배치, 선택 캐릭터가 바뀌었다.</summary>
+        /// <summary>배치 중인 팀이 편성을 확정했는지. 확정 전에는 캐릭터 선택 화면, 확정 뒤에는 배치 패널이 보인다.</summary>
+        public bool IsLineupConfirmed { get; private set; }
+
+        public int RequiredCount => _session.State?.Rules.Match.UnitsPerTeam ?? 0;
+        public bool CanConfirm => PlacingTeam.HasValue && IsLineupConfirmed && _pending.Count == RequiredCount;
+
+        /// <summary>배치 중인 팀, 편성, 임시 배치, 선택 캐릭터가 바뀌었다.</summary>
         public event Action Changed;
 
         public void Initialize(GameSession session, BoardInput input, BoardView boardView)
@@ -76,10 +84,38 @@ namespace MiniChess.Client.Interaction
                 _session.StateChanged -= OnStateChanged;
         }
 
-        /// <summary>다음에 놓을 캐릭터를 고른다. 같은 캐릭터를 다시 고르면 선택을 푼다.</summary>
-        public void SelectCharacter(string characterId)
+        /// <summary>편성을 확정하고 배치로 넘어간다. 팀 인원만큼, 겹치지 않게 골라야 한다.</summary>
+        public void ConfirmLineup(IReadOnlyList<string> characterIds)
+        {
+            if (!PlacingTeam.HasValue || characterIds == null || characterIds.Count != RequiredCount || characterIds.Distinct().Count() != characterIds.Count)
+                return;
+
+            _lineup.Clear();
+            _lineup.AddRange(characterIds);
+            IsLineupConfirmed = true;
+            _pending.Clear();
+            _selectedCharacterId = null;
+            Redraw();
+            Changed?.Invoke();
+        }
+
+        /// <summary>배치를 비우고 캐릭터 선택 화면으로 돌아간다(편성 변경). 지난 편성은 Lineup 에 남아 다시 고를 때 처음 값이 된다.</summary>
+        public void ReopenLineup()
         {
             if (!PlacingTeam.HasValue)
+                return;
+
+            IsLineupConfirmed = false;
+            _pending.Clear();
+            _selectedCharacterId = null;
+            Redraw();
+            Changed?.Invoke();
+        }
+
+        /// <summary>다음에 놓을 캐릭터를 고른다(편성한 캐릭터만). 같은 캐릭터를 다시 고르면 선택을 푼다.</summary>
+        public void SelectCharacter(string characterId)
+        {
+            if (!PlacingTeam.HasValue || !IsLineupConfirmed || !_lineup.Contains(characterId))
                 return;
 
             _selectedCharacterId = _selectedCharacterId == characterId ? null : characterId;
@@ -119,6 +155,8 @@ namespace MiniChess.Client.Interaction
             if (team != PlacingTeam || _session.MatchId != _matchId)
             {
                 _pending.Clear();
+                _lineup.Clear();
+                IsLineupConfirmed = false;
                 _selectedCharacterId = null;
             }
 
@@ -144,7 +182,7 @@ namespace MiniChess.Client.Interaction
 
         private void OnCellClicked(Position? clicked)
         {
-            if (!PlacingTeam.HasValue || !clicked.HasValue)
+            if (!PlacingTeam.HasValue || !IsLineupConfirmed || !clicked.HasValue)
                 return;
 
             Position cell = clicked.Value;
@@ -196,11 +234,11 @@ namespace MiniChess.Client.Interaction
             Changed?.Invoke();
         }
 
-        /// <summary>자기 시작 칸은 이동 색, 이미 놓은 칸은 선택 색으로 표시한다.</summary>
+        /// <summary>자기 시작 칸은 이동 색, 이미 놓은 칸은 선택 색으로 표시한다. 편성 중(선택 화면)에는 비운다.</summary>
         private void Redraw()
         {
             _boardView.ClearHighlights();
-            if (!PlacingTeam.HasValue)
+            if (!PlacingTeam.HasValue || !IsLineupConfirmed)
                 return;
 
             foreach (Position cell in _session.Game.GetPlacementCells(PlacingTeam.Value))

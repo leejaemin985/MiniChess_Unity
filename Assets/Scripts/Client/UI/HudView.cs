@@ -15,7 +15,7 @@ using UnityEngine.UI;
 namespace MiniChess.Client.UI
 {
     /// <summary>
-    /// 턴 종료 버튼, 상태이상 설명 창, 실패 이유/점령 알림 토스트, 경기 종료 패널, 로컬 경기 설정 창(LocalSettingsPanelView).위 정보 바(TopBar)와 아래 유닛 패널(UnitInfoPanel), 시작 화면 접속 패널(ConnectPanel)은 프리팹으로 띄운다.
+    /// 턴 종료 버튼, 상태이상 설명 창, 실패 이유/점령 알림 토스트, 경기 종료 패널, 로컬 경기 설정 창(LocalSettingsPanelView).위 정보 바(TopBar)와 아래 유닛 패널(UnitInfoPanel), 배치 전 캐릭터 선택 화면(CharacterSelect), 시작 화면 접속 패널(ConnectPanel)은 프리팹으로 띄운다.
     /// GameSession 이벤트를 받아 상태를 다시 그리고, 버튼 입력은 GameSession 에 요청한다.
     /// </summary>
     public class HudView : MonoBehaviour
@@ -210,6 +210,7 @@ namespace MiniChess.Client.UI
             }
             CreatePrefabPanel<UnitInfoPanel>(UnitInfoPanel.ResourcePath)?.Bind(_session, _teamColor);
             PlacementPanelView.Create(root, _session, _session.Placement);
+            CreatePrefabPanel<CharacterSelectView>(CharacterSelectView.ResourcePath)?.Bind(_session);
             BuildToast(root);
             _localSettings = LocalSettingsPanelView.Create(transform, _session);
             BuildGameOverPanel(root);
