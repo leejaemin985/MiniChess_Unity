@@ -16,8 +16,8 @@ MonoBehaviour:
   displayName: "\uD654\uD559\uC790"
   tagline: "\uB36B\uACFC \uB3C5\uAC00\uC2A4\uB85C \uAE38\uBAA9\uC744 \uB9C9\uC544\uC694"
   illustration: {fileID: 21300000, guid: 7f8a803f161191f4caeb56b494aecbfa, type: 3}
-  faceCenter: {x: 0.625, y: 0.8666667}
-  faceSize: 0.4
+  faceCenter: {x: 0.546875, y: 0.87083334}
+  faceSize: 0.30799866
   bodyPrefab: {fileID: 2201780198458267048, guid: e8e58c5bf29308742b608badd8aaca47, type: 3}
   animatorController: {fileID: 22100000, guid: ad50497ef55a5414ca8b1b861a5557ba, type: 2}
   weaponPrefab: {fileID: 5943696220370149369, guid: 04b0b82ce05fe514fa0a68e701241a71, type: 3}
