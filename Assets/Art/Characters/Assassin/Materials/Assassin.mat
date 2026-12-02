@@ -30,5 +30,6 @@ Material:
     m_Ints: []
     m_Floats:
     - _Blink: 0
+    - _OutlineWidth: 0
     m_Colors: []
   m_BuildTextureStacks: []
