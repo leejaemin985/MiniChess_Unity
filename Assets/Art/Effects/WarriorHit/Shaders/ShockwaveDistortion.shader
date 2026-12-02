@@ -6,7 +6,7 @@ Shader "MiniChess/ShockwaveDistortion"
     Properties
     {
         _NoiseTex ("Noise (RG)", 2D) = "gray" {}
-        _Strength ("Distortion Strength", Range(0, 0.08)) = 0.02
+        _Strength ("Distortion Strength", Range(0, 0.3)) = 0.02
         _Radius ("Ring Radius (UV)", Range(0.05, 0.5)) = 0.36
         _Width ("Ring Width (UV)", Range(0.01, 0.4)) = 0.12
         _NoiseAmount ("Noise Breakup (링을 노이즈로 끊기)", Range(0, 1)) = 0.6

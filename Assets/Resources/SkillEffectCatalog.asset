@@ -198,7 +198,7 @@ MonoBehaviour:
   - skillId: INQUISITOR_JUDGMENT
     prefab: {fileID: 0}
     castEffect: {fileID: 0}
-    hitEffect: {fileID: 68359627295769223, guid: b9f529e1cea9d0443aee580a6579a63b, type: 3}
+    hitEffect: {fileID: 7418529630147852361, guid: a440706a623fa4b42ada0ad0df6e250c, type: 3}
     projectileEffect: {fileID: 0}
     pathEffect: {fileID: 0}
     travelEffect: {fileID: 0}
@@ -207,7 +207,7 @@ MonoBehaviour:
     pushEffect: {fileID: 0}
     damageHitEffect: {fileID: 0}
     chainStrikeEffect: {fileID: 0}
-    handCastEffect: {fileID: 0}
+    handCastEffect: {fileID: 4724041431696634623, guid: c104ccc11f3fb104e8d10899d56411e8, type: 3}
   - skillId: MORTAR_SHOCK_SHELL
     prefab: {fileID: 0}
     castEffect: {fileID: 0}
