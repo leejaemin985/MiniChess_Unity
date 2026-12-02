@@ -128,9 +128,10 @@ namespace MiniChess.Client.Visuals
             float abLength = ab.magnitude, cbLength = cb.magnitude;
             float atLength = Mathf.Clamp((target - a).magnitude, Mathf.Abs(abLength - cbLength) + Epsilon, abLength + cbLength - Epsilon);
 
-            Vector3 axis = Vector3.Cross(ab, cb);
+            // 단위 벡터로 외적한다: 뼈 길이(작은 캐릭터는 0.1 안팎)를 타면 굽은 팔도 문턱 아래로 떨어져 팔꿈치를 안 굽힌다.
+            Vector3 axis = Vector3.Cross(ab.normalized, cb.normalized);
             if (axis.sqrMagnitude < Epsilon)
-                axis = Vector3.Cross(target - a, ab);
+                axis = Vector3.Cross((target - a).normalized, ab.normalized);
             if (axis.sqrMagnitude >= Epsilon)
             {
                 float oldAngle = TriangleAngle((c - a).magnitude, abLength, cbLength);
