@@ -32,7 +32,7 @@ Material:
     - _Brighten: 0
     - _EdgeSoftness: 0.25
     - _NoiseVisible: 0
-    - _Strength: 0
+    - _Strength: 0.04
     - _TailPower: 1.5
     - _TipBias: 0.6
     m_Colors:

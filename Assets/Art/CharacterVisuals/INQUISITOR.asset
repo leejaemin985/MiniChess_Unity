@@ -33,7 +33,7 @@ MonoBehaviour:
     deployEulerAngles: {x: 0, y: 0, z: 0}
     bodyPosition: {x: 0, y: 0, z: 0}
     bodyYaw: 0
-  basicAttackEffect: {fileID: 3825292363609598989, guid: 859f9813aad83714c8469c9dc344fd66, type: 3}
+  basicAttackEffect: {fileID: 2468013579246801357, guid: ae07378169ca7064d834c23eb5a59815, type: 3}
   basicAttackProjectile: {fileID: 0}
   summonBodyMaterial: {fileID: 0}
   summonAura: {fileID: 0}
