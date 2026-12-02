@@ -174,8 +174,8 @@ MonoBehaviour:
   online: 0
   serverUrl: ws://localhost:5055/ws
   logNetwork: 1
-  testFreeAp: 0
-  testUnlimitedActions: 0
+  testFreeAp: 1
+  testUnlimitedActions: 1
   testUnlimitedZones: 0
   quickStart: 0
   player1Lineup: []

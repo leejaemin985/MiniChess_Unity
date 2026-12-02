@@ -34,7 +34,7 @@ Material:
     - _NoiseVisible: 0.6
     - _Radius: 0.42
     - _Spread: 40
-    - _Strength: 0.1
+    - _Strength: 0.15
     - _Taper: 0
     - _Width: 0.18
     m_Colors:
