@@ -23,6 +23,8 @@ namespace MiniChess.Client.Visuals.Effects
         [SerializeField, Min(0f)] private float travelTime;
         [Tooltip("시전자 칸 윗면에서 발사 지점까지 높이.")]
         [SerializeField] private float launchHeight = 0.6f;
+        [Tooltip("발사 지점을 대상 쪽(수평)으로 내미는 거리. 몸 앞에 든 총구 등에서 쏠 때 쓴다.")]
+        [SerializeField, Min(0f)] private float launchForward;
         [Tooltip("대상 칸 윗면에서 명중 지점까지 높이.")]
         [SerializeField] private float hitHeight = 0.5f;
         [Tooltip("명중 지점을 대상에서 시전자 쪽으로 당기는 거리. 대상 몸통(캡슐) 안에서 터지지 않게 한다.")]
@@ -192,6 +194,9 @@ namespace MiniChess.Client.Visuals.Effects
         private (Vector3 Launch, Vector3 Hit) GetFlightPoints(Vector3 from, Vector3 to)
         {
             Vector3 launch = from + Vector3.up * launchHeight;
+            Vector3 flat = new Vector3(to.x - from.x, 0f, to.z - from.z);
+            if (flat.sqrMagnitude > 0.0001f)
+                launch += flat.normalized * launchForward;
             Vector3 hit = to + Vector3.up * hitHeight;
             Vector3 direction = hit - launch;
             if (direction.magnitude > hitPullback)

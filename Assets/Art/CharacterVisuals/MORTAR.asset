@@ -34,7 +34,7 @@ MonoBehaviour:
     bodyPosition: {x: 0.292, y: 0, z: -0.251}
     bodyYaw: -45.80693
   basicAttackEffect: {fileID: 0}
-  basicAttackProjectile: {fileID: 0}
+  basicAttackProjectile: {fileID: 4892845258517860401, guid: 49ddbce92fa820040afc4499e59174fc, type: 3}
   summonBodyMaterial: {fileID: 0}
   summonAura: {fileID: 0}
   summonSpawnEffect: {fileID: 0}
