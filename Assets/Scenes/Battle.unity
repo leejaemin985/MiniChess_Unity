@@ -174,6 +174,9 @@ MonoBehaviour:
   online: 0
   serverUrl: ws://localhost:5055/ws
   logNetwork: 1
+  testFreeAp: 0
+  testUnlimitedActions: 0
+  testUnlimitedZones: 0
   quickStart: 0
   player1Lineup: []
   player2Lineup: []
@@ -187,10 +190,12 @@ MonoBehaviour:
   mapLoader: {fileID: 0}
   boardView: {fileID: 0}
   fieldEffectsView: {fileID: 0}
+  tokensView: {fileID: 0}
   skillEffectsView: {fileID: 0}
   statusEffectsView: {fileID: 0}
   unitsView: {fileID: 0}
   attackEffectsView: {fileID: 0}
+  damageNumbersView: {fileID: 0}
   cameraRig: {fileID: 0}
   cameraInput: {fileID: 0}
   boardInput: {fileID: 0}

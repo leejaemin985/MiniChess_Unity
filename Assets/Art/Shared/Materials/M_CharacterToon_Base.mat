@@ -30,7 +30,16 @@ Material:
     m_Ints: []
     m_Floats:
     - _AmbientStrength: 0.25
+    - _Blink: 0
+    - _BlinkDarken: 0.55
+    - _BlinkEdgeWidth: 0.18
+    - _BlinkJitter: 8
+    - _BlinkRate: 24
+    - _BlinkSeed: 0
+    - _BlinkSegment: 90
+    - _BlinkStripeWidth: 5
     - _Cull: 2
+    - _EmissionEnabled: 0
     - _LightColorInfluence: 0.6
     - _LitThreshold: 0.55
     - _OutlineAlbedo: 0.5
@@ -44,6 +53,8 @@ Material:
     - _ShadowThreshold: 0.35
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
+    - _BlinkEdgeColor: {r: 0, g: 0, b: 0, a: 1}
+    - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _MidColor: {r: 0.86, g: 0.82, b: 0.9, a: 1}
     - _OutlineColor: {r: 0.11999995, g: 0.079999976, b: 0.09999997, a: 1}
     - _RimColor: {r: 1, g: 0.92, b: 0.88, a: 1}
