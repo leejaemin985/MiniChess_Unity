@@ -91,7 +91,7 @@
 
 이는 제작 제안이며 아직 프리팹을 조합하거나 게임에 연결하지 않았다. 타일 게임의 단일 대상 타격이 광역 공격처럼 보이지 않도록 강타 충격파의 반경과 남는 시간을 제한하는 것이 좋다.
 
-기존 클라이언트에는 `SkillEffectCatalog.asset`의 `WARRIOR_SMASH.hitEffect`에 `Art/Effects/Smash/FX_Smash.prefab`, `WARRIOR_DASH.pathEffect`에 `Art/Effects/Dash/FX_Dash.prefab`이 연결되어 있다. 기본 공격은 `AttackEffectsView`에서 공격자의 풀을 통해 타격 이펙트를 재생한다. 제작 후에는 이 기존 타입과 수명 관리에 맞춰 연결할 수 있다.
+기존 클라이언트에는 `SkillEffectCatalog.asset`의 `WARRIOR_SMASH.hitEffect`에 `Art/Effects/WarriorSmash/FX_WarriorSmash.prefab`, `WARRIOR_DASH.pathEffect`에 `Art/Effects/WarriorDash/FX_WarriorDashPath.prefab`, `WARRIOR_DASH.travelEffect`에 `Art/Effects/WarriorHit/FX_WarriorDashHit.prefab`이 연결되어 있다. 기본 공격은 `AttackEffectsView`에서 공격자의 풀을 통해 타격 이펙트를 재생한다. 제작 후에는 이 기존 타입과 수명 관리에 맞춰 연결할 수 있다.
 
 ## 제작 시 확인할 항목
 
