@@ -335,6 +335,11 @@ MonoBehaviour:
   restRotation: {x: 0, y: 0, z: 0, w: 1}
   activePosition: {x: 0.292, y: 0, z: -0.251}
   activeRotation: {x: 0, y: -0.38917965, z: 0, w: 0.9211619}
+  spawnFrame: 12
+  landFrame: 20
+  liftFrame: 19.333334
+  vanishFrame: 24.666666
+  dropHeight: 0.62
 --- !u!4 &4992203541902179323 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8590183774158401021, guid: 61ed7cbe50ad6ab4294df592fae94f5e, type: 3}

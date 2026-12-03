@@ -43,6 +43,9 @@ namespace MiniChess.Client.Presentation
                     case UnitDamagedEvent damaged when damaged.SourceId == used.CasterId && damaged.Type == DamageType.Direct:
                         damages.Add(damaged);
                         break;
+                    case UnitInstallChangedEvent installChanged when installChanged.UnitId == used.CasterId:
+                        CasterInstalled = installChanged.IsInstalled;
+                        break;
                 }
             }
 
@@ -72,6 +75,9 @@ namespace MiniChess.Client.Presentation
 
         /// <summary>시전자가 직접 준 피해(기록 순, 호위로 대신 받은 피해와 지속 피해는 빠진다).</summary>
         public IReadOnlyList<UnitDamagedEvent> DirectDamages { get; }
+
+        /// <summary>이 스킬로 시전자의 설치 여부가 바뀌었으면 바뀐 값(true = 설치, false = 해체, 박격포 포격/해체). 안 바뀌었으면 null.</summary>
+        public bool? CasterInstalled { get; }
 
         /// <summary>events 를 스킬 사용 단위로 나눈다. 스킬 사용이 없으면 빈 사전.</summary>
         public static Dictionary<SkillUsedEvent, SkillCastGroup> Split(IReadOnlyList<GameEvent> events)

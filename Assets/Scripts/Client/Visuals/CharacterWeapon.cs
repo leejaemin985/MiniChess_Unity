@@ -23,6 +23,8 @@ namespace MiniChess.Client.Visuals
         Skill1 = 3,
         Skill2 = 4,
         Block = 5,
+        Install = 6,
+        Uninstall = 7,
     }
 
     /// <summary>

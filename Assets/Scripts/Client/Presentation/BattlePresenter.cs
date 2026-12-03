@@ -264,7 +264,7 @@ namespace MiniChess.Client.Presentation
         /// </summary>
         private float? StartSkillEarly(Playback playback, SkillUsedEvent used)
         {
-            UnitAction action = GetSkillAction(used.CasterId, used.SkillId);
+            UnitAction action = GetSkillAction(playback.Casts[used]);
             float? hitTime = _units.GetHitTime(used.CasterId, action);
             if (State.Skills.Find(used.SkillId)?.Targeting is ChainStrikeTargeting)
             {
@@ -434,7 +434,7 @@ namespace MiniChess.Client.Presentation
 
             // 먼저 시작해야 하는 스킬이면 모션, 아이콘, 손 시전 이펙트는 PlayActionStart 가 타격 시점보다 먼저 시작했다.
             if (!playback.StartedSkills.Contains(used))
-                StartSkillMotion(used, GetSkillAction(used.CasterId, used.SkillId));
+                StartSkillMotion(used, GetSkillAction(cast));
 
             _skillEffects.Play(used.CasterId, used.SkillId, used.AffectedCells);
             _skillEffects.PlayCast(used.CasterId, used.SkillId);
@@ -481,12 +481,23 @@ namespace MiniChess.Client.Presentation
             return _characterVisuals.FindBasicAttackEffect(attacker.Stats.Base.Id);
         }
 
-        /// <summary>스킬이 시전자 캐릭터의 몇 번째 칸인지로 몸체 동작을 고른다. 2번 칸이면 Skill2, 그 밖(1번 칸, 추가 스킬, 시전자를 못 찾음)은 Skill1.</summary>
-        private UnitAction GetSkillAction(int casterId, string skillId)
+        /// <summary>
+        /// 스킬 사용의 몸체 동작. 시전자의 설치 여부를 바꾼 스킬(박격포 포격으로 설치, 해체)이고 캐릭터가 설치/해체 클립을 끼웠으면 Install/Uninstall.
+        /// 그 밖에는 스킬이 시전자 캐릭터의 몇 번째 칸인지로 고른다. 2번 칸이면 Skill2, 그 밖(1번 칸, 추가 스킬, 시전자를 못 찾음)은 Skill1.
+        /// </summary>
+        private UnitAction GetSkillAction(SkillCastGroup cast)
         {
-            Unit caster = State.FindUnit(casterId);
+            SkillUsedEvent used = cast.Used;
+            if (cast.CasterInstalled is bool installed)
+            {
+                UnitAction change = installed ? UnitAction.Install : UnitAction.Uninstall;
+                if (_units.HasAction(used.CasterId, change))
+                    return change;
+            }
+
+            Unit caster = State.FindUnit(used.CasterId);
             string[] slots = caster != null ? State.Characters.Find(caster.Stats.Base.Id)?.SkillSlots : null;
-            return slots != null && slots.Length > 1 && slots[1] == skillId ? UnitAction.Skill2 : UnitAction.Skill1;
+            return slots != null && slots.Length > 1 && slots[1] == used.SkillId ? UnitAction.Skill2 : UnitAction.Skill1;
         }
 
         /// <summary>
@@ -558,7 +569,7 @@ namespace MiniChess.Client.Presentation
 
             // 돌진 스킬은 이동과 모션(휘두르기 포함) 모두 무기 궤적 없이 보인다.
             if (last.Kind == MoveKind.Dash)
-                _units.SuppressWeaponTrails(used.CasterId, GetSkillAction(used.CasterId, used.SkillId));
+                _units.SuppressWeaponTrails(used.CasterId, GetSkillAction(cast));
         }
 
         /// <summary>

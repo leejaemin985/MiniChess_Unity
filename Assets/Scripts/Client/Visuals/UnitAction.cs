@@ -19,6 +19,12 @@ namespace MiniChess.Client.Visuals
 
         /// <summary>막기 반응(호위로 피해를 대신 받을 때 등). 캐릭터가 슬롯 클립을 바꿔 끼웠을 때만 재생한다.</summary>
         Block,
+
+        /// <summary>설치(박격포가 포격으로 설치될 때). 캐릭터가 슬롯 클립을 바꿔 끼웠을 때만 재생하고, 아니면 그 스킬 칸 동작.</summary>
+        Install,
+
+        /// <summary>해체(박격포 해체). 캐릭터가 슬롯 클립을 바꿔 끼웠을 때만 재생하고, 아니면 그 스킬 칸 동작.</summary>
+        Uninstall,
     }
 
     public static class UnitActions
@@ -41,6 +47,8 @@ namespace MiniChess.Client.Visuals
             Animator.StringToHash(nameof(UnitAction.Skill1)),
             Animator.StringToHash(nameof(UnitAction.Skill2)),
             Animator.StringToHash(nameof(UnitAction.Block)),
+            Animator.StringToHash(nameof(UnitAction.Install)),
+            Animator.StringToHash(nameof(UnitAction.Uninstall)),
         };
 
         private static readonly string[] SlotClipNames =
@@ -49,6 +57,8 @@ namespace MiniChess.Client.Visuals
             "Slot_" + nameof(UnitAction.Skill1),
             "Slot_" + nameof(UnitAction.Skill2),
             "Slot_" + nameof(UnitAction.Block),
+            "Slot_" + nameof(UnitAction.Install),
+            "Slot_" + nameof(UnitAction.Uninstall),
         };
 
         /// <summary>동작의 Animator 트리거 해시.</summary>
