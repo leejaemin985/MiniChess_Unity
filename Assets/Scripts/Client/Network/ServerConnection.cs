@@ -15,7 +15,7 @@ using System.Threading;
 namespace MiniChess.Client.Network
 {
     /// <summary>
-    /// 서버 WebSocket 연결. 받은 메시지는 큐에 쌓아 메인 스레드(GameSession.Update)가 TryReceive 로 꺼낸다.
+    /// 서버 WebSocket 연결. 받은 메시지는 큐에 쌓아 메인 스레드(OnlineMatchClient.Tick)가 TryReceive 로 꺼낸다.
     /// Unity API 는 메인 스레드에서만 쓸 수 있으므로 이 클래스는 Unity 객체를 건드리지 않는다.
     ///   - 형식은 서버와 같은 ProtocolJson 을 쓴다.
     ///   - 연결 확인: ProtocolInfo.PingIntervalSeconds 마다 Ping 을 보내고(서버는 Pong 으로 답한다),

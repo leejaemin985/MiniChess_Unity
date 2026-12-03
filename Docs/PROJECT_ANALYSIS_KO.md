@@ -53,9 +53,9 @@ AP/HP 토큰 프리팹은 `Resources/Tokens/Materials/TokenGlass_AP.mat`, `Token
 ```text
 사람 입력 / BotDriver
         ↓
-GameSession.Try* → Submit(CommandMessage)
-        ├─ 로컬: CommandExecutor.Execute(Authority, team, command)
-        └─ 온라인: ServerConnection → /ws → Lobby → MatchRoom
+GameSession.Try* → Submit(CommandMessage) → IMatchChannel
+        ├─ 로컬: LocalMatchHost → CommandExecutor.Execute(Authority, team, command)
+        └─ 온라인: OnlineMatchClient → ServerConnection → /ws → Lobby → MatchRoom
                                                ↓
                                    CommandExecutor → GameController
                                                ↓
@@ -63,7 +63,7 @@ GameSession.Try* → Submit(CommandMessage)
                                                ↓
                          팀별 GetSnapshot / GetVisibleEvents
                                                ↓
-                          StateUpdate → Restore → GameSession.Present
+        StateUpdate → Restore → IMatchChannel.Updated → BattlePresenter.Present
                                                ↓
                               Units / Board / HUD / Effects 갱신
 ```
@@ -128,9 +128,12 @@ Unity 코어의 토큰은 3라운드부터 2라운드마다 힐/AP 순으로 생
 
 | 위치 | 작업 시 확인할 내용 |
 |---|---|
-| `Bootstrap/GameSession.cs` | 게임 모드, 실제/표시 경기, 명령 제출, 네트워크 수신, 연출 순서의 중심 |
+| `Bootstrap/GameSession.cs` | 진입점: 뷰 생성·연결, 게임 모드 선택, 표시 경기(Game), 명령 제출, 외부 공개 API |
+| `Channels/` | 경기 진행 창구 `IMatchChannel`, 로컬 실제 경기와 숨김 시점 `LocalMatchHost` |
+| `Presentation/BattlePresenter.cs` | 이벤트 → 모션·이펙트·피해 숫자 연출, 타격 시점 대기, 연출 대기열 |
 | `Interaction/SelectionController.cs` | 선택, 공격/이동 후보, 스킬 다중 지정·회전·확정, 미리보기 |
 | `Interaction/PlacementController.cs` | 캐릭터 배치 |
+| `Network/OnlineMatchClient.cs` | 접속, 서버 메시지 처리, 명령 결과 대기(10초), 턴 마감, 스냅샷 복원 |
 | `Network/ServerConnection.cs` | 에디터/PC ClientWebSocket 및 WebGL 브라우저 소켓 분기 |
 | `Players/BotDriver.cs`, `BotSearchConfig.cs` | 봇 진행 타이밍, 취소, Unity용 탐색 설정 |
 | `Board/` | 보드·칸 강조·장판·상태·스킬·토큰 표시, 맵 로딩 |
@@ -140,11 +143,11 @@ Unity 코어의 토큰은 3라운드부터 2라운드마다 힐/AP 순으로 생
 | `Visuals/Effects/` | 스킬별 이펙트, 캐스터, 레지스트리, 풀링 |
 | `Editor/` | 시각 자료 편집 메뉴, 환경 생성, WebGL 빌드 |
 
-`GameSession.Authority`는 로컬 실제 경기다. 온라인에서는 서버가 그 역할을 한다. `Game`은 표시·조회용 경기이며 사람 대 봇에서는 사람 시점으로 투영된다. 두 사람 교대/봇끼리 모드는 실제 경기를 사용한다. `_pendingCommand`는 온라인 명령을 한 번에 하나로 제한하며 결과 대기 시간은 10초다.
+`GameSession.Authority`는 로컬 실제 경기(`LocalMatchHost.Authority`)다. 온라인에서는 서버가 그 역할을 한다. `Game`은 표시·조회용 경기이며 사람 대 봇에서는 사람 시점으로 투영된다. 두 사람 교대/봇끼리 모드는 실제 경기를 사용한다. 로컬과 온라인 모두 `IMatchChannel.Updated`로 "시점 경기 + 이벤트"를 넘기고, GameSession이 이를 BattlePresenter에 연출시킨 뒤 타격 시점에 화면을 바꾼다(`ApplyView`). `OnlineMatchClient`는 온라인 명령을 한 번에 하나로 제한하며 결과 대기 시간은 10초다.
 
-연출은 `Present` 대기열로 순서대로 처리한다. 공격 모션을 시작하고 타격 시점까지 이벤트/상태 반영을 미루며, 유닛 뷰가 제거되기 전에 관련 이펙트를 재생한다. 이 경로를 바꾸면 HP·사망·이동·서버 갱신의 타이밍을 함께 확인해야 한다.
+연출은 `BattlePresenter.Present` 대기열로 순서대로 처리한다. 공격 모션을 시작하고 타격 시점까지 이벤트/상태 반영을 미루며, 유닛 뷰가 제거되기 전에 관련 이펙트를 재생한다. 이 경로를 바꾸면 HP·사망·이동·서버 갱신의 타이밍을 함께 확인해야 한다.
 
-피해 숫자는 `Units/DamageNumbersView.cs`가 담당한다. `GameSession.PlayEvents`의 확정 `UnitDamagedEvent`만 트리거로 사용하며 HP 스냅샷 차이, 턴 번호, 피로도 공식으로 숫자를 추측하지 않는다. 온라인에서는 서버가 보낸 이벤트, 로컬에서는 권한 코어가 반환한 이벤트를 사용한다. `AppliedAmount`와 `ShieldAbsorbed`를 각각 표시하며 0은 생략한다. 색은 서버 이벤트의 `DamageType`으로 결정한다. `Fatigue`는 진한 보라색(#9A32E6), 그 밖의 피해는 진한 빨간색(#E02020)이며 보호막 흡수 숫자에도 같은 구분을 적용한다. 숫자는 부호 없이 표시하고 기본 글자 크기는 2.75(기존 5.5의 절반)다. 숫자는 유닛 뷰를 따라 약 0.9초간 떠오르며 사라지고, 같은 유닛의 연속 피해는 간격을 두어 겹침을 줄인다. 유닛의 자식이 아니어서 결정타 후 뷰가 삭제되어도 마지막 위치에서 끝까지 재생하며 새 경기 시작 시 비운다. 피로도·공격·지속 피해·장판·호위 전가를 같은 경로로 처리한다. 관련 Client C# 컴파일 검사는 통과했으며 Unity 플레이 화면 검증은 아직 수행하지 않았다.
+피해 숫자는 `Units/DamageNumbersView.cs`가 담당한다. `BattlePresenter.PlayEvents`의 확정 `UnitDamagedEvent`만 트리거로 사용하며 HP 스냅샷 차이, 턴 번호, 피로도 공식으로 숫자를 추측하지 않는다. 온라인에서는 서버가 보낸 이벤트, 로컬에서는 권한 코어가 반환한 이벤트를 사용한다. `AppliedAmount`와 `ShieldAbsorbed`를 각각 표시하며 0은 생략한다. 색은 서버 이벤트의 `DamageType`으로 결정한다. `Fatigue`는 진한 보라색(#9A32E6), 그 밖의 피해는 진한 빨간색(#E02020)이며 보호막 흡수 숫자에도 같은 구분을 적용한다. 숫자는 부호 없이 표시하고 기본 글자 크기는 2.75(기존 5.5의 절반)다. 숫자는 유닛 뷰를 따라 약 0.9초간 떠오르며 사라지고, 같은 유닛의 연속 피해는 간격을 두어 겹침을 줄인다. 유닛의 자식이 아니어서 결정타 후 뷰가 삭제되어도 마지막 위치에서 끝까지 재생하며 새 경기 시작 시 비운다. 피로도·공격·지속 피해·장판·호위 전가를 같은 경로로 처리한다. 관련 Client C# 컴파일 검사는 통과했으며 Unity 플레이 화면 검증은 아직 수행하지 않았다.
 
 시각 자료는 Resources의 CharacterVisualCatalog, SkillEffectCatalog, FieldEffectCatalog, StatusVisualCatalog, SkillDescriptionCatalog, GameOptions 등에서 연결된다. 캐릭터/스킬/상태 ID로 코어와 매핑되므로 코드만 추가하고 에셋 등록을 빠뜨리지 않아야 한다. 풀 이펙트는 Release 시 방출을 중단하고 남은 파티클이 사라진 뒤 반환한다.
 
@@ -184,7 +187,7 @@ WebGL은 `Assets/Plugins/WebGL/WebSocketBridge.jslib`를 사용한다. `Editor/W
 | 이동/AP/공격 | Actions, Movement, Controller 조회 | 화면 미리보기, 실패 문구, 봇 평가 |
 | 상태/장판/포격 | Statuses, Effects, Turns | 피해·지속 순서, Snapshot/Fork, 숨김, 이펙트 |
 | UI/조작 | SelectionController, PlacementController, UI | GameSession 명령 경로와 조회 API |
-| 연출 | GameSession.Present/PlayEvents, Visuals/Effects | 타격 시점, 풀 반환, Rebind 순서 |
+| 연출 | BattlePresenter.Present/PlayEvents, Visuals/Effects | 타격 시점, 풀 반환, Rebind 순서(GameSession.ApplyView) |
 | 맵 | 프리셋 MapData, MapSceneSettings, RuinsMap | 논리/시각 일치, Build Settings |
 | 온라인 기능 | Protocol, Lobby, MatchRoom, ServerConnection | 버전, 설정 지문, 팀/턴/중복 처리, 통합 테스트 |
 | AI | BotActionGenerator, Rules, Eval, Search | Fork·숨김, 성능, WebGL, 헤드리스 테스트 |

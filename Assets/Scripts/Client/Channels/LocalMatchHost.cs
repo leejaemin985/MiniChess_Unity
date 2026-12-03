@@ -1,0 +1,170 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using MiniChess.Core.Common;
+using MiniChess.Core.Controller;
+using MiniChess.Core.Data;
+using MiniChess.Core.Events;
+using MiniChess.Core.Presets;
+using MiniChess.Core.Setup;
+using MiniChess.Protocol;
+
+namespace MiniChess.Client.Channels
+{
+    /// <summary>로컬 경기를 만들 때의 설정(GameSession 인스펙터와 인게임 설정 창의 값).</summary>
+    public sealed class LocalMatchSettings
+    {
+        /// <summary>배치 단계를 건너뛰고 라인업을 자동 배치해 바로 Battle 로 시작하는지.</summary>
+        public bool QuickStart { get; set; }
+
+        /// <summary>Quick Start 라인업(코어 캐릭터 Id). 빈 칸은 무시하고, 남는 게 없으면 프리셋 기본 구성.</summary>
+        public IReadOnlyList<string> Player1Lineup { get; set; }
+        public IReadOnlyList<string> Player2Lineup { get; set; }
+
+        /// <summary>팀을 봇이 조작하는지. 테스트 모드를 적용할 팀과 정보를 숨길 팀을 정한다.</summary>
+        public bool Player1IsBot { get; set; }
+        public bool Player2IsBot { get; set; }
+
+        /// <summary>Test Mode(사람이 조작하는 팀에만): AP 를 쓰지 않음, 턴당 1회 제한/행동 종료 무시, 장판 설치 수 한도 무시.</summary>
+        public bool TestFreeAp { get; set; }
+        public bool TestUnlimitedActions { get; set; }
+        public bool TestUnlimitedZones { get; set; }
+
+        public bool IsBot(Team team) => team == Team.Player1 ? Player1IsBot : Player2IsBot;
+    }
+
+    /// <summary>
+    /// 로컬 경기의 진행 쪽(서버 역할). 실제 경기(Authority, 판정 전용)를 갖고, 명령을 바로 실행한다.
+    /// 사람 한 팀 vs 봇이면 온라인과 같은 경로로 사람 팀 시점 스냅샷과 걸러진 이벤트만 넘긴다(숨김 규칙은 GameProjection 한 곳).
+    /// 한 화면 교대와 봇끼리는 숨길 상대가 없으므로 실제 경기 그대로를 시점 경기로 넘긴다(사용자 확정).
+    /// </summary>
+    public sealed class LocalMatchHost : IMatchChannel
+    {
+        /// <summary>정보를 숨겨 보여 줄 팀(사람이 한 팀, 상대가 봇일 때 사람 팀). 없으면 null.</summary>
+        private readonly Team? _hiddenViewer;
+
+        /// <summary>시점 경기를 다시 만들 때 쓰는 설정. 실제 경기 규칙(테스트 규칙 포함)을 그대로 쓴다.</summary>
+        private GameConfig _viewConfig;
+
+        private LocalMatchHost(GameController authority, Team? hiddenViewer)
+        {
+            Authority = authority;
+            _hiddenViewer = hiddenViewer;
+        }
+
+        /// <summary>실제 경기(판정 전용). 명령은 여기에 실행하고, 봇도 이것을 보고 판단한다. 화면과 사람의 조회는 시점 경기(CreateView)를 쓴다.</summary>
+        public GameController Authority { get; }
+
+        /// <summary>로컬은 바로 실행하므로 기다리는 결과가 없다.</summary>
+        public bool IsAwaitingResult => false;
+
+        /// <inheritdoc />
+        public event Action<GameController, IReadOnlyList<GameEvent>> Updated;
+
+        /// <inheritdoc />
+        public event Action<CommandMessage, string> Rejected;
+
+        /// <summary>
+        /// 설정대로 경기를 만든다. 배치 단계부터 시작하고, Quick Start 면 라인업을 자동 배치해 바로 Battle 로 시작한다.
+        /// 설정 누락이면 GameConfigException, 배치 규칙 위반(같은 캐릭터 중복 등)이면 InvalidOperationException.
+        /// </summary>
+        public static LocalMatchHost Create(LocalMatchSettings settings)
+        {
+            return new LocalMatchHost(CreateGame(settings), GetHiddenViewer(settings));
+        }
+
+        /// <summary>화면에 보일 시점 경기. 숨길 팀이 있으면 그 팀 시점 스냅샷으로 다시 만들고, 없으면 실제 경기 그대로.</summary>
+        public GameController CreateView()
+        {
+            if (!_hiddenViewer.HasValue)
+                return Authority;
+
+            // 실제 경기와 같은 규칙(테스트 규칙 포함)으로 만들어야 칸 표시/버튼 판정이 실제 경기와 맞는다.
+            if (_viewConfig == null)
+            {
+                _viewConfig = OnlineMatch.CreateConfig();
+                _viewConfig.Rules = Authority.State.Rules;
+            }
+
+            return GameController.Restore(_viewConfig, Authority.GetSnapshot(_hiddenViewer.Value));
+        }
+
+        /// <summary>
+        /// 명령을 실제 경기에 실행한다. 거부면 Rejected 후 false.
+        /// 성공이면 시점 경기와 그 시점에서 보이는 이벤트로 Updated 후 true(숨길 팀이 있으면 온라인과 똑같이 걸러진다).
+        /// </summary>
+        public bool Submit(Team team, CommandMessage command)
+        {
+            CommandOutcome outcome = CommandExecutor.Execute(Authority, team, command);
+            if (!outcome.Success)
+            {
+                Rejected?.Invoke(command, outcome.Reason);
+                return false;
+            }
+
+            IReadOnlyList<GameEvent> events = _hiddenViewer.HasValue
+                ? Authority.GetVisibleEvents(_hiddenViewer.Value, outcome.Events)
+                : outcome.Events;
+            Updated?.Invoke(CreateView(), events);
+            return true;
+        }
+
+        private static GameController CreateGame(LocalMatchSettings settings)
+        {
+            if (!settings.QuickStart)
+            {
+                return GameController.Create(new GameConfig
+                {
+                    Rules = CreateRules(settings),
+                    Map = PrototypeTestPreset.CreateTestMap(),
+                    Characters = PrototypeTestPreset.CreateCharacters(),
+                    Skills = PrototypeTestPreset.CreateSkills(),
+                });
+            }
+
+            string[] defaultLineup = PrototypeTestPreset.CreateStartingLineup();
+
+            return QuickBattleFactory.Create(
+                CreateRules(settings),
+                PrototypeTestPreset.CreateTestMap(),
+                PrototypeTestPreset.CreateCharacters(),
+                ToLineup(settings.Player1Lineup, defaultLineup),
+                ToLineup(settings.Player2Lineup, defaultLineup),
+                PrototypeTestPreset.CreateSkills());
+        }
+
+        /// <summary>로컬 경기 규칙: 프리셋 규칙에 테스트 모드(사람이 조작하는 팀에만)를 얹는다.</summary>
+        private static GameRuleData CreateRules(LocalMatchSettings settings)
+        {
+            GameRuleData rules = PrototypeTestPreset.CreateRules();
+            if (settings.TestFreeAp || settings.TestUnlimitedActions || settings.TestUnlimitedZones)
+            {
+                rules.Test = new TestRuleData
+                {
+                    FreeAp = settings.TestFreeAp,
+                    UnlimitedActions = settings.TestUnlimitedActions,
+                    UnlimitedZones = settings.TestUnlimitedZones,
+                    Teams = new[] { Team.Player1, Team.Player2 }.Where(team => !settings.IsBot(team)).ToArray(),
+                };
+            }
+
+            return rules;
+        }
+
+        /// <summary>라인업에서 빈 칸("(없음)")을 뺀 구성. 남는 게 없으면 프리셋 기본 구성.</summary>
+        private static IReadOnlyList<string> ToLineup(IReadOnlyList<string> ids, string[] fallback)
+        {
+            List<string> lineup = ids?.Where(id => !string.IsNullOrEmpty(id)).ToList();
+            return lineup == null || lineup.Count == 0 ? fallback : lineup;
+        }
+
+        /// <summary>사람이 한 팀, 상대가 봇이면 사람 팀. 한 화면 교대와 봇끼리는 전부 공개라 null.</summary>
+        private static Team? GetHiddenViewer(LocalMatchSettings settings)
+        {
+            if (settings.Player1IsBot == settings.Player2IsBot)
+                return null;
+
+            return settings.Player1IsBot ? Team.Player2 : Team.Player1;
+        }
+    }
+}

@@ -1,0 +1,354 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using MiniChess.Client.Channels;
+using MiniChess.Core.Common;
+using MiniChess.Core.Controller;
+using MiniChess.Core.Events;
+using MiniChess.Core.Snapshots;
+using MiniChess.Protocol;
+using UnityEngine;
+
+namespace MiniChess.Client.Network
+{
+    /// <summary>
+    /// 온라인 경기의 서버 쪽 창구. 접속, 받은 메시지 처리(메인 스레드 Tick), 보낸 명령의 결과 기다리기(시간 제한), 턴 마감 시각을 맡는다.
+    /// 서버는 상태가 바뀔 때마다 내 팀 시점의 스냅샷을 보내므로, 받을 때마다 경기를 새로 만들어(GameController.Restore) Updated 로 넘긴다.
+    /// 상대에게 숨겨진 정보(상대 덫, 포격 조준 칸)는 스냅샷에 없으므로 이 클라이언트도 알 수 없다.
+    /// 화면과 연출은 모른다. 안내 문구는 Notice, 상태 변화(접속/대기 여부)는 Changed 로 알린다.
+    /// </summary>
+    public sealed class OnlineMatchClient : IMatchChannel, IDisposable
+    {
+        /// <summary>명령 결과를 이 시간(초) 안에 받지 못하면 기다리기를 그만두고 입력을 다시 받는다(늦게 온 결과는 무시된다).</summary>
+        private const float CommandResultTimeoutSeconds = 10f;
+
+        private readonly Func<bool> _logEnabled;
+        private ServerConnection _connection;
+        private int _lastRequestId;
+
+        /// <summary>서버 스냅샷으로 경기를 다시 만들 때 쓰는 경기 설정(서버와 같은 프리셋).</summary>
+        private GameConfig _viewConfig;
+
+        /// <summary>서버 결과를 기다리는 내 명령. 없으면 null.</summary>
+        private CommandMessage _pendingCommand;
+
+        /// <summary>_pendingCommand 를 보낸 시각(Time.realtimeSinceStartup).</summary>
+        private float _pendingSince;
+
+        /// <summary>서버가 알려 준 턴 마감 시각(Time.realtimeSinceStartup 기준). 없으면 null.</summary>
+        private float? _turnDeadline;
+
+        /// <param name="logEnabled">주고받는 메시지를 콘솔에 남길지(인스펙터 값을 그때그때 읽는다).</param>
+        public OnlineMatchClient(Func<bool> logEnabled)
+        {
+            _logEnabled = logEnabled;
+        }
+
+        /// <summary>서버 연결이 있는지(접속 시도 중 포함).</summary>
+        public bool HasConnection => _connection != null;
+
+        /// <summary>보낸 명령의 서버 결과를 기다리는 중인지.</summary>
+        public bool IsAwaitingResult => _pendingCommand != null;
+
+        /// <summary>이 클라이언트의 팀. 아직 경기가 정해지지 않았으면 null.</summary>
+        public Team? LocalTeam { get; private set; }
+
+        /// <summary>
+        /// 현재 턴(배치 단계면 배치)의 남은 시간(초). 시간이 다 되면 서버가 턴을 끝낸다(배치 단계면 무작위 배치). 제한이 없으면 null.
+        /// </summary>
+        public float? TurnTimeLeft => _turnDeadline.HasValue ? Mathf.Max(0f, _turnDeadline.Value - Time.realtimeSinceStartup) : (float?)null;
+
+        /// <summary>접속/결과 대기 여부가 바뀌었다(화면 갱신용).</summary>
+        public event Action Changed;
+
+        /// <summary>화면에 띄울 안내(접속 중, 상대 대기, 연결 실패, 서버 오류 등).</summary>
+        public event Action<string> Notice;
+
+        /// <summary>경기가 시작되었다(내 팀 시점 경기, 내 팀).</summary>
+        public event Action<GameController, Team> MatchStarted;
+
+        /// <summary>연결이 끊겼다(화면에 띄울 안내). 경기가 이미 끝났으면 안내를 띄우지 않는 판단은 받는 쪽이 한다.</summary>
+        public event Action<string> Closed;
+
+        /// <inheritdoc />
+        public event Action<GameController, IReadOnlyList<GameEvent>> Updated;
+
+        /// <inheritdoc />
+        public event Action<CommandMessage, string> Rejected;
+
+        /// <summary>
+        /// 입력한 서버 주소를 접속 주소로 바꾼다. "IP:포트"(예: 192.168.100.23:5055) 또는 "IP"(포트는 baseUrl 의 것).
+        /// 경로(/ws)와 스킴은 baseUrl 을 따른다. "ws://" / "wss://" 로 시작하는 전체 주소(예: 터널 주소)는 그대로 쓴다. 형식이 잘못되었으면 false.
+        /// </summary>
+        public static bool TryResolveServerUrl(string baseUrl, string address, out string url)
+        {
+            url = null;
+            try
+            {
+                if (address.StartsWith("ws://", StringComparison.OrdinalIgnoreCase) || address.StartsWith("wss://", StringComparison.OrdinalIgnoreCase))
+                {
+                    url = new Uri(address).ToString();
+                    return true;
+                }
+
+                var builder = new UriBuilder(baseUrl);
+                string[] parts = address.Split(':');
+                if (parts.Length > 2 || parts[0].Length == 0)
+                    return false;
+
+                builder.Host = parts[0];
+                if (parts.Length == 2)
+                {
+                    if (!int.TryParse(parts[1], out int port) || port <= 0 || port > 65535)
+                        return false;
+                    builder.Port = port;
+                }
+
+                url = builder.Uri.ToString();
+                return true;
+            }
+            catch (UriFormatException)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>연결과 기다리던 명령, 턴 마감, 내 팀을 버린다(새 접속 전).</summary>
+        public void Reset()
+        {
+            _connection?.Dispose();
+            _connection = null;
+            _pendingCommand = null;
+            _lastRequestId = 0;
+            _turnDeadline = null;
+            LocalTeam = null;
+        }
+
+        /// <summary>serverUrl 로 접속해 상대를 기다린다. 이전 연결은 버린다.</summary>
+        public async void Connect(string serverUrl)
+        {
+            Reset();
+            if (!Uri.TryCreate(serverUrl, UriKind.Absolute, out Uri uri) || (uri.Scheme != "ws" && uri.Scheme != "wss"))
+            {
+                Notice?.Invoke($"서버 주소가 잘못되었습니다: {serverUrl}");
+                return;
+            }
+
+            var connection = new ServerConnection();
+            _connection = connection;
+            Changed?.Invoke();
+            Notice?.Invoke("서버에 접속하는 중...");
+            Log($"connecting to {uri}");
+
+            try
+            {
+                await connection.ConnectAsync(uri);
+                if (connection != _connection || connection.IsClosed)
+                    return;
+
+                await connection.SendAsync(new JoinMatchMessage { ProtocolVersion = ProtocolInfo.Version, ConfigHash = OnlineMatch.ConfigHash() });
+                Notice?.Invoke("상대를 기다리는 중...");
+            }
+            catch (Exception e)
+            {
+                // async void 라 여기서 잡지 않으면 예외가 Unity 로 그대로 빠져나간다.
+                Debug.LogException(e);
+                if (connection == _connection)
+                    DropConnection("서버에 접속하지 못했습니다");
+            }
+        }
+
+        /// <summary>명령을 서버로 보낸다. 보냈으면 true(결과는 나중에 Updated/Rejected 로 온다). 보낼 수 없으면 안내를 띄우고 false.</summary>
+        public bool Submit(Team team, CommandMessage command)
+        {
+            if (_connection == null || _connection.IsClosed)
+            {
+                Notice?.Invoke("서버에 연결되어 있지 않습니다");
+                return false;
+            }
+            if (_pendingCommand != null)
+            {
+                Notice?.Invoke("이전 요청을 처리하는 중입니다");
+                return false;
+            }
+
+            command.RequestId = ++_lastRequestId;
+            _pendingCommand = command;
+            _pendingSince = Time.realtimeSinceStartup;
+            Log($"=> {MessageTypes.NameOf(command.GetType())} #{command.RequestId} ({team}, turn {command.TurnNumber})");
+            _ = _connection.SendAsync(command);
+            Changed?.Invoke();
+            return true;
+        }
+
+        /// <summary>받은 서버 메시지를 메인 스레드에서 처리한다(매 프레임). 연결이 없으면 아무것도 안 한다.</summary>
+        public void Tick()
+        {
+            ServerConnection connection = _connection;
+            if (connection == null)
+                return;
+
+            connection.Tick();
+            while (connection == _connection && connection.TryReceive(out ServerMessage message))
+            {
+                if (message is PongMessage)
+                    continue;
+
+                Log($"<= {Describe(message)}");
+                switch (message)
+                {
+                    case MatchStartedMessage started:
+                        OnMatchStarted(started);
+                        break;
+                    case CommandResultMessage result:
+                        OnCommandResult(result);
+                        break;
+                    case StateUpdateMessage update:
+                        OnStateUpdate(update);
+                        break;
+                    case ErrorMessage error:
+                        // 서버는 해석할 수 없거나 받을 수 없는 명령에 결과 대신 오류를 보낸다. 기다리던 명령이 있으면 풀어 준다.
+                        _pendingCommand = null;
+                        Notice?.Invoke(error.Message);
+                        Changed?.Invoke();
+                        break;
+                    case null:
+                        Debug.LogError("[OnlineMatchClient] 해석할 수 없는 서버 메시지");
+                        break;
+                }
+            }
+
+            if (connection != _connection)
+                return;
+
+            if (_pendingCommand != null && Time.realtimeSinceStartup - _pendingSince > CommandResultTimeoutSeconds)
+            {
+                Log($"no result for #{_pendingCommand.RequestId} in {CommandResultTimeoutSeconds}s");
+                _pendingCommand = null;
+                Notice?.Invoke("서버 응답이 없습니다");
+                Changed?.Invoke();
+            }
+
+            if (connection.IsClosed)
+            {
+                Log($"connection closed: {connection.CloseReason ?? "normal"}");
+                _connection = null;
+                _pendingCommand = null;
+                _turnDeadline = null;
+                Closed?.Invoke(connection.CloseReason != null ? $"서버 연결 실패: {connection.CloseReason}" : "서버 연결이 끊겼습니다");
+            }
+        }
+
+        public void Dispose()
+        {
+            _connection?.Dispose();
+        }
+
+        /// <summary>연결을 끊고 안내를 띄운다(복원 실패 등 계속할 수 없는 상태).</summary>
+        private void DropConnection(string message)
+        {
+            Log($"dropping connection: {message}");
+            _connection?.Dispose();
+            _connection = null;
+            _pendingCommand = null;
+            _turnDeadline = null;
+            Notice?.Invoke(message);
+            Changed?.Invoke();
+        }
+
+        private void OnMatchStarted(MatchStartedMessage started)
+        {
+            GameController game = Restore(started.Snapshot);
+            if (game == null)
+                return;
+
+            SetTurnDeadline(started.TurnTimeLeftMs);
+            LocalTeam = started.YourTeam;
+            MatchStarted?.Invoke(game, started.YourTeam);
+        }
+
+        private void OnCommandResult(CommandResultMessage result)
+        {
+            if (_pendingCommand == null || result.RequestId != _pendingCommand.RequestId)
+                return;
+
+            CommandMessage command = _pendingCommand;
+            _pendingCommand = null;
+            if (!result.Success)
+                Rejected?.Invoke(command, result.Reason);
+            Changed?.Invoke();
+        }
+
+        /// <summary>서버의 상태 변화: 받은 스냅샷으로 경기를 새로 만들어 이벤트와 함께 넘긴다.</summary>
+        private void OnStateUpdate(StateUpdateMessage update)
+        {
+            GameController game = Restore(update.Snapshot);
+            if (game == null)
+                return;
+
+            List<GameEvent> events = (update.Events ?? new List<EventEnvelope>())
+                .Select(ProtocolJson.ReadEvent)
+                .Where(gameEvent => gameEvent != null)
+                .ToList();
+
+            SetTurnDeadline(update.TurnTimeLeftMs);
+            Updated?.Invoke(game, events);
+
+            foreach (GameEndedEvent ended in events.OfType<GameEndedEvent>())
+            {
+                if (ended.Reason == GameEndReason.Disconnect && ended.Winner == LocalTeam)
+                    Notice?.Invoke("상대의 연결이 끊겼습니다");
+                else if (ended.Reason == GameEndReason.Disconnect && ended.Winner == null)
+                    Notice?.Invoke("전투 시작 전에 상대의 연결이 끊겨 승패 없이 끝났습니다");
+                else if (ended.Reason == GameEndReason.Aborted)
+                    Notice?.Invoke("서버 오류로 경기가 무효 처리되었습니다");
+            }
+        }
+
+        private void SetTurnDeadline(int? turnTimeLeftMs)
+        {
+            _turnDeadline = turnTimeLeftMs.HasValue ? Time.realtimeSinceStartup + turnTimeLeftMs.Value / 1000f : (float?)null;
+        }
+
+        /// <summary>
+        /// 서버 스냅샷으로 경기를 만든다(표시/조회 전용). 만들 수 없으면 화면이 서버와 어긋난 채 멈추므로,
+        /// 연결을 끊고 안내를 띄운 뒤 null 을 돌려준다.
+        /// </summary>
+        private GameController Restore(GameSnapshot snapshot)
+        {
+            try
+            {
+                _viewConfig = _viewConfig ?? OnlineMatch.CreateConfig();
+                return OnlineMatch.Restore(_viewConfig, snapshot);
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"[OnlineMatchClient] 서버 상태를 복원할 수 없음: {e}");
+                DropConnection("서버 상태를 화면에 옮기지 못했습니다. 다시 접속하세요");
+                return null;
+            }
+        }
+
+        private void Log(string text)
+        {
+            if (_logEnabled == null || _logEnabled())
+                Debug.Log($"[Net] {text}");
+        }
+
+        /// <summary>로그용 한 줄 요약.</summary>
+        private static string Describe(ServerMessage message)
+        {
+            switch (message)
+            {
+                case null: return "(해석할 수 없는 메시지)";
+                case MatchStartedMessage started: return $"MatchStarted: {started.YourTeam}";
+                case CommandResultMessage result: return $"CommandResult #{result.RequestId}: {(result.Success ? "ok" : result.Reason)}";
+                case StateUpdateMessage update:
+                    return $"StateUpdate (turn {update.Snapshot?.TurnNumber}, last event {update.Snapshot?.LastEventSequence}): "
+                        + string.Join(", ", (update.Events ?? new List<EventEnvelope>()).Select(e => e.Type));
+                case ErrorMessage error: return $"Error: {error.Message}";
+                default: return MessageTypes.NameOf(message.GetType());
+            }
+        }
+    }
+}
