@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using MiniChess.Client.Common;
+using MiniChess.Client.Presentation;
 using MiniChess.Client.Visuals.Effects;
 using MiniChess.Core.Common;
 using MiniChess.Core.Effects;
@@ -121,10 +122,8 @@ namespace MiniChess.Client.Board
             if (prefab == null || _casters == null || _coordinates == null)
                 return;
 
-            int key = ownerTeam.HasValue ? -1 - (int)ownerTeam.Value : -3;
-            string name = ownerTeam.HasValue ? $"Unknown ({ownerTeam.Value})" : "Unknown";
             Vector3 cellTop = _coordinates.ToWorld(cell);
-            _casters.Get(key, name).GetPool(prefab, poolMultiplier).Get(cellTop).Place(cellTop);
+            _casters.ForTeam(ownerTeam).GetPool(prefab, poolMultiplier).Get(cellTop).Place(cellTop);
         }
 
         /// <summary>칸·층에 깔린 이펙트가 맞았을 때의 반응(장애물 피격 등)을 재생한다. 깔린 이펙트가 없으면 무시.</summary>
@@ -142,24 +141,12 @@ namespace MiniChess.Client.Board
 
         private FieldEffect Spawn(Position cell, FieldZone zone, FieldEffect prefab)
         {
-            EffectCaster caster = _casters.Get(GetCasterKey(zone), GetCasterName(zone));
+            // 설치자를 모르는 구역(사망한 설치자의 구역을 복원)은 팀 공용 주체에서 꺼낸다.
+            EffectCaster caster = zone.Source != null ? _casters.ForUnit(zone.Source) : _casters.ForTeam(zone.OwnerTeam);
             Vector3 cellTop = _coordinates.ToWorld(cell);
             FieldEffect effect = caster.GetPool(prefab, GetPoolSize(zone.SkillId)).Get(cellTop);
             effect.Place(cellTop);
             return effect;
-        }
-
-        /// <summary>시전자 유닛 Id. 설치자를 모르는 구역(사망한 설치자의 구역을 복원)은 팀별 공용 키(음수, EffectCasterRegistry 참고).</summary>
-        private static int GetCasterKey(FieldZone zone)
-        {
-            return zone.Source != null ? zone.Source.Id : -1 - (int)zone.OwnerTeam;
-        }
-
-        private static string GetCasterName(FieldZone zone)
-        {
-            return zone.Source != null
-                ? $"{zone.Source.Stats.Base.Id}#{zone.Source.Id} ({zone.OwnerTeam})"
-                : $"Unknown ({zone.OwnerTeam})";
         }
 
         /// <summary>동시 구역 수 × 범위 칸 수 × poolMultiplier. 스킬 정의에서 알 수 없으면 fallbackPoolSize.</summary>

@@ -312,7 +312,7 @@ namespace MiniChess.Client.Bootstrap
             statusEffectsView.Initialize(_effectCasters, unitsView);
             presenter.Initialize(
                 unitsView, boardView, fieldEffectsView, skillEffectsView, statusEffectsView, attackEffectsView, damageNumbersView,
-                characterVisuals, skillEffects, () => State);
+                characterVisuals, () => State);
             presenter.PresentingStarted += () => StateChanged?.Invoke();
             boardView.HasFieldVisual = fieldEffectsView.HasVisual;
 

@@ -23,7 +23,6 @@ MonoBehaviour:
     strikeEffect: {fileID: 0}
     warpEffect: {fileID: 0}
     pushEffect: {fileID: 0}
-    damageHitEffect: {fileID: 0}
     chainStrikeEffect: {fileID: 0}
     handCastEffect: {fileID: 0}
   - skillId: MORTAR_BOMBARD
@@ -36,7 +35,6 @@ MonoBehaviour:
     strikeEffect: {fileID: 8547910967128957860, guid: 012ebb0095680bc4a8c9657c90a384d5, type: 3}
     warpEffect: {fileID: 0}
     pushEffect: {fileID: 0}
-    damageHitEffect: {fileID: 0}
     chainStrikeEffect: {fileID: 0}
     handCastEffect: {fileID: 0}
   - skillId: WARRIOR_SMASH
@@ -49,7 +47,6 @@ MonoBehaviour:
     strikeEffect: {fileID: 0}
     warpEffect: {fileID: 0}
     pushEffect: {fileID: 0}
-    damageHitEffect: {fileID: 0}
     chainStrikeEffect: {fileID: 0}
     handCastEffect: {fileID: 0}
   - skillId: ARCHER_AIMED_SHOT
@@ -62,7 +59,6 @@ MonoBehaviour:
     strikeEffect: {fileID: 0}
     warpEffect: {fileID: 0}
     pushEffect: {fileID: 0}
-    damageHitEffect: {fileID: 0}
     chainStrikeEffect: {fileID: 0}
     handCastEffect: {fileID: 0}
   - skillId: ARCHER_BOLA
@@ -75,7 +71,6 @@ MonoBehaviour:
     strikeEffect: {fileID: 0}
     warpEffect: {fileID: 0}
     pushEffect: {fileID: 0}
-    damageHitEffect: {fileID: 0}
     chainStrikeEffect: {fileID: 0}
     handCastEffect: {fileID: 0}
   - skillId: WARRIOR_DASH
@@ -88,7 +83,6 @@ MonoBehaviour:
     strikeEffect: {fileID: 0}
     warpEffect: {fileID: 0}
     pushEffect: {fileID: 0}
-    damageHitEffect: {fileID: 0}
     chainStrikeEffect: {fileID: 0}
     handCastEffect: {fileID: 0}
   - skillId: ASSASSIN_CHAIN_SLASH
@@ -101,7 +95,6 @@ MonoBehaviour:
     strikeEffect: {fileID: 0}
     warpEffect: {fileID: 0}
     pushEffect: {fileID: 0}
-    damageHitEffect: {fileID: 0}
     chainStrikeEffect: {fileID: 1342942935608503998, guid: ec9be3de64bca734ba751d4aae11519d, type: 3}
     handCastEffect: {fileID: 0}
   - skillId: ASSASSIN_SHURIKEN
@@ -114,7 +107,6 @@ MonoBehaviour:
     strikeEffect: {fileID: 0}
     warpEffect: {fileID: 0}
     pushEffect: {fileID: 0}
-    damageHitEffect: {fileID: 0}
     chainStrikeEffect: {fileID: 0}
     handCastEffect: {fileID: 0}
   - skillId: FLAME_COMPRESSED_SHELL
@@ -127,7 +119,6 @@ MonoBehaviour:
     strikeEffect: {fileID: 0}
     warpEffect: {fileID: 0}
     pushEffect: {fileID: 0}
-    damageHitEffect: {fileID: 0}
     chainStrikeEffect: {fileID: 0}
     handCastEffect: {fileID: 0}
   - skillId: GARDENER_SINGLE_SHIELD
@@ -140,7 +131,6 @@ MonoBehaviour:
     strikeEffect: {fileID: 0}
     warpEffect: {fileID: 0}
     pushEffect: {fileID: 0}
-    damageHitEffect: {fileID: 0}
     chainStrikeEffect: {fileID: 0}
     handCastEffect: {fileID: 1728049088316190302, guid: 7cec8798a4cb7caca6ae12b96b0f21de, type: 3}
   - skillId: GARDENER_HEALING_MEADOW
@@ -153,7 +143,6 @@ MonoBehaviour:
     strikeEffect: {fileID: 0}
     warpEffect: {fileID: 0}
     pushEffect: {fileID: 0}
-    damageHitEffect: {fileID: 0}
     chainStrikeEffect: {fileID: 0}
     handCastEffect: {fileID: 8645194598895337227, guid: f39e55bc256e4468a8529707330de8e3, type: 3}
   - skillId: CHAIN_GUARD_CHAIN_BIND
@@ -166,7 +155,6 @@ MonoBehaviour:
     strikeEffect: {fileID: 0}
     warpEffect: {fileID: 0}
     pushEffect: {fileID: 0}
-    damageHitEffect: {fileID: 0}
     chainStrikeEffect: {fileID: 0}
     handCastEffect: {fileID: 0}
   - skillId: CHAIN_GUARD_GUARD
@@ -179,7 +167,6 @@ MonoBehaviour:
     strikeEffect: {fileID: 0}
     warpEffect: {fileID: 0}
     pushEffect: {fileID: 0}
-    damageHitEffect: {fileID: 0}
     chainStrikeEffect: {fileID: 0}
     handCastEffect: {fileID: 5912513187312338577, guid: 83c4f9a53571c8541b265cfce00ff7fb, type: 3}
   - skillId: INQUISITOR_PURIFY
@@ -192,7 +179,6 @@ MonoBehaviour:
     strikeEffect: {fileID: 0}
     warpEffect: {fileID: 0}
     pushEffect: {fileID: 0}
-    damageHitEffect: {fileID: 0}
     chainStrikeEffect: {fileID: 0}
     handCastEffect: {fileID: 0}
   - skillId: INQUISITOR_JUDGMENT
@@ -205,7 +191,6 @@ MonoBehaviour:
     strikeEffect: {fileID: 0}
     warpEffect: {fileID: 0}
     pushEffect: {fileID: 0}
-    damageHitEffect: {fileID: 0}
     chainStrikeEffect: {fileID: 0}
     handCastEffect: {fileID: 4724041431696634623, guid: c104ccc11f3fb104e8d10899d56411e8, type: 3}
   - skillId: MORTAR_SHOCK_SHELL
@@ -218,7 +203,6 @@ MonoBehaviour:
     strikeEffect: {fileID: 0}
     warpEffect: {fileID: 0}
     pushEffect: {fileID: 0}
-    damageHitEffect: {fileID: 0}
     chainStrikeEffect: {fileID: 0}
     handCastEffect: {fileID: 0}
   - skillId: SEAMSTRESS_WARP
@@ -231,7 +215,6 @@ MonoBehaviour:
     strikeEffect: {fileID: 0}
     warpEffect: {fileID: 9182663622605788441, guid: 4a898e0828b5f3b45af7be4af42f89a4, type: 3}
     pushEffect: {fileID: 0}
-    damageHitEffect: {fileID: 0}
     chainStrikeEffect: {fileID: 0}
     handCastEffect: {fileID: 0}
   - skillId: SCULPTOR_CORRECTION
@@ -244,7 +227,6 @@ MonoBehaviour:
     strikeEffect: {fileID: 0}
     warpEffect: {fileID: 0}
     pushEffect: {fileID: 7308400959056003178, guid: 50403b8c7f396bb47aa5a294878fc213, type: 3}
-    damageHitEffect: {fileID: 0}
     chainStrikeEffect: {fileID: 0}
     handCastEffect: {fileID: 0}
   - skillId: SCYTHE_CLONE_SWAP
@@ -257,6 +239,5 @@ MonoBehaviour:
     strikeEffect: {fileID: 0}
     warpEffect: {fileID: 3169119360114960061, guid: 5c445d31802452443a257e024c54dadd, type: 3}
     pushEffect: {fileID: 0}
-    damageHitEffect: {fileID: 0}
     chainStrikeEffect: {fileID: 0}
     handCastEffect: {fileID: 0}

@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Linq;
 using MiniChess.Client.Board;
 using MiniChess.Client.Common;
 using MiniChess.Client.Units;
@@ -47,7 +46,6 @@ namespace MiniChess.Client.Presentation
         private AttackEffectsView _attackEffects;
         private DamageNumbersView _damageNumbers;
         private CharacterVisualCatalog _characterVisuals;
-        private SkillEffectCatalog _skillEffectCatalog;
         private Func<GameState> _state;
         private BoardCoordinates _coordinates;
 
@@ -55,12 +53,32 @@ namespace MiniChess.Client.Presentation
         private bool _presenting;
         private readonly Queue<Action> _queue = new Queue<Action>();
 
-        /// <summary>PlayActionStart 가 몸체 동작과 시전 아이콘을 먼저 시작한 스킬 사용(타격 시점에 PlayEvents 가 다시 시작하지 않게).</summary>
-        private readonly HashSet<SkillUsedEvent> _startedSkills = new HashSet<SkillUsedEvent>();
-        /// <summary>PlayActionStart 가 조준하는 투사체(장거리 조준)를 먼저 쏜 스킬 사용(PlayEvents 가 다시 쏘지 않게).</summary>
-        private readonly HashSet<SkillUsedEvent> _launchedProjectiles = new HashSet<SkillUsedEvent>();
-        /// <summary>PlayActionStart 가 대상을 지나는 시점에 따로 띄우기로 한 피해(연속 베기). PlayEvents 가 다시 띄우지 않는다.</summary>
-        private readonly HashSet<UnitDamagedEvent> _deferredDamage = new HashSet<UnitDamagedEvent>();
+        /// <summary>
+        /// 행동 하나(이벤트 목록)의 연출 진행. 이벤트를 스킬 사용 단위로 묶어 두고,
+        /// 시작 연출(PlayActionStart)이 먼저 처리한 것을 타격 시점 연출(PlayEvents)에 넘긴다. 그 행동의 연출이 끝나면 버려진다.
+        /// </summary>
+        private sealed class Playback
+        {
+            public Playback(IReadOnlyList<GameEvent> events)
+            {
+                Events = events;
+                Casts = SkillCastGroup.Split(events);
+            }
+
+            public IReadOnlyList<GameEvent> Events { get; }
+
+            /// <summary>스킬 사용마다 그 결과 이벤트 묶음.</summary>
+            public Dictionary<SkillUsedEvent, SkillCastGroup> Casts { get; }
+
+            /// <summary>시작 연출이 몸체 동작, 시전 아이콘, 손 시전 이펙트를 먼저 시작한 스킬 사용.</summary>
+            public HashSet<SkillUsedEvent> StartedSkills { get; } = new HashSet<SkillUsedEvent>();
+
+            /// <summary>시작 연출이 조준하는 투사체(장거리 조준)를 먼저 쏜 스킬 사용.</summary>
+            public HashSet<SkillUsedEvent> LaunchedProjectiles { get; } = new HashSet<SkillUsedEvent>();
+
+            /// <summary>시작 연출이 대상을 지나는 시점에 따로 띄우기로 한 피해(연속 베기).</summary>
+            public HashSet<UnitDamagedEvent> DeferredDamage { get; } = new HashSet<UnitDamagedEvent>();
+        }
 
         /// <summary>행동 연출(공격 모션 → 타격)을 재생하는 중인지. 그동안 화면은 이전 상태를 보여 주므로 새 입력을 받지 않는다.</summary>
         public bool IsPresenting => _presenting;
@@ -72,7 +90,7 @@ namespace MiniChess.Client.Presentation
         public void Initialize(
             UnitsView units, BoardView board, FieldEffectsView fieldEffects, SkillEffectsView skillEffects,
             StatusEffectsView statusEffects, AttackEffectsView attackEffects, DamageNumbersView damageNumbers,
-            CharacterVisualCatalog characterVisuals, SkillEffectCatalog skillEffectCatalog, Func<GameState> state)
+            CharacterVisualCatalog characterVisuals, Func<GameState> state)
         {
             _units = units;
             _board = board;
@@ -82,7 +100,6 @@ namespace MiniChess.Client.Presentation
             _attackEffects = attackEffects;
             _damageNumbers = damageNumbers;
             _characterVisuals = characterVisuals;
-            _skillEffectCatalog = skillEffectCatalog;
             _state = state;
         }
 
@@ -99,9 +116,6 @@ namespace MiniChess.Client.Presentation
             StopAllCoroutines();
             _presenting = false;
             _queue.Clear();
-            _startedSkills.Clear();
-            _launchedProjectiles.Clear();
-            _deferredDamage.Clear();
             if (_damageNumbers != null)
                 _damageNumbers.Clear();
             if (_attackEffects != null)
@@ -122,10 +136,12 @@ namespace MiniChess.Client.Presentation
                 return;
             }
 
+            Playback playback = null;
             float hitDelay = 0f;
             try
             {
-                hitDelay = PlayActionStart(events);
+                playback = new Playback(events);
+                hitDelay = PlayActionStart(playback);
             }
             catch (Exception e)
             {
@@ -134,21 +150,21 @@ namespace MiniChess.Client.Presentation
 
             if (hitDelay <= 0f)
             {
-                PlayEventsSafely(events);
+                PlayEventsSafely(playback);
                 ApplySafely(apply);
                 return;
             }
 
             _presenting = true;
             PresentingStarted?.Invoke(); // 입력 잠금을 화면(턴 종료 버튼 등)에 알린다
-            StartCoroutine(PresentAfter(hitDelay, events, apply));
+            StartCoroutine(PresentAfter(hitDelay, playback, apply));
         }
 
-        private IEnumerator PresentAfter(float delay, IReadOnlyList<GameEvent> events, Action apply)
+        private IEnumerator PresentAfter(float delay, Playback playback, Action apply)
         {
             yield return new WaitForSeconds(delay);
 
-            PlayEventsSafely(events);
+            PlayEventsSafely(playback);
             _presenting = false;
             ApplySafely(apply);
 
@@ -162,11 +178,11 @@ namespace MiniChess.Client.Presentation
         /// 연출 중 예외가 나도 상태 반영(apply)과 대기 중인 갱신은 이어지게 한다.
         /// 연출이 예외로 끊기면 화면이 서버와 어긋난 채 멈춰, 이미 쓴 스킬/지난 턴을 다시 요청하게 된다(웹 빌드에서 겪음).
         /// </summary>
-        private void PlayEventsSafely(IReadOnlyList<GameEvent> events)
+        private void PlayEventsSafely(Playback playback)
         {
             try
             {
-                PlayEvents(events);
+                PlayEvents(playback);
             }
             catch (Exception e)
             {
@@ -188,78 +204,34 @@ namespace MiniChess.Client.Presentation
         }
 
         /// <summary>
-        /// 행동의 시작 연출. 타격 시점까지의 시간(초)을 돌려준다(0 이면 기다리지 않고 바로 연출).
-        ///   - 기본 공격: 공격자마다 공격 모션과 기본 공격 아이콘. 첫 공격자의 공격 클립 Hit 이벤트 시간(없으면 defaultHitDelay).
-        ///     기본 공격 투사체(궁수 화살 등)가 있으면 그 시간에 쏘고, 타격은 날아가는 시간만큼 늦춰 도착할 때 보인다.
-        ///   - 스킬: 시전자의 스킬 클립에 Hit 이벤트가 있을 때만 스킬 모션과 시전 아이콘을 먼저 시작하고 그 시간을 기다린다.
-        ///     Hit 이벤트가 없는 스킬은 지금처럼 PlayEvents 에서 바로 모션과 이펙트를 함께 재생한다.
-        ///     조준하는 투사체(장거리 조준)가 있는 스킬은 모션과 함께 투사체를 먼저 쏘고, 명중까지 걸리는 시간을 타격 시점으로 쓴다.
-        ///     연속 베기는 모션과 함께 대상 위들을 거쳐 착지 칸으로 순간이동하는 연출을 시작하고, 착지 시간을 타격 시점으로 쓴다(PlayChainStrikeTravel).
-        ///   - 모션을 시작할 때 시전 방향으로 몸을 튼다(평타: 맞는 유닛/장애물 칸, 스킬: 첫 지정 칸). 도는 시간이 짧아 타격 전에 다 돈다.
+        /// 행동의 시작 연출. 타격 시점까지의 시간(초)을 돌려준다(0 이면 기다리지 않고 바로 연출). 여러 행동이 있으면 첫 행동의 타격 시점.
+        ///   - 기본 공격: 공격자마다 공격 모션과 기본 공격 아이콘(StartBasicAttack).
+        ///   - 스킬: 먼저 시작해야 하는 스킬만 모션과 시전 아이콘을 먼저 시작한다(StartSkillEarly). 나머지는 PlayEvents 에서 바로 시작한다.
         /// </summary>
-        private float PlayActionStart(IReadOnlyList<GameEvent> events)
+        private float PlayActionStart(Playback playback)
         {
             float hitDelay = 0f;
-            foreach (GameEvent gameEvent in events)
+            foreach (GameEvent gameEvent in playback.Events)
             {
-                int actorId;
-                UnitAction action;
                 float? hitTime;
-                Vector3? facePoint = null;
                 switch (gameEvent)
                 {
                     case UnitAttackedEvent attacked:
-                        actorId = attacked.AttackerId;
-                        action = UnitAction.Attack;
-                        hitTime = _units.GetHitTime(actorId, action) ?? defaultHitDelay;
-                        if (_units.TryGetView(attacked.TargetId, out UnitView target))
-                        {
-                            facePoint = target.transform.position;
-                            hitTime += LaunchBasicAttackProjectile(actorId, target.transform.position, hitTime.Value);
-                        }
-                        ShowActionIcon(actorId, _characterVisuals?.BasicAttackIcon);
+                        hitTime = StartBasicAttack(
+                            attacked.AttackerId,
+                            _units.TryGetView(attacked.TargetId, out UnitView target) ? target.transform.position : (Vector3?)null);
                         break;
                     case ObstacleHitEvent hit:
-                        actorId = hit.AttackerId;
-                        action = UnitAction.Attack;
-                        hitTime = _units.GetHitTime(actorId, action) ?? defaultHitDelay;
-                        if (_coordinates != null)
-                        {
-                            facePoint = _coordinates.ToWorld(hit.Position);
-                            hitTime += LaunchBasicAttackProjectile(actorId, facePoint.Value, hitTime.Value);
-                        }
-                        ShowActionIcon(actorId, _characterVisuals?.BasicAttackIcon);
+                        hitTime = StartBasicAttack(hit.AttackerId, _coordinates != null ? _coordinates.ToWorld(hit.Position) : (Vector3?)null);
                         break;
                     case SkillUsedEvent used:
-                        actorId = used.CasterId;
-                        action = GetSkillAction(used.CasterId, used.SkillId);
-                        facePoint = GetSkillFacePoint(used);
-                        hitTime = _units.GetHitTime(actorId, action);
-                        if (State.Skills.Find(used.SkillId)?.Targeting is ChainStrikeTargeting)
-                        {
-                            // 연속 베기는 대상 위들을 거쳐 착지할 때까지 상태 반영을 미루고, 대상 위에 나타나는 순간 피해를 띄운다.
-                            hitTime = PlayChainStrikeTravel(events, used, action);
-                        }
-                        else if (_skillEffects.HasAimedProjectile(used.SkillId))
-                        {
-                            // 조준하는 투사체(장거리 조준)는 모션과 함께 먼저 쏘고, 타격은 명중할 때 보인다.
-                            hitTime = _skillEffects.PlayProjectile(used.CasterId, used.SkillId, used.AffectedCells);
-                            _launchedProjectiles.Add(used);
-                        }
-                        if (hitTime == null)
-                            continue;
-                        _startedSkills.Add(used);
-                        ShowActionIcon(actorId, _characterVisuals?.SkillCastIcon);
-                        _skillEffects.PlayHandCast(used.CasterId, used.SkillId);
+                        hitTime = StartSkillEarly(playback, used);
                         break;
                     default:
                         continue;
                 }
 
-                if (facePoint.HasValue)
-                    _units.FaceTowards(actorId, facePoint.Value);
-                _units.PlayAction(actorId, action);
-                if (hitDelay <= 0f)
+                if (hitTime.HasValue && hitDelay <= 0f)
                     hitDelay = Mathf.Max(hitTime.Value, Mathf.Epsilon);
             }
 
@@ -267,15 +239,65 @@ namespace MiniChess.Client.Presentation
         }
 
         /// <summary>
-        /// 스킬 시전 방향: 첫 지정 칸(대상 유닛, 설치 칸, 돌진 칸, 연속 베기의 첫 대상 등). 자기 칸이면 UnitView 가 돌지 않는다.
-        /// 지정 칸이 숨겨진 스킬(상대의 덫/포격)은 null 이라 돌지 않는다(방향으로 위치가 드러나지 않게).
+        /// 기본 공격의 시작 연출: 공격 모션과 기본 공격 아이콘, 맞는 자리(target, 유닛/장애물 칸)로 몸 돌리기. 타격 시점(초)을 돌려준다
+        /// (공격 클립의 Hit 이벤트, 없으면 defaultHitDelay). 기본 공격 투사체(궁수 화살 등)가 있으면 그 시간에 쏘고,
+        /// 타격은 날아가는 시간만큼 늦춰 도착할 때 보인다. 도는 시간이 짧아 타격 전에 다 돈다.
         /// </summary>
-        private Vector3? GetSkillFacePoint(SkillUsedEvent used)
+        private float StartBasicAttack(int attackerId, Vector3? target)
         {
-            if (_coordinates == null || used.Targets == null || used.Targets.Count == 0)
+            float hitTime = _units.GetHitTime(attackerId, UnitAction.Attack) ?? defaultHitDelay;
+            if (target.HasValue)
+                hitTime += LaunchBasicAttackProjectile(attackerId, target.Value, hitTime);
+            ShowActionIcon(attackerId, _characterVisuals?.BasicAttackIcon);
+
+            if (target.HasValue)
+                _units.FaceTowards(attackerId, target.Value);
+            _units.PlayAction(attackerId, UnitAction.Attack);
+            return hitTime;
+        }
+
+        /// <summary>
+        /// 타격 시점을 기다려야 하는 스킬이면 모션과 시전 아이콘을 먼저 시작하고 타격 시점(초)을 돌려준다. 아니면 null(PlayEvents 가 바로 시작).
+        ///   - 스킬 클립에 Hit 이벤트가 있으면 그 시간.
+        ///   - 조준하는 투사체(장거리 조준)가 있으면 모션과 함께 투사체를 먼저 쏘고, 명중까지 걸리는 시간.
+        ///   - 연속 베기는 모션과 함께 대상 위들을 거쳐 착지 칸으로 순간이동하는 연출을 시작하고, 착지 시간(PlayChainStrikeTravel).
+        /// </summary>
+        private float? StartSkillEarly(Playback playback, SkillUsedEvent used)
+        {
+            UnitAction action = GetSkillAction(used.CasterId, used.SkillId);
+            float? hitTime = _units.GetHitTime(used.CasterId, action);
+            if (State.Skills.Find(used.SkillId)?.Targeting is ChainStrikeTargeting)
+            {
+                // 연속 베기는 대상 위들을 거쳐 착지할 때까지 상태 반영을 미루고, 대상 위에 나타나는 순간 피해를 띄운다.
+                hitTime = PlayChainStrikeTravel(playback, used, action);
+            }
+            else if (_skillEffects.HasAimedProjectile(used.SkillId))
+            {
+                // 조준하는 투사체(장거리 조준)는 모션과 함께 먼저 쏘고, 타격은 명중할 때 보인다.
+                hitTime = _skillEffects.PlayProjectile(used.CasterId, used.SkillId, used.AffectedCells);
+                playback.LaunchedProjectiles.Add(used);
+            }
+
+            if (hitTime == null)
                 return null;
 
-            return _coordinates.ToWorld(used.Targets[0]);
+            playback.StartedSkills.Add(used);
+            StartSkillMotion(used, action);
+            return hitTime;
+        }
+
+        /// <summary>
+        /// 스킬 모션 시작: 시전 방향으로 몸 돌리기, 스킬 모션, 시전 아이콘, 손 시전 이펙트.
+        /// 시전 방향은 첫 지정 칸(대상 유닛, 설치 칸, 돌진 칸, 연속 베기의 첫 대상 등)이다. 자기 칸이면 UnitView 가 돌지 않는다.
+        /// 지정 칸이 숨겨진 스킬(상대의 덫/포격)은 돌지 않는다(방향으로 위치가 드러나지 않게).
+        /// </summary>
+        private void StartSkillMotion(SkillUsedEvent used, UnitAction action)
+        {
+            if (_coordinates != null && used.Targets != null && used.Targets.Count > 0)
+                _units.FaceTowards(used.CasterId, _coordinates.ToWorld(used.Targets[0]));
+            _units.PlayAction(used.CasterId, action);
+            ShowActionIcon(used.CasterId, _characterVisuals?.SkillCastIcon);
+            _skillEffects.PlayHandCast(used.CasterId, used.SkillId);
         }
 
         /// <summary>
@@ -285,7 +307,7 @@ namespace MiniChess.Client.Presentation
         /// 스킬 이펙트 카탈로그에 연속 베기 연출(chainStrikeEffect)이 있으면 몸 연기, 사라짐/나타남 펑, 대상 위 베기를 함께 재생한다.
         /// 착지 시간(초)을 돌려주며 상태 반영(HP, 사망)은 그때 한다. 이벤트가 없으면 0초 출발, 클립 끝 착지.
         /// </summary>
-        private float PlayChainStrikeTravel(IReadOnlyList<GameEvent> events, SkillUsedEvent used, UnitAction action)
+        private float PlayChainStrikeTravel(Playback playback, SkillUsedEvent used, UnitAction action)
         {
             float start = _units.GetEventTime(used.CasterId, action, UnitActions.MoveStartEvent) ?? 0f;
             float land = _units.GetEventTime(used.CasterId, action, UnitActions.LandEvent) ?? _units.GetActionLength(used.CasterId, action);
@@ -298,15 +320,9 @@ namespace MiniChess.Client.Presentation
             if (flashTimes.Count == 0 || _coordinates == null)
                 return land;
 
-            int castIndex = 0;
-            while (castIndex < events.Count && events[castIndex] != used)
-                castIndex++;
-
             // 시전자가 직접 준 피해를 맞은 유닛의 자리(뷰는 아직 반영 전이라 원래 칸)로 몇 번째 대상인지 찾는다.
-            for (int i = castIndex + 1; i < events.Count && !(events[i] is SkillUsedEvent); i++)
+            foreach (UnitDamagedEvent damaged in playback.Casts[used].DirectDamages)
             {
-                if (!(events[i] is UnitDamagedEvent damaged) || damaged.SourceId != used.CasterId || damaged.Type != DamageType.Direct)
-                    continue;
                 if (!_units.TryGetView(damaged.TargetId, out UnitView target))
                     continue;
 
@@ -317,7 +333,7 @@ namespace MiniChess.Client.Presentation
                     if (offset.sqrMagnitude > CellMatchDistance * CellMatchDistance)
                         continue;
 
-                    _deferredDamage.Add(damaged);
+                    playback.DeferredDamage.Add(damaged);
                     StartCoroutine(PlayDamageAfter(damaged, flashTimes[k]));
                     break;
                 }
@@ -347,20 +363,13 @@ namespace MiniChess.Client.Presentation
         ///   - 피해: UnitDamagedEvent 의 실제 HP 피해/보호막 흡수량을 캐릭터 위 숫자로 표시한다(피로도 포함).
         ///   - 덫 발동/해체, 포격 착탄: 그 칸을 잠깐 표시한다(온라인에서 숨겨져 있던 상대 덫/조준 칸이 이때 드러난다).
         /// </summary>
-        private void PlayEvents(IEnumerable<GameEvent> events)
+        private void PlayEvents(Playback playback)
         {
-            IReadOnlyList<GameEvent> list = events as IReadOnlyList<GameEvent> ?? events.ToList();
-            PlayMoves(list);
-            for (int i = 0; i < list.Count; i++)
+            IReadOnlyList<GameEvent> events = playback.Events;
+            PlayMoves(events);
+            for (int i = 0; i < events.Count; i++)
             {
-                GameEvent gameEvent = list[i];
-                if (gameEvent is SkillUsedEvent cast)
-                {
-                    PlaySkillPath(list, i, cast);
-                    PlaySkillWarps(list, i, cast);
-                }
-
-                switch (gameEvent)
+                switch (events[i])
                 {
                     case UnitAttackedEvent attacked:
                         // 공격 모션과 아이콘은 PlayActionStart 가 타격 시점보다 먼저 시작했다.
@@ -375,24 +384,7 @@ namespace MiniChess.Client.Presentation
                             _damageNumbers.Play(obstacleDamaged, anchor);
                         break;
                     case SkillUsedEvent used:
-                        // 스킬 클립에 Hit 이벤트가 있으면 모션, 아이콘, 손 시전 이펙트는 PlayActionStart 가 타격 시점보다 먼저 시작했다.
-                        if (!_startedSkills.Remove(used))
-                        {
-                            if (GetSkillFacePoint(used) is Vector3 facePoint)
-                                _units.FaceTowards(used.CasterId, facePoint);
-                            _units.PlayAction(used.CasterId, GetSkillAction(used.CasterId, used.SkillId));
-                            ShowActionIcon(used.CasterId, _characterVisuals?.SkillCastIcon);
-                            _skillEffects.PlayHandCast(used.CasterId, used.SkillId);
-                        }
-
-                        _skillEffects.Play(used.CasterId, used.SkillId, used.AffectedCells);
-                        _skillEffects.PlayCast(used.CasterId, used.SkillId);
-                        _skillEffects.PlayHit(used.CasterId, used.SkillId, used.AffectedCells);
-                        Dictionary<Position, Position> pushes = FindPushes(list, i);
-                        if (!_launchedProjectiles.Remove(used))
-                            _skillEffects.PlayProjectile(used.CasterId, used.SkillId, used.AffectedCells, pushes);
-                        _skillEffects.PlayPush(used.CasterId, used.SkillId, used.Targets, pushes);
-                        PlaySkillDamageHits(list, i, used);
+                        PlaySkill(playback, playback.Casts[used]);
                         break;
                     case CellEffectTriggeredEvent triggered when triggered.OwnerTeam.HasValue:
                         _board.RevealTrap(triggered.Position, triggered.OwnerTeam.Value);
@@ -407,13 +399,13 @@ namespace MiniChess.Client.Presentation
                     case StatusRemovedEvent removed when removed.Reason != StatusRemoveReason.Replaced:
                         _statusEffects.PlayRemoved(removed.StatusId, removed.TargetId);
                         break;
-                    case UnitDamagedEvent damaged when _deferredDamage.Remove(damaged):
+                    case UnitDamagedEvent damaged when playback.DeferredDamage.Contains(damaged):
                         // 연속 베기: PlayActionStart 가 대상을 지나는 시점에 이미 띄웠다.
                         break;
                     case UnitDamagedEvent damaged:
                         _damageNumbers.Play(damaged);
                         if (damaged.Type == DamageType.Redirected)
-                            PlayGuardReaction(list, i, damaged);
+                            PlayGuardReaction(events, i, damaged);
                         break;
                     case UnitSummonedEvent summoned when summoned.Summon.Position.HasValue:
                         _skillEffects.PlaySummon(summoned.OwnerId, summoned.Summon.Position.Value);
@@ -428,6 +420,28 @@ namespace MiniChess.Client.Presentation
                         break;
                 }
             }
+        }
+
+        /// <summary>
+        /// 스킬 사용의 타격 시점 연출: 시전자가 이동한 경로, 일으킨 워프, 모션(먼저 시작하지 않았으면), 스킬 이펙트(라인, 시전, 타격, 투사체, 밀기).
+        /// 투사체와 밀기 이펙트에는 이 스킬로 밀려난 유닛의 도착 칸을 넘긴다(밀린 자리에 이어 붙이는 연출).
+        /// </summary>
+        private void PlaySkill(Playback playback, SkillCastGroup cast)
+        {
+            SkillUsedEvent used = cast.Used;
+            PlaySkillPath(cast);
+            PlaySkillWarps(cast);
+
+            // 먼저 시작해야 하는 스킬이면 모션, 아이콘, 손 시전 이펙트는 PlayActionStart 가 타격 시점보다 먼저 시작했다.
+            if (!playback.StartedSkills.Contains(used))
+                StartSkillMotion(used, GetSkillAction(used.CasterId, used.SkillId));
+
+            _skillEffects.Play(used.CasterId, used.SkillId, used.AffectedCells);
+            _skillEffects.PlayCast(used.CasterId, used.SkillId);
+            _skillEffects.PlayHit(used.CasterId, used.SkillId, used.AffectedCells);
+            if (!playback.LaunchedProjectiles.Contains(used))
+                _skillEffects.PlayProjectile(used.CasterId, used.SkillId, used.AffectedCells, cast.Pushes);
+            _skillEffects.PlayPush(used.CasterId, used.SkillId, used.Targets, cast.Pushes);
         }
 
         /// <summary>
@@ -476,20 +490,16 @@ namespace MiniChess.Client.Presentation
         }
 
         /// <summary>
-        /// events[castIndex] 의 스킬 사용 뒤(다음 스킬 사용 전까지) 시전자가 일으킨 순간이동마다 워프 이펙트(실 관문 등)를 재생하고,
-        /// 이펙트가 있으면 옮겨지는 유닛을 출발 칸으로 가라앉혔다가 도착 칸에서 솟아오르게 한다(없으면 원래대로 바로 옮겨짐).
+        /// 시전자가 일으킨 순간이동마다 워프 이펙트(실 관문 등)를 재생하고, 이펙트가 있으면 옮겨지는 유닛을 출발 칸으로 가라앉혔다가
+        /// 도착 칸에서 솟아오르게 한다(없으면 원래대로 바로 옮겨짐).
         /// 위치 교환(분신 교환 등)은 두 유닛의 이동이 한 쌍으로 기록되므로 이펙트는 첫 이동에서 한 번만 재생하고, 두 유닛 모두 가라앉았다 솟아오른다.
         /// </summary>
-        private void PlaySkillWarps(IReadOnlyList<GameEvent> events, int castIndex, SkillUsedEvent used)
+        private void PlaySkillWarps(SkillCastGroup cast)
         {
+            SkillUsedEvent used = cast.Used;
             WarpEffect swapEffect = null;
-            for (int i = castIndex + 1; i < events.Count && !(events[i] is SkillUsedEvent); i++)
+            foreach (UnitMovedEvent moved in cast.Warps)
             {
-                if (!(events[i] is UnitMovedEvent moved) || moved.InitiatorId != used.CasterId)
-                    continue;
-                if (moved.Kind != MoveKind.Warp && moved.Kind != MoveKind.Swap)
-                    continue;
-
                 WarpEffect effect;
                 if (moved.Kind == MoveKind.Swap)
                     effect = swapEffect ?? (swapEffect = _skillEffects.PlayWarp(used.CasterId, used.SkillId, moved.From, moved.To));
@@ -502,57 +512,9 @@ namespace MiniChess.Client.Presentation
         }
 
         /// <summary>
-        /// 카탈로그에 피해 타격 이펙트가 있는 스킬(돌진 등)이면 events[castIndex] 의 스킬 사용 뒤(다음 스킬 사용 전까지) 시전자가 직접 피해를 준 유닛마다
-        /// 그 이펙트를 재생한다. 시전자가 돌진했으면 도착한 뒤에 재생한다(맞은 자리는 지금 읽어 둔다).
-        /// </summary>
-        private void PlaySkillDamageHits(IReadOnlyList<GameEvent> events, int castIndex, SkillUsedEvent used)
-        {
-            HitEffect effect = _skillEffectCatalog != null ? _skillEffectCatalog.FindDamageHit(used.SkillId) : null;
-            if (effect == null)
-                return;
-
-            bool dashed = false;
-            for (int i = castIndex + 1; i < events.Count && !(events[i] is SkillUsedEvent); i++)
-            {
-                if (events[i] is UnitMovedEvent moved && moved.UnitId == used.CasterId && moved.Kind == MoveKind.Dash)
-                    dashed = true;
-            }
-
-            float delay = dashed ? _units.DashDuration : 0f;
-            for (int i = castIndex + 1; i < events.Count && !(events[i] is SkillUsedEvent); i++)
-            {
-                if (events[i] is UnitDamagedEvent damaged && damaged.SourceId == used.CasterId && damaged.Type == DamageType.Direct)
-                    _attackEffects.PlayOnUnit(effect, used.CasterId, damaged.TargetId, delay);
-            }
-        }
-
-        /// <summary>
-        /// events[castIndex] 의 스킬 사용 뒤(다음 스킬 사용 전까지) 밀려나거나 당겨진 유닛의 처음 칸 → 마지막 도착 칸.
-        /// 이동 이벤트는 칸마다 기록되므로 유닛마다 첫 출발 칸과 마지막 도착 칸을 잇는다.
-        /// </summary>
-        private static Dictionary<Position, Position> FindPushes(IReadOnlyList<GameEvent> events, int castIndex)
-        {
-            var starts = new Dictionary<int, Position>();
-            var ends = new Dictionary<int, Position>();
-            for (int i = castIndex + 1; i < events.Count && !(events[i] is SkillUsedEvent); i++)
-            {
-                if (events[i] is UnitMovedEvent moved && (moved.Kind == MoveKind.Knockback || moved.Kind == MoveKind.Pull))
-                {
-                    if (!starts.ContainsKey(moved.UnitId))
-                        starts[moved.UnitId] = moved.From;
-                    ends[moved.UnitId] = moved.To;
-                }
-            }
-
-            var pushes = new Dictionary<Position, Position>();
-            foreach (KeyValuePair<int, Position> start in starts)
-                pushes[start.Value] = ends[start.Key];
-            return pushes;
-        }
-
-        /// <summary>
         /// 호위자가 피해를 대신 받았으면(Redirected) 보호 대상 → 호위자로 호위 반응 이펙트를 재생한다.
         /// 보호 대상은 이 뒤에 기록되는 같은 출처의 직접 피해 대상이다(호위 가로채기가 원래 피해 처리 도중에 일어나므로).
+        /// 기본 공격에서도 일어나므로 스킬 사용 묶음이 아니라 목록 끝까지 찾는다.
         /// 호위자 캐릭터에 막기 반응(Block) 클립이 있으면, 클립의 Hit 시점(가장 세게 밀어내는 순간)이 반응이 닿는 순간과 겹치게 재생한다.
         /// </summary>
         private void PlayGuardReaction(IReadOnlyList<GameEvent> events, int redirectIndex, UnitDamagedEvent redirected)
@@ -581,25 +543,17 @@ namespace MiniChess.Client.Presentation
         }
 
         /// <summary>
-        /// events[castIndex] 의 스킬 사용 뒤(다음 스킬 사용 전까지) 시전자가 스스로 이동한 경로가 있으면 경로 이펙트를 재생하고,
-        /// 돌진이면 유닛을 미끄러지듯 옮기고, 스킬 모션이 끝날 때까지 무기 궤적을 끈다(이동 이벤트는 칸마다 기록되므로 첫 출발 칸 → 마지막 도착 칸).
+        /// 시전자가 스스로 이동한 경로가 있으면 경로 이펙트를 재생하고, 돌진이면 스킬 모션이 끝날 때까지 무기 궤적을 끈다
+        /// (이동 이벤트는 칸마다 기록되므로 첫 출발 칸 → 마지막 도착 칸).
         /// </summary>
-        private void PlaySkillPath(IReadOnlyList<GameEvent> events, int castIndex, SkillUsedEvent used)
+        private void PlaySkillPath(SkillCastGroup cast)
         {
-            UnitMovedEvent first = null;
-            UnitMovedEvent last = null;
-            for (int i = castIndex + 1; i < events.Count && !(events[i] is SkillUsedEvent); i++)
-            {
-                if (events[i] is UnitMovedEvent moved && moved.UnitId == used.CasterId && moved.IsVoluntary)
-                {
-                    first = first ?? moved;
-                    last = moved;
-                }
-            }
-
+            UnitMovedEvent first = cast.FirstCasterMove;
+            UnitMovedEvent last = cast.LastCasterMove;
             if (first == null)
                 return;
 
+            SkillUsedEvent used = cast.Used;
             _skillEffects.PlayPath(used.CasterId, used.SkillId, first.From, last.To);
 
             // 돌진 스킬은 이동과 모션(휘두르기 포함) 모두 무기 궤적 없이 보인다.

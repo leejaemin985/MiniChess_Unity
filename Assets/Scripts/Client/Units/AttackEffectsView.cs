@@ -1,5 +1,6 @@
 using System.Collections;
 using MiniChess.Client.Common;
+using MiniChess.Client.Presentation;
 using MiniChess.Client.Visuals.Effects;
 using MiniChess.Core.Common;
 using UnityEngine;
@@ -86,7 +87,7 @@ namespace MiniChess.Client.Units
             if (!_units.TryGetView(attackerId, out UnitView attacker))
                 yield break;
 
-            ProjectileEffect effect = _casters.Get(attackerId, GetCasterName(attacker)).GetPool(prefab, poolSize).Get(from);
+            ProjectileEffect effect = _casters.ForUnit(attacker.Unit).GetPool(prefab, poolSize).Get(from);
             effect.Place(from, to);
         }
 
@@ -96,17 +97,14 @@ namespace MiniChess.Client.Units
                 return;
 
             Vector3 from = attacker.transform.position;
+            EffectPool<HitEffect> pool = _casters.ForUnit(attacker.Unit).GetPool(prefab, poolSize);
             if (prefab.AttachToAttacker)
             {
-                _casters.Get(attackerId, GetCasterName(attacker)).GetPool(prefab, poolSize).Get(from).Attach(attacker.transform, hitPoint - from);
+                pool.Get(from).Attach(attacker.transform, hitPoint - from);
                 return;
             }
 
-            HitEffect effect = _casters.Get(attackerId, GetCasterName(attacker)).GetPool(prefab, poolSize).Get(hitPoint);
-            effect.Place(hitPoint, hitPoint - from);
+            pool.Get(hitPoint).Place(hitPoint, hitPoint - from);
         }
-
-        private static string GetCasterName(UnitView attacker) =>
-            $"{attacker.Unit.Stats.Base.Id}#{attacker.Unit.Id} ({attacker.Unit.Team})";
     }
 }

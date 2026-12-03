@@ -1,3 +1,4 @@
+using MiniChess.Client.Presentation;
 using MiniChess.Client.Units;
 using MiniChess.Client.Visuals;
 using MiniChess.Client.Visuals.Effects;
@@ -47,8 +48,7 @@ namespace MiniChess.Client.Board
             if (!_units.TryGetView(targetId, out UnitView target) || !target.Unit.IsPlaced)
                 return;
 
-            string targetName = $"{target.Unit.Stats.Base.Id}#{target.Unit.Id} ({target.Unit.Team})";
-            _casters.Get(targetId, targetName).GetPool(prefab, poolSize).Get(target.transform.position).Place(target.transform.position);
+            _casters.ForUnit(target.Unit).GetPool(prefab, poolSize).Get(target.transform.position).Place(target.transform.position);
         }
 
         /// <summary>
@@ -63,8 +63,7 @@ namespace MiniChess.Client.Board
             if (!_units.TryGetView(targetId, out UnitView target) || !_units.TryGetView(sourceId, out UnitView source))
                 return 0f;
 
-            string sourceName = $"{source.Unit.Stats.Base.Id}#{source.Unit.Id} ({source.Unit.Team})";
-            LineEffect effect = _casters.Get(sourceId, sourceName).GetPool(prefab, poolSize).Get(target.transform.position);
+            LineEffect effect = _casters.ForUnit(source.Unit).GetPool(prefab, poolSize).Get(target.transform.position);
             effect.Place(target.transform.position, source.transform.position);
             if (!(effect is GuardRedirectEffect redirect))
                 return 0f;

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using MiniChess.Client.Common;
+using MiniChess.Client.Presentation;
 using MiniChess.Client.Units;
 using MiniChess.Client.Visuals;
 using MiniChess.Client.Visuals.Effects;
@@ -54,7 +55,7 @@ namespace MiniChess.Client.Board
             Vector3 to = _coordinates.ToWorld(cells[cells.Count - 1]);
             Vector3 edge = (to - from).normalized * (_coordinates.CellSize * 0.5f);
 
-            LineEffect effect = _casters.Get(casterId, GetCasterName(casterId)).GetPool(prefab, poolSize).Get(from - edge);
+            LineEffect effect = GetCaster(casterId).GetPool(prefab, poolSize).Get(from - edge);
             effect.Place(from - edge, to + edge);
         }
 
@@ -68,7 +69,7 @@ namespace MiniChess.Client.Board
                 return;
 
             Vector3 position = _coordinates.ToWorld(view.Unit.Position.Value);
-            CastEffect effect = _casters.Get(casterId, GetCasterName(casterId)).GetPool(prefab, poolSize).Get(position);
+            CastEffect effect = GetCaster(casterId).GetPool(prefab, poolSize).Get(position);
             effect.Place(position);
         }
 
@@ -89,7 +90,7 @@ namespace MiniChess.Client.Board
             if (socket == null)
                 return;
 
-            _casters.Get(casterId, GetCasterName(casterId)).GetPool(prefab, poolSize).Get(socket.position).Attach(socket);
+            GetCaster(casterId).GetPool(prefab, poolSize).Get(socket.position).Attach(socket);
         }
 
         /// <summary>
@@ -104,7 +105,7 @@ namespace MiniChess.Client.Board
             if (!_units.TryGetView(casterId, out UnitView caster) || !caster.Unit.IsPlaced)
                 return;
 
-            EffectPool<HitEffect> pool = _casters.Get(casterId, GetCasterName(casterId)).GetPool(prefab, poolSize);
+            EffectPool<HitEffect> pool = GetCaster(casterId).GetPool(prefab, poolSize);
             foreach (Position cell in cells)
             {
                 Vector3 hitPoint = _coordinates.ToWorld(cell);
@@ -126,7 +127,7 @@ namespace MiniChess.Client.Board
                 return 0f;
 
             Vector3 from = _coordinates.ToWorld(caster.Unit.Position.Value);
-            EffectPool<ProjectileEffect> pool = _casters.Get(casterId, GetCasterName(casterId)).GetPool(prefab, poolSize);
+            EffectPool<ProjectileEffect> pool = GetCaster(casterId).GetPool(prefab, poolSize);
             float arrival = 0f;
             foreach (Position cell in cells)
             {
@@ -163,7 +164,7 @@ namespace MiniChess.Client.Board
             if (!_units.TryGetView(casterId, out UnitView caster))
                 return null;
 
-            WarpEffect effect = _casters.Get(casterId, GetCasterName(casterId)).GetPool(prefab, poolSize).Get(caster.transform.position);
+            WarpEffect effect = GetCaster(casterId).GetPool(prefab, poolSize).Get(caster.transform.position);
             effect.Place(caster.transform.position, _coordinates.ToWorld(from), _coordinates.ToWorld(to));
             return effect;
         }
@@ -178,7 +179,7 @@ namespace MiniChess.Client.Board
             if (prefab == null || _casters == null || _units == null || !_units.TryGetView(casterId, out UnitView caster))
                 return null;
 
-            ChainStrikeEffect effect = _casters.Get(casterId, GetCasterName(casterId)).GetPool(prefab, poolSize).Get(caster.transform.position);
+            ChainStrikeEffect effect = GetCaster(casterId).GetPool(prefab, poolSize).Get(caster.transform.position);
             effect.Begin(caster.transform);
             return effect;
         }
@@ -190,7 +191,7 @@ namespace MiniChess.Client.Board
             if (prefab == null || _casters == null || _coordinates == null || !_units.TryGetView(ownerId, out UnitView owner))
                 return;
 
-            _casters.Get(ownerId, GetCasterName(ownerId)).GetPool(prefab, poolSize).Get(owner.transform.position)
+            _casters.ForUnit(owner.Unit).GetPool(prefab, poolSize).Get(owner.transform.position)
                 .Place(owner.transform.position, _coordinates.ToWorld(cell));
         }
 
@@ -202,7 +203,7 @@ namespace MiniChess.Client.Board
 
             CastEffect prefab = _units.FindSummonVisual(view.Unit)?.SummonVanishEffect;
             if (prefab != null)
-                _casters.Get(unitId, GetCasterName(unitId)).GetPool(prefab, 1).Get(view.transform.position).Place(view.transform.position);
+                _casters.ForUnit(view.Unit).GetPool(prefab, 1).Get(view.transform.position).Place(view.transform.position);
         }
 
         /// <summary>
@@ -220,7 +221,7 @@ namespace MiniChess.Client.Board
             int cells = System.Math.Max(System.Math.Abs(landing.X - target.X), System.Math.Abs(landing.Y - target.Y));
             Vector3 from = _coordinates.ToWorld(target);
 
-            _casters.Get(casterId, GetCasterName(casterId)).GetPool(prefab, poolSize).Get(from)
+            GetCaster(casterId).GetPool(prefab, poolSize).Get(from)
                 .Place(from, _coordinates.ToWorld(targets[1]) - from, _coordinates.ToWorld(landing), cells);
         }
 
@@ -234,11 +235,11 @@ namespace MiniChess.Client.Board
             Vector3 end = _coordinates.ToWorld(to);
             LineEffect prefab = _catalog.FindPath(skillId);
             if (prefab != null)
-                _casters.Get(casterId, GetCasterName(casterId)).GetPool(prefab, poolSize).Get(start).Place(start, end);
+                GetCaster(casterId).GetPool(prefab, poolSize).Get(start).Place(start, end);
 
             HitEffect travel = _catalog.FindTravel(skillId);
             if (travel != null && _units != null && _units.TryGetView(casterId, out UnitView caster))
-                _casters.Get(casterId, GetCasterName(casterId)).GetPool(travel, poolSize).Get(caster.transform.position)
+                GetCaster(casterId).GetPool(travel, poolSize).Get(caster.transform.position)
                     .Attach(caster.transform, end - start);
         }
 
@@ -259,15 +260,16 @@ namespace MiniChess.Client.Board
             }
 
             center /= points.Count;
-            StrikeEffect effect = _casters.Get(casterId, GetCasterName(casterId)).GetPool(prefab, poolSize).Get(center);
+            StrikeEffect effect = GetCaster(casterId).GetPool(prefab, poolSize).Get(center);
             effect.Place(center, points);
         }
 
-        private string GetCasterName(int casterId)
+        /// <summary>시전자의 이펙트 주체. 시전자 뷰가 없으면(사망 뒤 예약 공격 착탄 등) Id 로만 찾는다.</summary>
+        private EffectCaster GetCaster(int casterId)
         {
             return _units != null && _units.TryGetView(casterId, out UnitView view)
-                ? $"{view.Unit.Stats.Base.Id}#{view.Unit.Id} ({view.Unit.Team})"
-                : $"Unit#{casterId}";
+                ? _casters.ForUnit(view.Unit)
+                : _casters.Get(casterId, $"Unit#{casterId}");
         }
     }
 }
