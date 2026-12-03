@@ -70,7 +70,7 @@ namespace MiniChess.Client.Board
 
             Vector3 position = _coordinates.ToWorld(view.Unit.Position.Value);
             CastEffect effect = GetCaster(casterId).GetPool(prefab, poolSize).Get(position);
-            effect.Place(position);
+            effect.Place(position, view.transform);
         }
 
         /// <summary>
