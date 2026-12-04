@@ -1,0 +1,40 @@
+# MiniChess
+
+캐릭터와 스킬로 겨루는 턴제 전술 게임. 이 저장소는 Unity 클라이언트이고, 규칙 엔진(Core)은 서브모듈, 온라인 서버는 별도 저장소다.
+
+## 저장소
+
+| 위치 | 내용 |
+|---|---|
+| `Assets/Scripts/Core` | 규칙 엔진과 프로토콜. 서브모듈(`MiniChess_Core`). 작업 전에 `Core/README.md` 를 읽는다. 게임 규칙과 기획 결정은 `Core/GAME_DESIGN.md` |
+| `Assets/Scripts/Client` | Unity 클라이언트(`MiniChess.Client` 어셈블리): 화면, 입력, 연출, 네트워크 |
+| `Assets/Scripts/Bot` | 로컬 대전 봇(`MiniChess.Bot` 어셈블리, Core 만 참조) |
+| `Tests/MiniChess.Bot.Tests` | 봇 테스트(.NET). `Assets/Scripts/Bot` 소스를 직접 컴파일한다 |
+| `../MiniChess_server` | ASP.NET Core WebSocket 서버. Core 를 `Core/` 서브모듈로 따로 체크아웃한다 |
+| `../MiniChess_EffectTest` | 이펙트(VFX) 시험용 Unity 프로젝트. 완성한 것만 이 저장소로 옮긴다 |
+
+- Core 를 바꾸면 이 저장소와 서버의 서브모듈 포인터를 각각 올린다. 온라인 경기는 양쪽의 `ProtocolInfo.Version` 과 `OnlineMatch.ConfigHash()` 가 같아야 붙는다.
+- Unity 2022.3.55f1. Core 는 netstandard2.1, C# 9 로 Unity 와 서버가 같이 쓴다.
+
+## 확인 명령
+
+- Core: `Assets/Scripts/Core` 에서 `dotnet test tests/MiniChess.Core.Tests`. Core 저장소는 push 하면 CI 가 빌드(경고도 실패)와 테스트를 돌린다.
+- 봇: `dotnet test Tests/MiniChess.Bot.Tests`
+- 클라이언트 컴파일: Unity Editor 가 열려 있을 때 unity-mcp 스킬로 확인한다(연결 설정은 `.claude/unity-mcp-setup.md`).
+
+## 작업 규칙
+
+- 3개 이상 파일을 고치는 작업은 계획(대상 파일, 변경 내용, 영향 범위)을 먼저 보이고 확인을 받은 뒤 진행한다.
+- 기능 개발과 버그 수정은 근본적 방법, 실용적 방법, 추천을 함께 제시한다. 단순 작업은 생략한다.
+- 애매하면 묻는다.
+- 고칠 모듈에 README.md 가 있으면 먼저 읽는다.
+- 커밋은 요청할 때만 하고, 논리적 단위로 나눈다.
+
+## 커밋 메시지
+
+`{type}({scope}): {한국어 설명}`. type 은 feat, fix, refactor, style, docs, test, chore, perf, ci.
+
+```
+fix(Status): 스냅샷 복원 시 호위 피해 감소가 0이 되던 문제 수정
+chore(Core): Core 를 주석 정리 커밋으로 갱신
+```
