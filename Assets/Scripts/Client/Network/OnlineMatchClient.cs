@@ -344,7 +344,7 @@ namespace MiniChess.Client.Network
                 case MatchStartedMessage started: return $"MatchStarted: {started.YourTeam}";
                 case CommandResultMessage result: return $"CommandResult #{result.RequestId}: {(result.Success ? "ok" : result.Reason)}";
                 case StateUpdateMessage update:
-                    return $"StateUpdate (turn {update.Snapshot?.TurnNumber}, last event {update.Snapshot?.LastEventSequence}): "
+                    return $"StateUpdate (turn {update.Snapshot?.TurnNumber}): "
                         + string.Join(", ", (update.Events ?? new List<EventEnvelope>()).Select(e => e.Type));
                 case ErrorMessage error: return $"Error: {error.Message}";
                 default: return MessageTypes.NameOf(message.GetType());
