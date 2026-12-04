@@ -10,7 +10,7 @@
 | `Assets/Scripts/Client` | Unity 클라이언트(`MiniChess.Client` 어셈블리): 화면, 입력, 연출, 네트워크 |
 | `Assets/Scripts/Bot` | 로컬 대전 봇(`MiniChess.Bot` 어셈블리, Core 만 참조) |
 | `Tests/MiniChess.Bot.Tests` | 봇 테스트(.NET). `Assets/Scripts/Bot` 소스를 직접 컴파일한다 |
-| `../MiniChess_server` | ASP.NET Core WebSocket 서버. Core 를 `Core/` 서브모듈로 따로 체크아웃한다 |
+| `../MiniChess_server` | ASP.NET Core WebSocket 서버. Core 를 `Core/` 서브모듈로 따로 체크아웃한다. 작업 전에 그 저장소의 `README.md` 를 읽는다. 클라이언트 쪽 짝은 `Assets/Scripts/Client/Network` |
 | `../MiniChess_EffectTest` | 이펙트(VFX) 시험용 Unity 프로젝트. 완성한 것만 이 저장소로 옮긴다 |
 
 - Core 를 바꾸면 이 저장소와 서버의 서브모듈 포인터를 각각 올린다. 온라인 경기는 양쪽의 `ProtocolInfo.Version` 과 `OnlineMatch.ConfigHash()` 가 같아야 붙는다.
