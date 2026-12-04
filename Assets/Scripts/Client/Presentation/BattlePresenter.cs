@@ -590,7 +590,7 @@ namespace MiniChess.Client.Presentation
 
                 bool instant = moved.Kind == MoveKind.Warp || moved.Kind == MoveKind.Swap;
                 path.Cells.Add(moved.To);
-                bool knockback = moved.Kind == MoveKind.Knockback || moved.Kind == MoveKind.Pull;
+                bool knockback = moved.Kind == MoveKind.Knockback;
                 paths[moved.UnitId] = (path.Cells, path.Dash && moved.Kind == MoveKind.Dash, path.Knockback || knockback, path.Instant || instant);
             }
 

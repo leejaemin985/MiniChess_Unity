@@ -33,7 +33,7 @@ namespace MiniChess.Client.Presentation
                         }
                         if (moved.InitiatorId == used.CasterId && (moved.Kind == MoveKind.Warp || moved.Kind == MoveKind.Swap))
                             warps.Add(moved);
-                        if (moved.Kind == MoveKind.Knockback || moved.Kind == MoveKind.Pull)
+                        if (moved.Kind == MoveKind.Knockback)
                         {
                             if (!pushStarts.ContainsKey(moved.UnitId))
                                 pushStarts[moved.UnitId] = moved.From;
