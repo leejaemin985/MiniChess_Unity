@@ -243,12 +243,15 @@ namespace MiniChess.Client.Board
                     .Attach(caster.transform, end - start);
         }
 
-        /// <summary>예약 공격이 떨어질 때 범위 중심과 각 칸에서 재생하는 연출(박격포 착탄 등). 이펙트가 없거나 범위가 비면 재생하지 않는다.</summary>
-        public void PlayStrike(int casterId, string skillId, IReadOnlyList<Position> cells)
+        /// <summary>
+        /// 예약 공격이 떨어질 때 범위 중심과 각 칸에서 재생하는 연출(박격포 착탄 등). 실제로 터지기까지의 시간(초, 포탄 낙하 등)을 돌려준다.
+        /// 이펙트가 없거나 범위가 비면 재생하지 않고 0.
+        /// </summary>
+        public float PlayStrike(int casterId, string skillId, IReadOnlyList<Position> cells)
         {
             StrikeEffect prefab = _catalog != null ? _catalog.FindStrike(skillId) : null;
             if (prefab == null || _casters == null || _coordinates == null || cells == null || cells.Count == 0)
-                return;
+                return 0f;
 
             var points = new List<Vector3>(cells.Count);
             Vector3 center = Vector3.zero;
@@ -262,6 +265,7 @@ namespace MiniChess.Client.Board
             center /= points.Count;
             StrikeEffect effect = GetCaster(casterId).GetPool(prefab, poolSize).Get(center);
             effect.Place(center, points);
+            return effect.ImpactDelay;
         }
 
         /// <summary>시전자의 이펙트 주체. 시전자 뷰가 없으면(사망 뒤 예약 공격 착탄 등) Id 로만 찾는다.</summary>
