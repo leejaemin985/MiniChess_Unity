@@ -64,7 +64,7 @@ namespace MiniChess.Bot.Rules
             if (skill.Targeting is ChainStrikeTargeting chainTargeting)
                 return (chainTargeting.Range ?? 0) + 1; // 대상 옆 착지 칸까지
 
-            if (!skill.Effects.Any(effect => effect is TeleportEffect || effect is DashEffect))
+            if (!skill.Effects.Any(effect => effect is DashEffect))
                 return 0;
 
             return Reach(skill) - (skill.Targeting is CellTargeting || skill.Targeting is StraightMoveTargeting ? 1 : 0);

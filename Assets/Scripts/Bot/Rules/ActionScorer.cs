@@ -326,10 +326,6 @@ namespace MiniChess.Bot.Rules
                     return Relocation(caster, target, g.ApAfter, BoardAnalysis.CanFightAfter(caster, g.Skill), g.Skill.Id)
                         + PathHazard(_a.State.Board.GetStraightPath(caster.Position.Value, target));
 
-                case TeleportEffect _:
-                    return Relocation(caster, target, g.ApAfter, BoardAnalysis.CanFightAfter(caster, g.Skill), g.Skill.Id)
-                        + PathHazard(new[] { target });
-
                 case ChainStrikeEffect chain:
                 {
                     IReadOnlyList<Position> cells = ChainStrikeTargeting.GetTargetCells(g.Action.Targets);
