@@ -97,7 +97,7 @@ GameSession.Try* → Submit(CommandMessage) → IMatchChannel
 - 명령은 소유 팀·형식·규칙 등을 검증한 뒤 실행하고 실패 이유 enum과 이벤트를 반환한다.
 - `GameController.Restore`: 스냅샷 기반 표시·조회 전용 경기다. 명령 실행 및 실행용 Fork가 차단된다.
 - `GameController.Fork(viewer, randomSeed)`: 실행 가능한 깊은 복사본이다. 봇은 이를 사용해 결과를 탐색한다. viewer를 지정하면 숨겨진 정보가 제외된다.
-- 임시 수치와 정책은 코어 루트 `ASSUMPTIONS.md`에 기록되어 있다. 프리셋 값과 문서를 함께 확인해야 한다.
+- 게임 규칙과 기획 결정(임시 수치와 정책 포함)은 코어 루트 `GAME_DESIGN.md`에 기록되어 있다. 프리셋 값과 문서를 함께 확인해야 한다.
 - 새 캐릭터는 Pieces 구현, PieceModules 등록, 프리셋 수치/튜닝, 클라이언트 시각 자료 등록이 연결된다.
 
 현재 프리셋은 7×7, 4 대 4다. AP 최대 14, 시작 8, 턴 회복 10, 이월 허용, 후공 시작 보너스 4, 일반 이동 칸당 AP 1, 기본 공격 AP 2다. 최대 전체 턴 번호는 200이며 살아 있는 비소환 유닛 수 → 남은 HP 합으로 판정한다. 점령은 자기 턴 시작에 처리하며 2회 연속 유지 시 보상을 준다. 수치는 확정 밸런스로 취급하지 않는다.
@@ -182,7 +182,7 @@ WebGL은 `Assets/Plugins/WebGL/WebSocketBridge.jslib`를 사용한다. `Editor/W
 
 | 요청 | 우선 확인할 위치 | 같이 확인할 영향 |
 |---|---|---|
-| 밸런스 | PrototypeTestPreset, SkillTuning, ASSUMPTIONS | 양쪽 코어, ConfigHash, 봇 점수 |
+| 밸런스 | PrototypeTestPreset, SkillTuning, GAME_DESIGN | 양쪽 코어, ConfigHash, 봇 점수 |
 | 새 캐릭터/스킬 | Pieces, PieceModules, Skills | 튜닝, 테스트, 시각/설명 카탈로그, 봇 후보 |
 | 이동/AP/공격 | Actions, Movement, Controller 조회 | 화면 미리보기, 실패 문구, 봇 평가 |
 | 상태/장판/포격 | Statuses, Effects, Turns | 피해·지속 순서, Snapshot/Fork, 숨김, 이펙트 |
