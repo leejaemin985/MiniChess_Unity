@@ -20,7 +20,7 @@
 
 - Core: `Assets/Scripts/Core` 에서 `dotnet test tests/MiniChess.Core.Tests`. Core 저장소는 push 하면 CI 가 빌드(경고도 실패)와 테스트를 돌린다.
 - 봇: `dotnet test Tests/MiniChess.Bot.Tests`
-- 클라이언트 컴파일: Unity Editor 가 열려 있을 때 unity-mcp 스킬로 확인한다(연결 설정은 `.claude/unity-mcp-setup.md`).
+- 클라이언트 컴파일: `dotnet build MiniChess.Client.csproj`(Unity 를 열지 않아도 된다). 이 프로젝트 파일은 Unity 가 만든 것(git 제외)이라 소스 목록이 고정돼 있다. .cs 파일을 추가, 삭제, 이름 변경했으면 Unity 가 다시 만들기 전까지 반영되지 않으므로, 그때는 Unity Editor 에서 unity-mcp 스킬로 확인한다(연결 설정은 `.claude/unity-mcp-setup.md`).
 
 ## 작업 규칙
 
