@@ -27,19 +27,26 @@ namespace MiniChess.Client.Network
     {
         private const int ConnectTimeoutSeconds = 10;
 
-        /// <summary>연결이 끊겼는지(서버가 닫았거나 오류). 끊긴 뒤에도 이미 받은 메시지는 꺼낼 수 있다.</summary>
-        public bool IsClosed { get; private set; }
+        private readonly object _closeLock = new object();
+        private volatile bool _isClosed;
 
-        /// <summary>끊긴 이유(오류일 때). 정상 종료면 null.</summary>
+        /// <summary>연결이 끊겼는지(서버가 닫았거나 오류). 끊긴 뒤에도 이미 받은 메시지는 꺼낼 수 있다.</summary>
+        public bool IsClosed => _isClosed;
+
+        /// <summary>끊긴 이유(오류일 때). 정상 종료면 null. IsClosed 가 true 로 보이면 이 값도 정해져 있다.</summary>
         public string CloseReason { get; private set; }
 
+        /// <summary>끊긴 것으로 표시한다. 받기 루프(백그라운드)와 메인 스레드가 함께 부를 수 있어, 처음 부른 쪽의 이유만 남긴다.</summary>
         private void Close(string reason)
         {
-            if (IsClosed)
-                return;
+            lock (_closeLock)
+            {
+                if (_isClosed)
+                    return;
 
-            CloseReason = reason;
-            IsClosed = true;
+                CloseReason = reason;
+                _isClosed = true;
+            }
         }
 
 #if UNITY_WEBGL && !UNITY_EDITOR

@@ -87,10 +87,14 @@ namespace MiniChess.Client.UI
                 _session.StateChanged -= Refresh;
         }
 
-        /// <summary>방식을 고르기 전, 또는 온라인 연결이 없고 진행 중인(끝나지 않은) 경기가 있거나 경기가 없을 때 보인다.</summary>
+        /// <summary>
+        /// 방식을 고르기 전, 또는 온라인 연결이 없고 진행 중인(끝나지 않은) 경기가 있거나 경기가 없을 때 보인다.
+        /// 경기가 끝났는지는 서버에서 받은 기준(IsMatchOver)으로 본다. 경기가 끝나면 서버가 바로 연결을 닫는데,
+        /// 화면은 마지막 행동 연출이 끝날 때까지 이전 상태라 State 로 보면 그 사이에 패널이 잠깐 뜬다.
+        /// </summary>
         private void Refresh()
         {
-            bool disconnected = _session.IsOnline && !_session.HasConnection && (_session.State == null || !_session.State.IsGameOver);
+            bool disconnected = _session.IsOnline && !_session.HasConnection && !_session.IsMatchOver;
             panel.SetActive(!_session.IsModeChosen || disconnected);
         }
 

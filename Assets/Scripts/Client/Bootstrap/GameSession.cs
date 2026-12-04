@@ -220,6 +220,12 @@ namespace MiniChess.Client.Bootstrap
         /// <summary>온라인에서 이 클라이언트의 팀. 로컬이거나 아직 경기가 정해지지 않았으면 null.</summary>
         public Team? LocalTeam => _online?.LocalTeam;
 
+        /// <summary>
+        /// 경기가 끝났는지. 온라인은 서버에서 받은 기준이라, 마지막 행동 연출이 끝나 화면(State)에 반영되기 전에 먼저 끝난 것으로 바뀐다.
+        /// 연결 상태 판단(경기가 끝나 닫혔는지)에 쓴다. 화면 표시는 State.IsGameOver 를 쓴다.
+        /// </summary>
+        public bool IsMatchOver => online ? _online != null && _online.IsMatchOver : State != null && State.IsGameOver;
+
         /// <summary>보낸 명령의 서버 결과를 기다리는 중인지. 기다리는 동안은 새 입력을 받지 않는다.</summary>
         public bool IsAwaitingServer => _online != null && _online.IsAwaitingResult;
 
@@ -698,10 +704,10 @@ namespace MiniChess.Client.Bootstrap
             ReportFailure($"경기 시작: {(team == Team.Player1 ? "PLAYER 1" : "PLAYER 2")}");
         }
 
-        /// <summary>서버 연결이 끊겼다. 경기가 이미 끝났으면 안내 없이 화면만 갱신한다.</summary>
+        /// <summary>서버 연결이 끊겼다. 경기가 끝나 닫힌 것이면 안내(message) 없이 화면만 갱신한다.</summary>
         private void OnOnlineClosed(string message)
         {
-            if (State == null || !State.IsGameOver)
+            if (message != null)
                 ReportFailure(message);
             StateChanged?.Invoke();
         }

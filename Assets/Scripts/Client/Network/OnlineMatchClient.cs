@@ -38,6 +38,12 @@ namespace MiniChess.Client.Network
         /// <summary>서버가 알려 준 턴 마감 시각(Time.realtimeSinceStartup 기준). 없으면 null.</summary>
         private float? _turnDeadline;
 
+        /// <summary>
+        /// 마지막 상태(경기 시작, 상태 변화) 뒤에 받은 서버 오류. 없으면 null.
+        /// 서버는 거절(버전/설정 불일치)이나 무효 처리의 이유를 오류로 보낸 뒤 연결을 닫으므로, 연결이 닫히면 이것을 닫힌 이유로 띄운다.
+        /// </summary>
+        private string _errorSinceLastState;
+
         /// <param name="logEnabled">주고받는 메시지를 콘솔에 남길지(인스펙터 값을 그때그때 읽는다).</param>
         public OnlineMatchClient(Func<bool> logEnabled)
         {
@@ -54,6 +60,12 @@ namespace MiniChess.Client.Network
         public Team? LocalTeam { get; private set; }
 
         /// <summary>
+        /// 서버에서 받은 경기 상태가 끝났는지. 화면은 마지막 행동 연출의 타격 시점까지 이전 상태를 보여 주므로,
+        /// 경기 종료 직후 서버가 연결을 닫을 때 화면 상태(Updated 로 넘긴 경기)보다 먼저 끝난 것으로 바뀐다.
+        /// </summary>
+        public bool IsMatchOver { get; private set; }
+
+        /// <summary>
         /// 현재 턴(배치 단계면 배치)의 남은 시간(초). 시간이 다 되면 서버가 턴을 끝낸다(배치 단계면 무작위 배치). 제한이 없으면 null.
         /// </summary>
         public float? TurnTimeLeft => _turnDeadline.HasValue ? Mathf.Max(0f, _turnDeadline.Value - Time.realtimeSinceStartup) : (float?)null;
@@ -67,7 +79,7 @@ namespace MiniChess.Client.Network
         /// <summary>경기가 시작되었다(내 팀 시점 경기, 내 팀).</summary>
         public event Action<GameController, Team> MatchStarted;
 
-        /// <summary>연결이 끊겼다(화면에 띄울 안내). 경기가 이미 끝났으면 안내를 띄우지 않는 판단은 받는 쪽이 한다.</summary>
+        /// <summary>연결이 끊겼다. 화면에 띄울 안내를 넘기며, 경기가 끝나 서버가 닫은 것이면 null(안내 없음).</summary>
         public event Action<string> Closed;
 
         /// <inheritdoc />
@@ -113,7 +125,7 @@ namespace MiniChess.Client.Network
             }
         }
 
-        /// <summary>연결과 기다리던 명령, 턴 마감, 내 팀을 버린다(새 접속 전).</summary>
+        /// <summary>연결과 기다리던 명령, 턴 마감, 내 팀, 경기 종료 여부를 버린다(새 접속 전).</summary>
         public void Reset()
         {
             _connection?.Dispose();
@@ -121,7 +133,9 @@ namespace MiniChess.Client.Network
             _pendingCommand = null;
             _lastRequestId = 0;
             _turnDeadline = null;
+            _errorSinceLastState = null;
             LocalTeam = null;
+            IsMatchOver = false;
         }
 
         /// <summary>serverUrl 로 접속해 상대를 기다린다. 이전 연결은 버린다.</summary>
@@ -209,6 +223,7 @@ namespace MiniChess.Client.Network
                     case ErrorMessage error:
                         // 서버는 해석할 수 없거나 받을 수 없는 명령에 결과 대신 오류를 보낸다. 기다리던 명령이 있으면 풀어 준다.
                         _pendingCommand = null;
+                        _errorSinceLastState = error.Message;
                         Notice?.Invoke(error.Message);
                         Changed?.Invoke();
                         break;
@@ -232,11 +247,27 @@ namespace MiniChess.Client.Network
             if (connection.IsClosed)
             {
                 Log($"connection closed: {connection.CloseReason ?? "normal"}");
+                string notice = CloseNotice(connection);
+                connection.Dispose();
                 _connection = null;
                 _pendingCommand = null;
                 _turnDeadline = null;
-                Closed?.Invoke(connection.CloseReason != null ? $"서버 연결 실패: {connection.CloseReason}" : "서버 연결이 끊겼습니다");
+                Closed?.Invoke(notice);
             }
+        }
+
+        /// <summary>
+        /// 연결이 닫혔을 때 띄울 안내. 경기가 끝나 서버가 닫은 것이면 null.
+        /// 닫히기 전에 받은 서버 오류(거절, 무효 처리의 이유)가 있으면 그것을 띄운다(안내 칸은 하나라 "끊겼습니다"를 띄우면 이유가 덮인다).
+        /// </summary>
+        private string CloseNotice(ServerConnection connection)
+        {
+            if (IsMatchOver)
+                return null;
+            if (_errorSinceLastState != null)
+                return _errorSinceLastState;
+
+            return connection.CloseReason != null ? $"서버 연결 실패: {connection.CloseReason}" : "서버 연결이 끊겼습니다";
         }
 
         public void Dispose()
@@ -263,7 +294,9 @@ namespace MiniChess.Client.Network
                 return;
 
             SetTurnDeadline(started.TurnTimeLeftMs);
+            _errorSinceLastState = null;
             LocalTeam = started.YourTeam;
+            IsMatchOver = game.State.IsGameOver;
             MatchStarted?.Invoke(game, started.YourTeam);
         }
 
@@ -292,6 +325,8 @@ namespace MiniChess.Client.Network
                 .ToList();
 
             SetTurnDeadline(update.TurnTimeLeftMs);
+            _errorSinceLastState = null;
+            IsMatchOver = game.State.IsGameOver;
             Updated?.Invoke(game, events);
 
             foreach (GameEndedEvent ended in events.OfType<GameEndedEvent>())
