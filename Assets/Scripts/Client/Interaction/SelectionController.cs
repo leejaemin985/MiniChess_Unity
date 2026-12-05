@@ -916,8 +916,8 @@ namespace MiniChess.Client.Interaction
         {
             if (!IsSkillComplete || _confirmSelf)
             {
-                // 착지 칸(연속 베기)은 대상 칸과 구분해 이동 칸 색으로 보인다.
-                bool showLanding = _pendingTargeting is ChainStrikeTargeting;
+                // 착지 칸(연속 베기)과 물러날 칸(수리검)은 대상 칸과 구분해 이동 칸 색으로 보인다.
+                bool showLanding = _pendingTargeting is ChainStrikeTargeting || _pendingTargeting is UnitThenStepTargeting;
                 foreach (Position target in _skillTargets)
                 {
                     bool landing = showLanding && !TargetFilter.Enemy.Matches(_selected, _session.State.Board.GetLivingUnit(target));
