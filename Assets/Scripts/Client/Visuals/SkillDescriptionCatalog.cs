@@ -20,7 +20,7 @@ namespace MiniChess.Client.Visuals
         {
             [Tooltip("코어 스킬 Id(예: SCYTHE_SHADOW_CLONE).")]
             public string skillId;
-            [Tooltip("말풍선에 띄울 짧은 설명.")]
+            [Tooltip("말풍선에 띄울 짧은 설명. 수치는 {Warrior.Smash.Damage} 처럼 프리셋 경로로 쓰면 코어 값으로 채운다(BalanceText).")]
             [TextArea(1, 3)] public string description;
             [Tooltip("스킬 버튼 위쪽 그림(정사각형 512 권장). 비우면 그림 없이 이름과 비용만.")]
             public Sprite icon;
@@ -30,13 +30,13 @@ namespace MiniChess.Client.Visuals
 
         [SerializeField] private List<Entry> entries = new List<Entry>();
 
-        /// <summary>스킬 설명. 없으면 null.</summary>
+        /// <summary>스킬 설명(수치 자리표시자를 채운 것). 없으면 null.</summary>
         public string Find(string skillId)
         {
             foreach (Entry entry in entries)
             {
                 if (entry.skillId == skillId && !string.IsNullOrWhiteSpace(entry.description))
-                    return entry.description;
+                    return BalanceText.Fill(entry.description);
             }
 
             return null;

@@ -20,7 +20,7 @@ namespace MiniChess.Client.Visuals
         [Tooltip("상태 아이콘. 비우면 이름(글자)으로 표시한다.")]
         [SerializeField] private Sprite icon;
 
-        [Tooltip("짧은 설명(상태 아이콘에 마우스를 올리거나 상태이상 설명 창에서 보인다).")]
+        [Tooltip("짧은 설명(상태 아이콘에 마우스를 올리거나 상태이상 설명 창에서 보인다). 수치는 {Scythe.ShadowClone.MarkBonusDamage} 처럼 프리셋 경로로 쓰면 코어 값으로 채운다(BalanceText).")]
         [SerializeField, TextArea(1, 3)] private string description;
 
         [Tooltip("이 상태에 걸린 동안 유닛 몸체 전체에 씌울 머티리얼(예: 봉인 → 마법석). 비우면 몸체를 바꾸지 않는다.")]
@@ -46,8 +46,8 @@ namespace MiniChess.Client.Visuals
         public Color Color => color;
         public Sprite Icon => icon;
 
-        /// <summary>짧은 설명. 없으면 빈 문자열.</summary>
-        public string Description => description ?? string.Empty;
+        /// <summary>짧은 설명(수치 자리표시자를 채운 것). 없으면 빈 문자열.</summary>
+        public string Description => BalanceText.Fill(description) ?? string.Empty;
 
         /// <summary>몸체 교체 머티리얼. 지정하지 않았으면 null.</summary>
         public Material BodyMaterial => bodyMaterial;
