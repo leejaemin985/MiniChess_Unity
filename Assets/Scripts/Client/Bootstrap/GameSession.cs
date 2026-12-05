@@ -117,6 +117,12 @@ namespace MiniChess.Client.Bootstrap
         /// <summary>온라인 경기의 서버 창구. 경기 방식과 상관없이 하나를 계속 쓴다(접속할 때마다 연결만 새로 만든다).</summary>
         private OnlineMatchClient _online;
 
+        /// <summary>온라인 짝짓기 방식(접속 패널에서 고른 것). 다시 시작(RESTART)도 이 방식으로 한다.</summary>
+        private MatchMode _matchMode;
+
+        /// <summary>다음 접속에 쓸 방 참가 코드. 한 번 쓰면 비운다(코드는 서버에서도 한 번 쓰면 사라진다).</summary>
+        private string _roomCodeToJoin;
+
         /// <summary>로컬 경기의 진행 쪽(실제 경기). 온라인이거나 아직 로컬 경기를 만들지 않았으면 null.</summary>
         private LocalMatchHost _local;
 
@@ -225,6 +231,15 @@ namespace MiniChess.Client.Bootstrap
         /// 연결 상태 판단(경기가 끝나 닫혔는지)에 쓴다. 화면 표시는 State.IsGameOver 를 쓴다.
         /// </summary>
         public bool IsMatchOver => online ? _online != null && _online.IsMatchOver : State != null && State.IsGameOver;
+
+        /// <summary>온라인에서 서버에 접속해 상대(빠른 대전) 또는 친구(방 만들기)를 기다리는 중인지. 접속 중도 포함한다.</summary>
+        public bool IsWaitingForOpponent => online && HasConnection && Game == null;
+
+        /// <summary>방을 만들고 친구를 기다리는 중이면 서버가 발급한 방 코드. 그 밖에는 null.</summary>
+        public string RoomCode => _online?.RoomCode;
+
+        /// <summary>온라인 짝짓기 방식(마지막으로 고른 것).</summary>
+        public MatchMode OnlineMatchMode => _matchMode;
 
         /// <summary>보낸 명령의 서버 결과를 기다리는 중인지. 기다리는 동안은 새 입력을 받지 않는다.</summary>
         public bool IsAwaitingServer => _online != null && _online.IsAwaitingResult;
@@ -347,8 +362,9 @@ namespace MiniChess.Client.Bootstrap
         /// <summary>
         /// 입력한 서버 주소로 접속해 온라인 경기를 시작한다. "IP:포트"(예: 192.168.100.23:5055) 또는 "IP"(포트는 serverUrl 의 것).
         /// 경로(/ws)와 스킴은 serverUrl 을 따른다. "ws://" / "wss://" 로 시작하는 전체 주소(예: 터널 주소)는 그대로 쓴다.
+        /// mode: 빠른 대전, 방 만들기(서버가 코드 발급, RoomCode), 방 참가(roomCode 의 방).
         /// </summary>
-        public void StartOnline(string address)
+        public void StartOnline(string address, MatchMode mode, string roomCode = null)
         {
             if (!OnlineMatchClient.TryResolveServerUrl(serverUrl, address, out string url))
             {
@@ -357,9 +373,18 @@ namespace MiniChess.Client.Bootstrap
             }
 
             serverUrl = url;
+            _matchMode = mode;
+            _roomCodeToJoin = roomCode;
             online = true;
             IsModeChosen = true;
             StartNewGame();
+        }
+
+        /// <summary>온라인 대기(빠른 대전 상대, 친구 참가)를 그만두고 접속 화면으로 돌아간다. 연결을 끊으면 서버가 대기 칸과 방을 정리한다.</summary>
+        public void CancelOnline()
+        {
+            _online.Reset();
+            StateChanged?.Invoke();
         }
 
         /// <summary>서버 없이 이 화면에서 경기를 시작한다(봇/한 화면 교대).</summary>
@@ -684,7 +709,10 @@ namespace MiniChess.Client.Bootstrap
 
         #region Online
 
-        /// <summary>서버에 접속해 상대를 기다린다. 이전 경기 화면과 로컬 경기는 버린다.</summary>
+        /// <summary>
+        /// 서버에 접속해 고른 방식대로 상대를 기다린다. 이전 경기 화면과 로컬 경기는 버린다.
+        /// 방 참가 코드는 한 번 쓰면 사라지므로, 다시 시작(RESTART)할 때는 접속하지 않고 접속 화면에서 새 코드를 받는다.
+        /// </summary>
         private void Connect()
         {
             _online.Reset();
@@ -695,7 +723,12 @@ namespace MiniChess.Client.Bootstrap
             Game = null;
             StateChanged?.Invoke();
 
-            _online.Connect(serverUrl);
+            string roomCode = _roomCodeToJoin;
+            _roomCodeToJoin = null;
+            if (_matchMode == MatchMode.JoinRoom && roomCode == null)
+                return;
+
+            _online.Connect(serverUrl, _matchMode, roomCode);
         }
 
         private void OnOnlineMatchStarted(GameController game, Team team)

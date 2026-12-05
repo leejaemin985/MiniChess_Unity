@@ -65,6 +65,9 @@ namespace MiniChess.Client.Network
         /// </summary>
         public bool IsMatchOver { get; private set; }
 
+        /// <summary>방을 만들고(MatchMode.CreateRoom) 친구를 기다리는 중이면 서버가 발급한 방 코드. 그 밖에는 null.</summary>
+        public string RoomCode { get; private set; }
+
         /// <summary>
         /// 현재 턴(배치 단계면 배치)의 남은 시간(초). 시간이 다 되면 서버가 턴을 끝낸다(배치 단계면 무작위 배치). 제한이 없으면 null.
         /// </summary>
@@ -125,7 +128,7 @@ namespace MiniChess.Client.Network
             }
         }
 
-        /// <summary>연결과 기다리던 명령, 턴 마감, 내 팀, 경기 종료 여부를 버린다(새 접속 전).</summary>
+        /// <summary>연결과 기다리던 명령, 턴 마감, 내 팀, 경기 종료 여부, 방 코드를 버린다(새 접속 전, 대기 취소). 서버는 연결이 끊긴 것으로 보고 대기와 방을 정리한다.</summary>
         public void Reset()
         {
             _connection?.Dispose();
@@ -136,10 +139,14 @@ namespace MiniChess.Client.Network
             _errorSinceLastState = null;
             LocalTeam = null;
             IsMatchOver = false;
+            RoomCode = null;
         }
 
-        /// <summary>serverUrl 로 접속해 상대를 기다린다. 이전 연결은 버린다.</summary>
-        public async void Connect(string serverUrl)
+        /// <summary>
+        /// serverUrl 로 접속해 mode 대로 상대를 기다린다. 이전 연결은 버린다.
+        /// 방 만들기면 서버가 방 코드를 보내 RoomCode 가 정해지고, 방 참가면 roomCode 의 방에 들어간다(없는 코드면 서버가 거절하고 닫는다).
+        /// </summary>
+        public async void Connect(string serverUrl, MatchMode mode, string roomCode = null)
         {
             Reset();
             if (!Uri.TryCreate(serverUrl, UriKind.Absolute, out Uri uri) || (uri.Scheme != "ws" && uri.Scheme != "wss"))
@@ -160,8 +167,11 @@ namespace MiniChess.Client.Network
                 if (connection != _connection || connection.IsClosed)
                     return;
 
-                await connection.SendAsync(new JoinMatchMessage { ProtocolVersion = ProtocolInfo.Version, ConfigHash = OnlineMatch.ConfigHash() });
-                Notice?.Invoke("상대를 기다리는 중...");
+                await connection.SendAsync(new JoinMatchMessage
+                {
+                    ProtocolVersion = ProtocolInfo.Version, ConfigHash = OnlineMatch.ConfigHash(), Mode = mode, RoomCode = roomCode,
+                });
+                Notice?.Invoke(mode == MatchMode.CreateRoom ? "방을 만드는 중..." : "상대를 기다리는 중...");
             }
             catch (Exception e)
             {
@@ -211,6 +221,11 @@ namespace MiniChess.Client.Network
                 Log($"<= {Describe(message)}");
                 switch (message)
                 {
+                    case RoomCreatedMessage created:
+                        RoomCode = created.RoomCode;
+                        Notice?.Invoke($"방 코드 {created.RoomCode} 를 친구에게 알려 주세요");
+                        Changed?.Invoke();
+                        break;
                     case MatchStartedMessage started:
                         OnMatchStarted(started);
                         break;
@@ -295,6 +310,7 @@ namespace MiniChess.Client.Network
 
             SetTurnDeadline(started.TurnTimeLeftMs);
             _errorSinceLastState = null;
+            RoomCode = null;
             LocalTeam = started.YourTeam;
             IsMatchOver = game.State.IsGameOver;
             MatchStarted?.Invoke(game, started.YourTeam);
@@ -376,6 +392,7 @@ namespace MiniChess.Client.Network
             switch (message)
             {
                 case null: return "(해석할 수 없는 메시지)";
+                case RoomCreatedMessage created: return $"RoomCreated: {created.RoomCode}";
                 case MatchStartedMessage started: return $"MatchStarted: {started.YourTeam}";
                 case CommandResultMessage result: return $"CommandResult #{result.RequestId}: {(result.Success ? "ok" : result.Reason)}";
                 case StateUpdateMessage update:
