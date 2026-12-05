@@ -104,6 +104,14 @@ MonoBehaviour:
     from: 44
     to: -1
     blend: 0
+  - state: 4
+    from: 0
+    to: 6
+    blend: 0
+  - state: 4
+    from: 68
+    to: -1
+    blend: 0
   - state: 6
     from: 0
     to: -1
