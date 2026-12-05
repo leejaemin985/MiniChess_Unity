@@ -13,7 +13,7 @@ namespace MiniChess.Client.Visuals
 
     /// <summary>
     /// 공용 Animator 컨트롤러(AC_Unit)의 상태. 이름이 상태 이름과 같다.
-    /// 무기 프리팹(offHandReleases, trailWindows)에 번호로 저장되고 번호를 상태 해시 표의 순번으로 쓰므로, 새 상태는 맨 끝에 다음 번호로 추가한다.
+    /// 무기 프리팹(offHandReleases, trailWindows, hideWindows)에 번호로 저장되고 번호를 상태 해시 표의 순번으로 쓰므로, 새 상태는 맨 끝에 다음 번호로 추가한다.
     /// </summary>
     public enum UnitAnimState
     {
@@ -73,12 +73,29 @@ namespace MiniChess.Client.Visuals
     }
 
     /// <summary>
+    /// 한 동작 안에서 무기를 숨기는 구간(던진 무기가 손을 떠나 있는 동안 등). 프레임은 OffHandRelease 와 같은 기준(그 상태 클립의 애니메이션 창 번호).
+    ///   to 가 음수면 동작이 끝날 때까지 숨긴다(다음 동작으로 넘어가면 다시 보인다).
+    /// </summary>
+    [Serializable]
+    public struct HideWindow
+    {
+        public UnitAnimState state;
+        [Tooltip("숨기기 시작하는 프레임.")]
+        [Min(0)] public int from;
+        [Tooltip("다시 보이는 프레임. 음수면 동작 끝까지 숨긴다.")]
+        public int to;
+
+        public bool Contains(float frame) => frame >= from && (to < 0 || frame < to);
+    }
+
+    /// <summary>
     /// 캐릭터가 손에 쥐는 무기(무기 프리팹 루트에 붙인다). CharacterHandRig 가 hand 쪽 손 소켓에 붙이고, 반대손은 offHandGrip 을 IK 로 잡는다.
     ///   - 루트 = 쥐는 손의 손잡이 지점(스케일 1). 무기마다 다른 크기/각도/위치는 자식 모델 노드에서만 맞춘다(포인트가 모델 스케일을 타지 않게).
     ///   - 손 지점 축(루트, offHandGrip 공통): +X = 손가락 방향(손목 → 손가락 끝), +Y = 손잡이를 따라 엄지 쪽(칼끝 방향), +Z = X × Y.
     ///     오른손/왼손 같은 규칙이라 양손으로 같은 손잡이를 쥐면 두 지점의 회전이 거의 같다.
     ///   - 반대손은 기본으로 내내 쥐고, offHandReleases 에 적은 동작 구간에서만 뗀다(시전하는 손을 뻗을 때 등).
     ///   - trailWindows 를 적으면 무기 안의 WeaponTrail(수동 모드)을 그 동작 구간에서만 켠다(때리는 순간만 궤적). 비우면 손대지 않는다(자동 모드 그대로).
+    ///   - hideWindows 를 적으면 그 동작 구간에서 무기 렌더러를 끈다(던진 약병이 날아가는 동안 손을 비우는 등). 비우면 손대지 않는다.
     /// </summary>
     public class CharacterWeapon : MonoBehaviour
     {
@@ -95,9 +112,13 @@ namespace MiniChess.Client.Visuals
         [SerializeField] private OffHandRelease[] offHandReleases = Array.Empty<OffHandRelease>();
         [Tooltip("무기 궤적을 남기는 동작 구간. 적으면 무기 안의 WeaponTrail 을 이 구간에서만 켠다(WeaponTrail 은 수동 모드여야 한다). 비우면 궤적은 자동 모드 그대로.")]
         [SerializeField] private TrailWindow[] trailWindows = Array.Empty<TrailWindow>();
+        [Tooltip("무기를 숨기는 동작 구간(렌더러를 끈다). 비우면 늘 보인다.")]
+        [SerializeField] private HideWindow[] hideWindows = Array.Empty<HideWindow>();
 
         private readonly List<AnimatorClipInfo> _clips = new List<AnimatorClipInfo>();
         private WeaponTrail[] _trails;
+        private Renderer[] _renderers;
+        private bool _hidden;
         private Animator _animator;
 
         public WeaponHand Hand => hand;
@@ -129,6 +150,17 @@ namespace MiniChess.Client.Visuals
             return false;
         }
 
+        /// <summary>Animator 상태(stateHash = shortNameHash)의 진행 frame(클립 프레임)이 숨김 구간 안인지.</summary>
+        public bool IsHidden(int stateHash, float frame)
+        {
+            foreach (HideWindow window in hideWindows)
+            {
+                if (stateHash == StateHashes[(int)window.state] && window.Contains(frame))
+                    return true;
+            }
+            return false;
+        }
+
         /// <summary>
         /// 지금 따라갈 상태(전환 중이면 들어가는 상태)와 그 상태의 진행 프레임(클립 프레임, 애니메이션 창 번호).
         /// 진행 프레임은 클립 길이로 구한다(상태 길이는 Animator 속도를 타서 멈추면 무한대가 된다). 반복 상태(대기)는 한 바퀴 안의 프레임이다.
@@ -152,25 +184,45 @@ namespace MiniChess.Client.Visuals
         {
             if (trailWindows.Length > 0)
                 _trails = GetComponentsInChildren<WeaponTrail>(true);
+            if (hideWindows.Length > 0)
+                _renderers = GetComponentsInChildren<Renderer>(true);
         }
 
         // 궤적이 기록하기(LateUpdate) 전에 켜고 끈다. 무기는 몸체 손 소켓 아래에 붙으므로 Animator 는 부모에서 찾는다.
         private void Update()
         {
-            if (_trails == null || _trails.Length == 0)
+            bool hasTrails = _trails != null && _trails.Length > 0;
+            bool hasHide = _renderers != null && _renderers.Length > 0;
+            if (!hasTrails && !hasHide)
                 return;
             if (_animator == null)
                 _animator = GetComponentInParent<Animator>();
 
             bool on = false;
+            bool hidden = false;
             if (_animator != null && _animator.isActiveAndEnabled && _animator.runtimeAnimatorController != null)
             {
                 GetStateFrame(_animator, _clips, out int stateHash, out float frame);
                 on = IsTrailOn(stateHash, frame);
+                hidden = IsHidden(stateHash, frame);
             }
 
-            foreach (WeaponTrail trail in _trails)
-                trail.Emitting = on;
+            if (hasTrails)
+            {
+                foreach (WeaponTrail trail in _trails)
+                    trail.Emitting = on;
+            }
+
+            // 바뀔 때만 건드린다(다른 연출이 렌더러를 끄고 켜는 것과 매 프레임 다투지 않게).
+            if (hasHide && hidden != _hidden)
+            {
+                _hidden = hidden;
+                foreach (Renderer r in _renderers)
+                {
+                    if (r != null)
+                        r.enabled = !hidden;
+                }
+            }
         }
 
         private void OnDrawGizmos()
