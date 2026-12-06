@@ -51,8 +51,11 @@ MonoBehaviour:
   trailWindows: []
   hideWindows:
   - state: 2
-    from: 13
+    from: 16
     to: -1
+  - state: 4
+    from: 27
+    to: 80
 --- !u!1001 &5619427375318706602
 PrefabInstance:
   m_ObjectHideFlags: 0
