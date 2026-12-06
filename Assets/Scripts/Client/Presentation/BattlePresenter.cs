@@ -123,6 +123,8 @@ namespace MiniChess.Client.Presentation
                 _damageNumbers.Clear();
             if (_attackEffects != null)
                 _attackEffects.CancelPending();
+            if (_skillEffects != null)
+                _skillEffects.CancelPending();
         }
 
         /// <summary>
@@ -268,6 +270,7 @@ namespace MiniChess.Client.Presentation
         /// 타격 시점을 기다려야 하는 스킬이면 모션과 시전 아이콘을 먼저 시작하고 타격 시점(초)을 돌려준다. 아니면 null(PlayEvents 가 바로 시작).
         ///   - 스킬 클립에 Hit 이벤트가 있으면 그 시간.
         ///   - 조준하는 투사체(장거리 조준)가 있으면 모션과 함께 투사체를 먼저 쏘고, 명중까지 걸리는 시간.
+        ///   - 범위 가운데로 던지는 투사체(독가스 약병)는 Hit 이벤트(손을 놓는 순간)에 던지고, Hit 시간 + 떨어지기까지 걸리는 시간.
         ///   - 연속 베기는 모션과 함께 대상 위들을 거쳐 착지 칸으로 순간이동하는 연출을 시작하고, 착지 시간(PlayChainStrikeTravel).
         /// </summary>
         private float? StartSkillEarly(Playback playback, SkillUsedEvent used)
@@ -283,6 +286,12 @@ namespace MiniChess.Client.Presentation
             {
                 // 조준하는 투사체(장거리 조준)는 모션과 함께 먼저 쏘고, 타격은 명중할 때 보인다.
                 hitTime = _skillEffects.PlayProjectile(used.CasterId, used.SkillId, used.AffectedCells);
+                playback.LaunchedProjectiles.Add(used);
+            }
+            else if (hitTime.HasValue && _skillEffects.ThrowsToAreaCenter(used.SkillId))
+            {
+                // 범위 가운데로 던지는 투사체는 손을 놓는 순간 던지고, 타격(장판 등 상태 반영)은 떨어질 때 보인다.
+                hitTime += _skillEffects.ThrowToAreaCenter(used.CasterId, used.SkillId, used.AffectedCells, hitTime.Value);
                 playback.LaunchedProjectiles.Add(used);
             }
 
@@ -464,7 +473,13 @@ namespace MiniChess.Client.Presentation
             _skillEffects.PlayCast(used.CasterId, used.SkillId);
             _skillEffects.PlayHit(used.CasterId, used.SkillId, used.AffectedCells);
             if (!playback.LaunchedProjectiles.Contains(used))
-                _skillEffects.PlayProjectile(used.CasterId, used.SkillId, used.AffectedCells, cast.Pushes);
+            {
+                // 클립에 Hit 이벤트가 없어 먼저 던지지 못한 범위 가운데 투척은 지금 던진다(결과는 이미 반영된다).
+                if (_skillEffects.ThrowsToAreaCenter(used.SkillId))
+                    _skillEffects.ThrowToAreaCenter(used.CasterId, used.SkillId, used.AffectedCells, 0f);
+                else
+                    _skillEffects.PlayProjectile(used.CasterId, used.SkillId, used.AffectedCells, cast.Pushes);
+            }
             _skillEffects.PlayPush(used.CasterId, used.SkillId, used.Targets, cast.Pushes);
         }
 

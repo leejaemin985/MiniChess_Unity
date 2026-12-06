@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using MiniChess.Client.Common;
 using MiniChess.Client.Presentation;
@@ -16,6 +17,7 @@ namespace MiniChess.Client.Board
     ///   - 손 시전(PlayHandCast): 스킬 모션 시작 때 시전자 손 소켓에 붙여 재생한다.
     ///   - 타격(PlayHit): 범위 각 칸에서 시전자 → 칸 방향으로 재생한다.
     ///   - 투사체(PlayProjectile): 시전자에서 범위 각 칸으로 날아가 명중한다. 명중까지 걸리는 시간을 돌려준다.
+    ///   - 범위 가운데 투척(ThrowToAreaCenter): 손을 놓는 순간(지연 뒤) 시전자에서 범위 칸들의 가운데로 투사체 하나를 던진다. 떨어지기까지 걸리는 시간을 돌려준다.
     ///   - 경로(PlayPath): 시전자가 직접 이동한 경로의 출발 칸에서 도착 칸까지 재생하고, 이동 이펙트는 시전자에게 붙여 따라가게 한다.
     ///   - 착탄(PlayStrike): 범위 중심에 놓고 각 칸 위치를 함께 넘긴다.
     ///   - 워프(PlayWarp): 시전자가 일으킨 순간이동마다 시전자/출발 칸/도착 칸을 넘긴다.
@@ -141,6 +143,52 @@ namespace MiniChess.Client.Board
             }
 
             return arrival;
+        }
+
+        /// <summary>스킬의 투사체를 범위 가운데로 하나만 던지고 타격 결과를 떨어질 때 보이는지(독가스 약병 등).</summary>
+        public bool ThrowsToAreaCenter(string skillId)
+        {
+            return _catalog != null && _catalog.ThrowsToAreaCenter(skillId);
+        }
+
+        /// <summary>
+        /// 스킬 투사체 하나를 delay 초 뒤(손을 놓는 순간)에 시전자 자리 → 범위 칸들의 가운데로 던진다.
+        /// 던진 뒤 떨어져 타격 결과를 보일 때까지의 시간(초)을 돌려준다. 던질 수 없으면(이펙트/시전자 뷰/범위 없음) 0 을 돌려주고 던지지 않는다.
+        /// </summary>
+        public float ThrowToAreaCenter(int casterId, string skillId, IReadOnlyList<Position> cells, float delay)
+        {
+            ProjectileEffect prefab = _catalog != null ? _catalog.FindProjectile(skillId) : null;
+            if (prefab == null || _casters == null || _coordinates == null || _units == null || cells == null || cells.Count == 0)
+                return 0f;
+            if (!_units.TryGetView(casterId, out UnitView caster) || !caster.Unit.IsPlaced)
+                return 0f;
+
+            Vector3 from = _coordinates.ToWorld(caster.Unit.Position.Value);
+            Vector3 to = Vector3.zero;
+            foreach (Position cell in cells)
+                to += _coordinates.ToWorld(cell);
+            to /= cells.Count;
+
+            StartCoroutine(ThrowLater(casterId, prefab, from, to, delay));
+            return prefab.GetArrivalTime(from, to);
+        }
+
+        /// <summary>기다리는 중인 투척을 모두 취소한다(새 경기 등).</summary>
+        public void CancelPending()
+        {
+            StopAllCoroutines();
+        }
+
+        private IEnumerator ThrowLater(int casterId, ProjectileEffect prefab, Vector3 from, Vector3 to, float delay)
+        {
+            if (delay > 0f)
+                yield return new WaitForSeconds(delay);
+            if (!_units.TryGetView(casterId, out UnitView caster))
+                yield break;
+
+            ProjectileEffect effect = GetCaster(casterId).GetPool(prefab, poolSize).Get(from);
+            effect.Place(from, to);
+            effect.SetCaster(caster.transform);
         }
 
         /// <summary>
