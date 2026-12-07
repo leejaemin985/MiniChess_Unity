@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using MiniChess.Client.Common;
@@ -52,6 +53,12 @@ namespace MiniChess.Client.Board
         public bool HasVisual(string kind)
         {
             return _catalog != null && _catalog.Find(kind) != null;
+        }
+
+        /// <summary>이 종류의 칸 효과가 발동할 때 재생하는 이펙트가 있는지(있으면 칸 표식 없이 이펙트만 보인다).</summary>
+        public bool HasTriggerVisual(string kind)
+        {
+            return _catalog != null && _catalog.FindTrigger(kind) != null;
         }
 
         /// <summary>새 경기: 이전 경기의 이펙트 기록을 지운다(풀은 EffectCasterRegistry.Clear 로 함께 지운다).</summary>
@@ -113,13 +120,43 @@ namespace MiniChess.Client.Board
         }
 
         /// <summary>
-        /// 칸 효과가 발동한 순간의 연출(덫이 닫힘 등)을 그 칸에서 재생한다. 숨겨져 있던 상대 덫도 발동은 보인다.
+        /// 칸 효과가 발동한 순간의 연출(덫이 닫힘 등)을 delay 초 뒤(밟은 유닛이 그 칸에 닿을 때) 그 칸에서 재생한다. 숨겨져 있던 상대 덫도 발동은 보인다.
         /// 발동 이벤트는 설치자를 알려 주지 않으므로 설치한 팀의 공용 풀에서 꺼낸다.
+        /// consumed(발동으로 소모됨)이고 기다릴 때는 그 칸·층에 깔린 이펙트를 추적에서 빼 상태 반영(Sync)이 먼저 끄지 않게 하고, 발동 이펙트를 꺼낼 때 바로 끈다.
         /// </summary>
-        public void PlayTrigger(string kind, Position cell, Team? ownerTeam)
+        public void PlayTrigger(string kind, Position cell, CellEffectLayer layer, Team? ownerTeam, float delay, bool consumed)
         {
             TriggerEffect prefab = _catalog != null ? _catalog.FindTrigger(kind) : null;
             if (prefab == null || _casters == null || _coordinates == null)
+                return;
+
+            if (delay <= 0f)
+            {
+                SpawnTrigger(prefab, cell, ownerTeam);
+                return;
+            }
+
+            FieldEffect placed = null;
+            if (consumed && _cellEffects.TryGetValue((cell, layer), out var current))
+            {
+                placed = current.Effect;
+                _cellEffects.Remove((cell, layer));
+            }
+
+            StartCoroutine(PlayTriggerAfter(delay, prefab, cell, ownerTeam, placed));
+        }
+
+        private IEnumerator PlayTriggerAfter(float delay, TriggerEffect prefab, Position cell, Team? ownerTeam, FieldEffect placed)
+        {
+            yield return new WaitForSeconds(delay);
+            if (placed != null)
+                placed.ReleaseImmediate();
+            SpawnTrigger(prefab, cell, ownerTeam);
+        }
+
+        private void SpawnTrigger(TriggerEffect prefab, Position cell, Team? ownerTeam)
+        {
+            if (_casters == null || _coordinates == null)
                 return;
 
             Vector3 cellTop = _coordinates.ToWorld(cell);
@@ -135,6 +172,8 @@ namespace MiniChess.Client.Board
 
         public void Clear()
         {
+            // 기다리던 발동 연출은 버린다(이전 경기 이펙트는 풀과 함께 지워진다).
+            StopAllCoroutines();
             _cellEffects.Clear();
             _state = null;
         }

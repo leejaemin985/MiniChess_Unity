@@ -121,6 +121,18 @@ namespace MiniChess.Client.Units
             }
         }
 
+        /// <summary>
+        /// 유닛의 진행 중인 이동 연출(PlayMove)이 cell 에 닿기까지 남은 시간(초). 이미 지났으면 0.
+        /// 이동 중이 아니거나, 뷰가 없거나, 경로에 없는 칸이면 null(덫 발동을 도착에 맞출 때 쓴다).
+        /// </summary>
+        public float? GetArrivalDelay(int unitId, Position cell)
+        {
+            if (_coordinates == null || !TryGetView(unitId, out UnitView view))
+                return null;
+
+            return view.GetArrivalDelay(_coordinates.ToWorld(cell));
+        }
+
         /// <summary>유닛 몸체를 worldPoint(대상 칸 중심 등) 쪽으로 부드럽게 돌린다(시전 방향). 뷰가 없거나 자기 자리면 무시.</summary>
         public void FaceTowards(int unitId, Vector3 worldPoint)
         {

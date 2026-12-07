@@ -57,8 +57,6 @@ namespace MiniChess.Client.Board
         [SerializeField] private Color player1TrapColor = new Color(0.15f, 0.3f, 0.8f);
         [SerializeField] private Color player2TrapColor = new Color(0.8f, 0.2f, 0.15f);
         [SerializeField] private float trapMarkerSize = 0.45f;
-        [Tooltip("덫을 이펙트(곰덫 모델 등)로 그릴 때 표식 지름. 모델 밖으로 얇게 드러나는 팀 색 테두리가 된다.")]
-        [SerializeField] private float trapRimSize = 0.8f;
         [SerializeField] private Color player1ObstacleColor = new Color(0.3f, 0.4f, 0.65f);
         [SerializeField] private Color player2ObstacleColor = new Color(0.65f, 0.35f, 0.3f);
         [SerializeField] private float obstacleSize = 0.7f;
@@ -88,7 +86,7 @@ namespace MiniChess.Client.Board
         public IReadOnlyDictionary<Position, CellView> Cells => _cells;
 
         /// <summary>
-        /// 칸 효과 종류를 이펙트로 그리는지. 그리는 장판은 칸 색조를 쓰지 않고, 그리는 덫은 표식을 모델 밖 테두리 크기로 줄인다. null 이면 모두 색조/표식.
+        /// 칸 효과 종류를 이펙트로 그리는지. 그리는 장판은 칸 색조를 쓰지 않고, 그리는 덫은 표식 없이 모델만 보인다. null 이면 모두 색조/표식.
         /// </summary>
         public System.Predicate<string> HasFieldVisual { get; set; }
 
@@ -104,7 +102,7 @@ namespace MiniChess.Client.Board
                 SyncStrikes(_syncedState);
         }
 
-        /// <summary>발동한 덫 칸에 설치한 팀 색의 덫 표식을 잠깐 띄운다(덫이 소모되었거나 숨겨져 있어도).</summary>
+        /// <summary>발동/해체된 덫 칸에 설치한 팀 색의 덫 표식을 잠깐 띄운다(덫이 소모되었거나 숨겨져 있어도). 발동 이펙트가 있는 덫의 발동에는 부르지 않는다.</summary>
         public void RevealTrap(Position cell, Team team)
         {
             _revealedTraps.Add((cell, team, Time.time + revealDuration));
@@ -147,10 +145,9 @@ namespace MiniChess.Client.Board
                     trapColor = revealedTeam == Team.Player1 ? player1TrapColor : player2TrapColor;
 
                 Vector3 top = view.Top;
-                // 드러난 상대 덫은 상태에 없으므로 덫 종류(속박 덫)로 본다.
-                bool trapModel = HasFieldVisual != null && HasFieldVisual(trap?.Kind ?? CellEffectKinds.RootTrap);
-                float trapSize = trapModel ? trapRimSize : trapMarkerSize;
-                view.SetTrapMarker(trap != null || revealed, trapColor, top, trapSize * _coordinates.CellSize);
+                // 모델(곰덫 등)로 그리는 덫은 표식 없이 모델만 보인다. 드러난 덫(해체 등 위치만 알리는 것)은 표식으로 보인다.
+                bool trapModel = trap != null && HasFieldVisual != null && HasFieldVisual(trap.Kind);
+                view.SetTrapMarker((trap != null && !trapModel) || revealed, trapColor, top, trapMarkerSize * _coordinates.CellSize);
 
                 var obstacle = cell.GetEffect(CellEffectLayer.Obstacle) as Obstacle;
                 bool obstacleModel = HasFieldVisual != null && HasFieldVisual(CellEffectKinds.Obstacle);

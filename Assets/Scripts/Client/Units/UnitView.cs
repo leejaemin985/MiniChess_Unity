@@ -352,6 +352,28 @@ namespace MiniChess.Client.Units
         }
 
         /// <summary>
+        /// 진행 중인 이동 연출(BeginMove)이 point(BeginMove 에 넘긴 칸 위치)에 닿기까지 남은 시간(초). 이미 지났으면 0.
+        /// 이동 중이 아니거나 경로에 없는 칸이면 null. 칸마다 같은 시간을 나눠 쓰고 감속(easeOut)도 BeginMove 와 같게 계산한다.
+        /// </summary>
+        public float? GetArrivalDelay(Vector3 point)
+        {
+            if (_portal || _movePath.Count < 2)
+                return null;
+
+            for (int i = 1; i < _movePath.Count; i++)
+            {
+                if ((_movePath[i] - point).sqrMagnitude > 1e-4f)
+                    continue;
+
+                float progress = i / (float)(_movePath.Count - 1);
+                float t = _moveEaseOut ? 1f - Mathf.Sqrt(1f - progress) : progress;
+                return Mathf.Max(0f, _moveStart + t * _moveDuration - Time.time);
+            }
+
+            return null;
+        }
+
+        /// <summary>
         /// 몸체를 worldPoint(대상 칸 중심 등) 쪽으로 돌린다(TurnTime 동안 짧은 쪽으로 감속). 돈 방향은 다음에 돌 때까지 유지한다.
         /// 거의 같은 자리(자기 칸)면 돌지 않는다.
         /// </summary>

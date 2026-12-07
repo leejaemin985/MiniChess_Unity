@@ -81,6 +81,9 @@ namespace MiniChess.Client.Presentation
 
             /// <summary>시작 연출이 착탄 이펙트(떨어지는 포탄)를 먼저 재생하고 조준 칸을 드러낸 예약 공격 착탄.</summary>
             public HashSet<StrikeLandedEvent> LandedStrikes { get; } = new HashSet<StrikeLandedEvent>();
+
+            /// <summary>시작 연출이 이동 연출을 먼저 시작했는지(덫에 걸리는 이동).</summary>
+            public bool MovesStarted { get; set; }
         }
 
         /// <summary>행동 연출(공격 모션 → 타격)을 재생하는 중인지. 그동안 화면은 이전 상태를 보여 주므로 새 입력을 받지 않는다.</summary>
@@ -131,6 +134,7 @@ namespace MiniChess.Client.Presentation
         /// 행동 하나의 결과를 연출하고 화면에 반영한다(apply: 상태 반영). 기본 공격, 또는 클립에 Hit 이벤트가 있는 스킬이면 모션을 먼저 시작하고,
         /// 타격 시점(클립의 Hit 이벤트)까지 나머지 연출(타격/범위 이펙트, 연쇄 반응, 사망)과 상태 반영(HP, 사망)을 미룬다(PlayActionStart).
         /// 예약 공격 착탄도 착탄 이펙트(떨어지는 포탄)를 먼저 재생하고 터지는 시점까지 미룬다.
+        /// 이동하다 덫에 걸리면 이동 연출을 먼저 시작하고 덫 칸에 닿을 때까지 미룬다(덫이 닫히는 순간 피해, 상태, 사망이 보인다).
         /// 그 밖의 행동은 지금처럼 바로 연출하고 반영한다.
         /// 연출 중에 들어온 다음 갱신(온라인 상대 행동 등)은 차례를 기다린다.
         /// </summary>
@@ -214,6 +218,7 @@ namespace MiniChess.Client.Presentation
         ///   - 기본 공격: 공격자마다 공격 모션과 기본 공격 아이콘(StartBasicAttack).
         ///   - 스킬: 먼저 시작해야 하는 스킬만 모션과 시전 아이콘을 먼저 시작한다(StartSkillEarly). 나머지는 PlayEvents 에서 바로 시작한다.
         ///   - 예약 공격 착탄: 조준 칸을 드러내고 착탄 이펙트를 먼저 재생한다. 터지는 시점이 타격 시점(StartStrike).
+        ///   - 위 행동 없이 이동하다 덫에 걸림: 이동 연출을 먼저 시작한다. 걸린 유닛이 덫 칸에 닿는 시점이 타격 시점(StartTrapMove).
         /// </summary>
         private float PlayActionStart(Playback playback)
         {
@@ -245,7 +250,38 @@ namespace MiniChess.Client.Presentation
                     hitDelay = Mathf.Max(hitTime.Value, Mathf.Epsilon);
             }
 
-            return hitDelay;
+            return hitDelay > 0f ? hitDelay : StartTrapMove(playback);
+        }
+
+        /// <summary>
+        /// 공격, 스킬, 착탄 없이 이동하다 덫에 걸린 행동(일반 이동)이면 이동 연출을 먼저 시작하고, 걸린 유닛이 덫 칸에 닿기까지의 시간(초)을 돌려준다.
+        /// 덫 발동(닫힘)과 그 결과(피해 숫자, 상태, 사망), 상태 반영(HP, 상태 아이콘)은 그때 보인다. 덫에 걸리지 않았거나 다른 행동이 섞였으면 0.
+        /// 스킬과 공격으로 밀려나거나 돌진하다 걸린 덫은 그 행동의 타격 시점에 결과가 보이고, 덫이 닫히는 연출만 닿을 때 재생된다(PlayTrapTrigger).
+        /// </summary>
+        private float StartTrapMove(Playback playback)
+        {
+            bool trapped = false;
+            foreach (GameEvent gameEvent in playback.Events)
+            {
+                if (gameEvent is UnitAttackedEvent || gameEvent is ObstacleHitEvent || gameEvent is SkillUsedEvent || gameEvent is StrikeLandedEvent)
+                    return 0f;
+                if (gameEvent is CellEffectTriggeredEvent triggered && triggered.OwnerTeam.HasValue)
+                    trapped = true;
+            }
+
+            if (!trapped)
+                return 0f;
+
+            PlayMoves(playback.Events);
+            playback.MovesStarted = true;
+            float arrival = 0f;
+            foreach (GameEvent gameEvent in playback.Events)
+            {
+                if (gameEvent is CellEffectTriggeredEvent triggered && triggered.OwnerTeam.HasValue)
+                    arrival = Mathf.Max(arrival, _units.GetArrivalDelay(triggered.UnitId, triggered.Position) ?? 0f);
+            }
+
+            return arrival;
         }
 
         /// <summary>
@@ -393,12 +429,15 @@ namespace MiniChess.Client.Presentation
         ///   - 호위자가 피해를 대신 받음: 보호 대상 → 호위자로 호위 반응 이펙트.
         ///   - 피해: UnitDamagedEvent 의 실제 HP 피해/보호막 흡수량을 캐릭터 위 숫자로 표시한다(피로도 포함).
         ///   - 덫 발동/해체, 포격 착탄: 그 칸을 잠깐 표시한다(온라인에서 숨겨져 있던 상대 덫/조준 칸이 이때 드러난다).
+        ///     덫 발동은 밟은 유닛이 그 칸에 닿을 때 발동 이펙트를 재생한다. 발동 이펙트가 있는 덫(곰덫)은 칸 표식 없이 이펙트만 보인다(PlayTrapTrigger).
         ///     포격 착탄은 보통 PlayActionStart 가 착탄 이펙트와 함께 먼저 처리했다(StartStrike).
         /// </summary>
         private void PlayEvents(Playback playback)
         {
             IReadOnlyList<GameEvent> events = playback.Events;
-            PlayMoves(events);
+            // 덫에 걸리는 이동은 PlayActionStart 가 이동 연출을 먼저 시작했다(StartTrapMove).
+            if (!playback.MovesStarted)
+                PlayMoves(events);
             for (int i = 0; i < events.Count; i++)
             {
                 switch (events[i])
@@ -419,8 +458,7 @@ namespace MiniChess.Client.Presentation
                         PlaySkill(playback, playback.Casts[used]);
                         break;
                     case CellEffectTriggeredEvent triggered when triggered.OwnerTeam.HasValue:
-                        _board.RevealTrap(triggered.Position, triggered.OwnerTeam.Value);
-                        _fieldEffects.PlayTrigger(triggered.Kind, triggered.Position, triggered.OwnerTeam);
+                        PlayTrapTrigger(events, triggered);
                         break;
                     case CellEffectRemovedEvent removed when removed.Reason == CellEffectRemoveReason.Disarmed && removed.OwnerTeam.HasValue:
                         _board.RevealTrap(removed.Position, removed.OwnerTeam.Value);
@@ -455,6 +493,41 @@ namespace MiniChess.Client.Presentation
                         break;
                 }
             }
+        }
+
+        /// <summary>
+        /// 덫 발동: 밟은 유닛이 덫 칸에 닿을 때(이동 연출 중이면 도착까지 기다린다) 발동 이펙트를 재생한다. 발동 이펙트가 없는 덫은 그 칸을 표식으로 잠깐 표시한다.
+        /// 덫이 소모되면 깔린 덫 이펙트(설치한 팀에게 보이는 것)는 발동 이펙트가 시작될 때까지 남겨 둔다(밟기 전에 사라지지 않게).
+        /// PlayMoves 가 이동 연출을 먼저 시작한 뒤 부른다.
+        /// </summary>
+        private void PlayTrapTrigger(IReadOnlyList<GameEvent> events, CellEffectTriggeredEvent triggered)
+        {
+            float delay = _units.GetArrivalDelay(triggered.UnitId, triggered.Position) ?? 0f;
+            bool consumed = false;
+            foreach (GameEvent gameEvent in events)
+            {
+                if (gameEvent is CellEffectRemovedEvent removed && removed.Reason == CellEffectRemoveReason.Consumed
+                    && removed.Position == triggered.Position && removed.Layer == triggered.Layer)
+                {
+                    consumed = true;
+                    break;
+                }
+            }
+
+            _fieldEffects.PlayTrigger(triggered.Kind, triggered.Position, triggered.Layer, triggered.OwnerTeam, delay, consumed);
+            // 발동 이펙트(닫히는 곰덫 등)가 있으면 칸 표식 없이 이펙트만 보인다.
+            if (_fieldEffects.HasTriggerVisual(triggered.Kind))
+                return;
+            if (delay > 0f)
+                StartCoroutine(RevealTrapAfter(triggered.Position, triggered.OwnerTeam.Value, delay));
+            else
+                _board.RevealTrap(triggered.Position, triggered.OwnerTeam.Value);
+        }
+
+        private IEnumerator RevealTrapAfter(Position cell, Team ownerTeam, float delay)
+        {
+            yield return new WaitForSeconds(delay);
+            _board.RevealTrap(cell, ownerTeam);
         }
 
         /// <summary>
