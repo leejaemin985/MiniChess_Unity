@@ -13,7 +13,7 @@ namespace MiniChess.Client.Board
     /// <summary>
     /// 스킬 이펙트를 재생한다. 이펙트는 시전자(EffectCaster)의 풀에서 꺼낸다.
     ///   - 라인(Play): 범위 칸 순서(모양 정의 순)의 첫 칸에서 마지막 칸으로 쓸고 지나가며, 양 끝 칸의 바깥 가장자리까지 늘린다.
-    ///   - 시전(PlayCast): 시전자 자리에서 재생한다.
+    ///   - 시전(PlayCast): 시전자 자리에서 재생한다. 모션 시작 때 재생하는 스킬(CastsOnMotionStart)은 모션을 시작할 때 부른다.
     ///   - 손 시전(PlayHandCast): 스킬 모션 시작 때 시전자 손 소켓에 붙여 재생한다.
     ///   - 타격(PlayHit): 범위 각 칸에서 시전자 → 칸 방향으로 재생한다.
     ///   - 투사체(PlayProjectile): 시전자에서 범위 각 칸으로 날아가 명중한다. 명중까지 걸리는 시간을 돌려준다.
@@ -59,6 +59,12 @@ namespace MiniChess.Client.Board
 
             LineEffect effect = GetCaster(casterId).GetPool(prefab, poolSize).Get(from - edge);
             effect.Place(from - edge, to + edge);
+        }
+
+        /// <summary>시전 이펙트를 사용 때가 아니라 스킬 모션이 시작될 때 재생하는 스킬인지(속박 덫 설치 등).</summary>
+        public bool CastsOnMotionStart(string skillId)
+        {
+            return _catalog != null && _catalog.CastsOnMotionStart(skillId);
         }
 
         /// <summary>스킬 사용 때 시전자 자리에서 재생하는 연출(박격포 발사 등). 이펙트가 없거나 시전자가 보드에 없으면 재생하지 않는다.</summary>

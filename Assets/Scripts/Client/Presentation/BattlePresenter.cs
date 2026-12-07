@@ -316,7 +316,7 @@ namespace MiniChess.Client.Presentation
         }
 
         /// <summary>
-        /// 스킬 모션 시작: 시전 방향으로 몸 돌리기, 스킬 모션, 시전 아이콘, 손 시전 이펙트.
+        /// 스킬 모션 시작: 시전 방향으로 몸 돌리기, 스킬 모션, 시전 아이콘, 손 시전 이펙트, 모션 시작 때 재생하는 시전 이펙트(속박 덫 설치 등).
         /// 시전 방향은 첫 지정 칸(대상 유닛, 설치 칸, 돌진 칸, 연속 베기의 첫 대상 등)이다. 자기 칸이면 UnitView 가 돌지 않는다.
         /// 지정 칸이 숨겨진 스킬(상대의 덫/포격)은 돌지 않는다(방향으로 위치가 드러나지 않게).
         /// </summary>
@@ -327,6 +327,8 @@ namespace MiniChess.Client.Presentation
             _units.PlayAction(used.CasterId, action);
             ShowActionIcon(used.CasterId, _characterVisuals?.SkillCastIcon);
             _skillEffects.PlayHandCast(used.CasterId, used.SkillId);
+            if (_skillEffects.CastsOnMotionStart(used.SkillId))
+                _skillEffects.PlayCast(used.CasterId, used.SkillId);
         }
 
         /// <summary>
@@ -470,7 +472,9 @@ namespace MiniChess.Client.Presentation
                 StartSkillMotion(used, GetSkillAction(cast));
 
             _skillEffects.Play(used.CasterId, used.SkillId, used.AffectedCells);
-            _skillEffects.PlayCast(used.CasterId, used.SkillId);
+            // 모션 시작 때 재생하는 시전 이펙트는 StartSkillMotion 이 이미 재생했다.
+            if (!_skillEffects.CastsOnMotionStart(used.SkillId))
+                _skillEffects.PlayCast(used.CasterId, used.SkillId);
             _skillEffects.PlayHit(used.CasterId, used.SkillId, used.AffectedCells);
             if (!playback.LaunchedProjectiles.Contains(used))
             {

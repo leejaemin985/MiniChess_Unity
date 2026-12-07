@@ -8,6 +8,7 @@ namespace MiniChess.Client.Visuals.Effects
     /// 코어 스킬 Id → 스킬 이펙트 프리팹. 한 스킬에 종류별로 넣을 수 있고, 비운 종류는 재생하지 않는다.
     ///   - 라인(prefab): 사용 때 범위 양 끝을 잇는다(일자 베기 등).
     ///   - 시전(castEffect): 사용 때 시전자 자리에서 재생한다(박격포 발사 등).
+    ///     castOnMotionStart 를 켜면 스킬 모션이 시작될 때 꺼내고, 이펙트가 모션 프레임에 맞춰 스스로 시점을 정한다(속박 덫 설치 등).
     ///   - 타격(hitEffect): 사용 때 범위 각 칸에서 시전자 → 칸 방향으로 재생한다(강타 등).
     ///   - 투사체(projectileEffect): 사용 때 시전자에서 범위 각 칸으로 날아가 명중한다(장거리 조준 등).
     ///     throwToAreaCenter 를 켜면 범위 가운데로 하나만, 스킬 클립의 Hit 이벤트(손을 놓는 순간)에 던지고 타격 결과는 떨어질 때 보인다(독가스 약병 등).
@@ -35,6 +36,8 @@ namespace MiniChess.Client.Visuals.Effects
             public LineEffect prefab;
             [Tooltip("사용 때 시전자 자리에서 재생하는 이펙트. 비우면 재생 안 함.")]
             public CastEffect castEffect;
+            [Tooltip("켜면 시전 이펙트를 사용 때(Hit 이벤트가 있으면 타격 시점)가 아니라 스킬 모션이 시작될 때 재생한다. 이펙트가 모션 프레임에 맞춰 스스로 시점을 정할 때 쓴다.")]
+            public bool castOnMotionStart;
             [Tooltip("사용 때 범위 각 칸에서 시전자 → 칸 방향으로 재생하는 타격 이펙트. 비우면 재생 안 함.")]
             public HitEffect hitEffect;
             [Tooltip("사용 때 시전자에서 범위 각 칸으로 날아가는 투사체 이펙트. 비우면 재생 안 함.")]
@@ -69,6 +72,12 @@ namespace MiniChess.Client.Visuals.Effects
         public CastEffect FindCast(string skillId)
         {
             return FindEntry(skillId, entry => entry.castEffect != null)?.castEffect;
+        }
+
+        /// <summary>스킬의 시전 이펙트를 스킬 모션이 시작될 때 재생하는지(castOnMotionStart).</summary>
+        public bool CastsOnMotionStart(string skillId)
+        {
+            return FindEntry(skillId, entry => entry.castEffect != null && entry.castOnMotionStart) != null;
         }
 
         /// <summary>스킬의 타격 이펙트 프리팹. 없으면 null.</summary>
