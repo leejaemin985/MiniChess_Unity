@@ -13,6 +13,7 @@ namespace MiniChess.Client.Network
 {
     /// <summary>
     /// 온라인 경기의 서버 쪽 창구. 접속, 받은 메시지 처리(메인 스레드 Tick), 보낸 명령의 결과 기다리기(시간 제한), 턴 마감 시각을 맡는다.
+    /// 로비 연결로 짝을 기다리다 경기가 배정되면 인게임 연결로 옮겨 가 경기를 한다(연결은 늘 하나).
     /// 서버는 상태가 바뀔 때마다 내 팀 시점의 스냅샷을 보내므로, 받을 때마다 경기를 새로 만들어(GameController.Restore) Updated 로 넘긴다.
     /// 상대에게 숨겨진 정보(상대 덫, 포격 조준 칸)는 스냅샷에 없으므로 이 클라이언트도 알 수 없다.
     /// 화면과 연출은 모른다. 안내 문구는 Notice, 상태 변화(접속/대기 여부)는 Changed 로 알린다.
@@ -25,6 +26,9 @@ namespace MiniChess.Client.Network
         private readonly Func<bool> _logEnabled;
         private ServerConnection _connection;
         private int _lastRequestId;
+
+        /// <summary>접속한 로비 주소. 경기가 배정되면 이 주소 기준의 인게임 경로로 옮겨 간다.</summary>
+        private Uri _lobbyUri;
 
         /// <summary>서버 스냅샷으로 경기를 다시 만들 때 쓰는 경기 설정(서버와 같은 프리셋).</summary>
         private GameConfig _viewConfig;
@@ -143,10 +147,11 @@ namespace MiniChess.Client.Network
         }
 
         /// <summary>
-        /// serverUrl 로 접속해 mode 대로 상대를 기다린다. 이전 연결은 버린다.
+        /// serverUrl(로비 주소)로 접속해 mode 대로 상대를 기다린다. 이전 연결은 버린다.
         /// 방 만들기면 서버가 방 코드를 보내 RoomCode 가 정해지고, 방 참가면 roomCode 의 방에 들어간다(없는 코드면 서버가 거절하고 닫는다).
+        /// 짝지어지면 서버가 경기를 배정하고(GameAssignedMessage) 로비 연결을 닫으며, 이 클라이언트는 인게임 연결로 옮겨 간다(EnterGame).
         /// </summary>
-        public async void Connect(string serverUrl, MatchMode mode, string roomCode = null)
+        public void Connect(string serverUrl, MatchMode mode, string roomCode = null)
         {
             Reset();
             if (!Uri.TryCreate(serverUrl, UriKind.Absolute, out Uri uri) || (uri.Scheme != "ws" && uri.Scheme != "wss"))
@@ -155,10 +160,40 @@ namespace MiniChess.Client.Network
                 return;
             }
 
+            _lobbyUri = uri;
+            Notice?.Invoke("서버에 접속하는 중...");
+            Open(uri, new JoinMatchMessage
+            {
+                ProtocolVersion = ProtocolInfo.Version, ConfigHash = OnlineMatch.ConfigHash(), Mode = mode, RoomCode = roomCode,
+            }, mode == MatchMode.CreateRoom ? "방을 만드는 중..." : "상대를 기다리는 중...");
+        }
+
+        /// <summary>
+        /// 경기가 배정되었다. 로비 연결을 버리고(서버가 닫는다) 로비 주소의 인게임 경로(ProtocolInfo.GamePath)로 새로 접속해
+        /// 받은 세션 Id 와 좌석 토큰으로 들어간다. 두 사람이 다 들어오면 서버가 MatchStartedMessage 를 보낸다.
+        /// </summary>
+        private void EnterGame(GameAssignedMessage assigned)
+        {
+            _connection?.Dispose();
+            RoomCode = null;
+            _errorSinceLastState = null;
+            Notice?.Invoke("경기에 입장하는 중...");
+            Open(new Uri(_lobbyUri, ProtocolInfo.GamePath), new EnterGameMessage
+            {
+                ProtocolVersion = ProtocolInfo.Version, ConfigHash = OnlineMatch.ConfigHash(),
+                SessionId = assigned.SessionId, SessionToken = assigned.SessionToken,
+            }, null);
+        }
+
+        /// <summary>
+        /// uri 로 새로 접속해 첫 메시지를 보내고, 보냈으면 sentNotice 를 띄운다. 이 연결이 지금 연결이 된다(이전 연결은 부른 쪽이 버린다).
+        /// 접속에 실패하면 연결이 닫힌 것으로 보여 Tick 이 안내와 함께 정리한다.
+        /// </summary>
+        private async void Open(Uri uri, ClientMessage first, string sentNotice)
+        {
             var connection = new ServerConnection();
             _connection = connection;
             Changed?.Invoke();
-            Notice?.Invoke("서버에 접속하는 중...");
             Log($"connecting to {uri}");
 
             try
@@ -167,11 +202,9 @@ namespace MiniChess.Client.Network
                 if (connection != _connection || connection.IsClosed)
                     return;
 
-                await connection.SendAsync(new JoinMatchMessage
-                {
-                    ProtocolVersion = ProtocolInfo.Version, ConfigHash = OnlineMatch.ConfigHash(), Mode = mode, RoomCode = roomCode,
-                });
-                Notice?.Invoke(mode == MatchMode.CreateRoom ? "방을 만드는 중..." : "상대를 기다리는 중...");
+                await connection.SendAsync(first);
+                if (sentNotice != null)
+                    Notice?.Invoke(sentNotice);
             }
             catch (Exception e)
             {
@@ -225,6 +258,10 @@ namespace MiniChess.Client.Network
                         RoomCode = created.RoomCode;
                         Notice?.Invoke($"방 코드 {created.RoomCode} 를 친구에게 알려 주세요");
                         Changed?.Invoke();
+                        break;
+                    case GameAssignedMessage assigned:
+                        // 지금 연결이 바뀌므로 로비 연결에 남은 메시지(없어야 한다)는 더 읽지 않는다.
+                        EnterGame(assigned);
                         break;
                     case MatchStartedMessage started:
                         OnMatchStarted(started);
@@ -393,6 +430,7 @@ namespace MiniChess.Client.Network
             {
                 case null: return "(해석할 수 없는 메시지)";
                 case RoomCreatedMessage created: return $"RoomCreated: {created.RoomCode}";
+                case GameAssignedMessage assigned: return $"GameAssigned: session {assigned.SessionId}"; // 좌석 토큰은 남기지 않는다
                 case MatchStartedMessage started: return $"MatchStarted: {started.YourTeam}";
                 case CommandResultMessage result: return $"CommandResult #{result.RequestId}: {(result.Success ? "ok" : result.Reason)}";
                 case StateUpdateMessage update:
