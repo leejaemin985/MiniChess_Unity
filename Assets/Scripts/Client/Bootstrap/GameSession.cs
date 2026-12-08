@@ -120,6 +120,12 @@ namespace MiniChess.Client.Bootstrap
         /// <summary>온라인 짝짓기 방식(접속 패널에서 고른 것). 다시 시작(RESTART)도 이 방식으로 한다.</summary>
         private MatchMode _matchMode;
 
+        /// <summary>
+        /// 접속 패널에 입력한 주소로 만든 로비 주소. 다시 시작(RESTART)도 이 주소로 한다.
+        /// serverUrl 은 주소를 만드는 기준이라 바꾸지 않는다(바꾸면 다음 "IP:포트" 입력이 앞서 입력한 전체 주소의 스킴과 경로를 물려받는다).
+        /// </summary>
+        private string _lobbyUrl;
+
         /// <summary>다음 접속에 쓸 방 참가 코드. 한 번 쓰면 비운다(코드는 서버에서도 한 번 쓰면 사라진다).</summary>
         private string _roomCodeToJoin;
 
@@ -375,7 +381,7 @@ namespace MiniChess.Client.Bootstrap
                 return;
             }
 
-            serverUrl = url;
+            _lobbyUrl = url;
             _matchMode = mode;
             _roomCodeToJoin = roomCode;
             online = true;
@@ -734,6 +740,8 @@ namespace MiniChess.Client.Bootstrap
             _online.Reset();
             _pendingBegin = null;
             selection.Deselect();
+            // 남은 연출이 끝나며 이전 경기 화면을 다시 걸지 않게(ApplyView) 버린다.
+            presenter.Clear();
             MatchId++;
             SetLocal(null);
             Game = null;
@@ -744,7 +752,7 @@ namespace MiniChess.Client.Bootstrap
             if (_matchMode == MatchMode.JoinRoom && roomCode == null)
                 return;
 
-            _online.Connect(serverUrl, _matchMode, roomCode);
+            _online.Connect(_lobbyUrl ?? serverUrl, _matchMode, roomCode);
         }
 
         private void OnOnlineMatchStarted(GameController game, Team team)
