@@ -281,11 +281,16 @@ namespace MiniChess.Client.UI
             _gameOverPanel.SetActive(false);
         }
 
-        /// <summary>로컬이면 RESTART 와 설정 버튼을 한 묶음으로 가운데 정렬하고, 온라인이면 설정 버튼 없이 RESTART 만 가운데에 둔다.</summary>
+        /// <summary>
+        /// 로컬이면 RESTART 와 설정 버튼을 한 묶음으로 가운데 정렬하고, 온라인이면 설정 버튼 없이 같은 자리의 버튼을 대기방으로 돌아가는 버튼으로 쓴다.
+        /// </summary>
         private void LayoutGameOverButtons()
         {
             bool local = !_session.IsOnline;
             _gameOverSettingsButton.gameObject.SetActive(local);
+            TextMeshProUGUI label = _restartButton.GetComponentInChildren<TextMeshProUGUI>();
+            if (label != null)
+                label.text = local ? "RESTART" : "대기방으로";
 
             float restartX = 0f;
             if (local)
@@ -306,9 +311,13 @@ namespace MiniChess.Client.UI
             _session.TryEndTurn();
         }
 
+        /// <summary>로컬은 새 경기, 온라인은 결과 화면을 닫고 대기방으로 간다(방에서 다시 준비하면 다음 경기).</summary>
         private void OnRestartClicked()
         {
-            _session.StartNewGame();
+            if (_session.IsOnline)
+                _session.ShowRoom();
+            else
+                _session.StartNewGame();
         }
     }
 }

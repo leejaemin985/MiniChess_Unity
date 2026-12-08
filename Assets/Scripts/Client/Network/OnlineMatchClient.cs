@@ -14,8 +14,9 @@ namespace MiniChess.Client.Network
 {
     /// <summary>
     /// 온라인 경기의 서버 쪽 창구. 접속, 받은 메시지 처리(메인 스레드 Tick), 보낸 명령의 결과 기다리기(시간 제한), 턴 마감 시각을 맡는다.
-    /// 로비 연결로 짝을 기다리다 경기가 배정되면 인게임 연결로 옮겨 가 경기를 한다(연결은 늘 하나).
+    /// 로비 연결로 대기방에 들어가(Room) 준비하고, 두 사람이 모두 준비해 경기가 배정되면 인게임 연결로 옮겨 가 경기를 한다(연결은 늘 하나).
     /// 경기에 들어간 뒤 연결이 끊기면(서버가 닫는다고 알리지 않았고 경기가 끝나지 않았으면) 같은 좌석 토큰으로 다시 들어간다.
+    /// 경기가 끝나면(취소, 무효 포함. 서버 점검은 빼고) 방 토큰으로 같은 대기방에 바로 돌아간다(화면이 결과를 보여 주는 동안).
     /// 서버는 상태가 바뀔 때마다 내 팀 시점의 스냅샷을 보내므로, 받을 때마다 경기를 새로 만들어(GameController.Restore) Updated 로 넘긴다.
     /// 상대에게 숨겨진 정보(상대 덫, 포격 조준 칸)는 스냅샷에 없으므로 이 클라이언트도 알 수 없다.
     /// 화면과 연출은 모른다. 안내 문구는 Notice, 상태 변화(접속/대기 여부)는 Changed 로 알린다.
@@ -47,8 +48,24 @@ namespace MiniChess.Client.Network
         private ServerConnection _connection;
         private int _lastRequestId;
 
-        /// <summary>접속한 로비 주소. 경기가 배정되면 이 주소 기준의 인게임 경로로 옮겨 간다.</summary>
+        /// <summary>접속한 로비 주소. 경기가 배정되면 이 주소 기준의 인게임 경로로 옮겨 가고, 끝나면 이 주소로 방에 돌아온다.</summary>
         private Uri _lobbyUri;
+
+        /// <summary>이번 접속의 닉네임(Nicknames.Normalize 한 값). 방에 돌아올 때도 보낸다.</summary>
+        private string _nickname;
+
+        /// <summary>
+        /// 들어간 대기방의 Id 와 내 자리 토큰(마지막 방 상태에서 받음). 경기 동안에도 남겨 두고, 경기가 끝나면 이것으로 방에 돌아간다.
+        /// 토큰은 남에게 보이지 않게 다룬다(로그에 남기지 않는다). 방에 들어간 적이 없으면 null.
+        /// </summary>
+        private string _roomId;
+        private string _roomToken;
+
+        /// <summary>경기가 끝나 방으로 돌아가는 중이다(방 상태를 받기 전까지). 이때의 RoomNotFound 는 자리가 사라졌다는 뜻이다.</summary>
+        private bool _returningToRoom;
+
+        /// <summary>마지막으로 받은 연결 오류 코드. 서버 점검(Maintenance)이면 경기가 끝나도 방으로 돌아가지 않는다.</summary>
+        private string _lastErrorCode;
 
         /// <summary>서버 스냅샷으로 경기를 다시 만들 때 쓰는 경기 설정(서버와 같은 프리셋).</summary>
         private GameConfig _viewConfig;
@@ -110,6 +127,12 @@ namespace MiniChess.Client.Network
         /// <summary>끊겼을 때 같은 좌석으로 다시 들어갈 수 있는지: 경기에 들어갔고, 경기가 끝나지 않았고, 서버가 닫는다고 알리지 않았다.</summary>
         private bool CanReconnect => _entry != null && !IsMatchOver && !_closedByServer;
 
+        /// <summary>인게임 연결이 닫혔을 때(다시 들어갈 수 없으면) 대기방으로 돌아갈지: 경기에 들어갔고, 방 토큰이 있고, 서버 점검이 아니다.</summary>
+        private bool CanReturnToRoom => _entry != null && _roomToken != null && _lastErrorCode != ConnectionErrors.Maintenance;
+
+        /// <summary>경기가 배정되어 인게임 연결로 옮겨 갔다(입장 대기, 경기 중, 재접속 중). 방으로 돌아가면 false.</summary>
+        public bool IsInGame => _entry != null;
+
         /// <summary>이 클라이언트의 팀. 아직 경기가 정해지지 않았으면 null.</summary>
         public Team? LocalTeam { get; private set; }
 
@@ -119,8 +142,11 @@ namespace MiniChess.Client.Network
         /// </summary>
         public bool IsMatchOver { get; private set; }
 
-        /// <summary>방을 만들고(MatchMode.CreateRoom) 친구를 기다리는 중이면 서버가 발급한 방 코드. 그 밖에는 null.</summary>
-        public string RoomCode { get; private set; }
+        /// <summary>
+        /// 들어가 있는 대기방의 마지막 상태(방 Id, 자리, 준비, 내 자리). 방 연결이 아니면(접속 중, 경기 중, 방으로 돌아가는 중) null.
+        /// 방 토큰(RoomToken)은 남에게 보이지 않게 다룬다.
+        /// </summary>
+        public RoomStateMessage Room { get; private set; }
 
         /// <summary>
         /// 현재 턴(배치 단계면 배치)의 남은 시간(초). 시간이 다 되면 서버가 턴을 끝낸다(배치 단계면 무작위 배치). 제한이 없으면 null.
@@ -183,8 +209,8 @@ namespace MiniChess.Client.Network
         }
 
         /// <summary>
-        /// 연결과 기다리던 명령, 턴 마감, 내 팀, 경기 종료 여부, 방 코드, 들어간 경기(재접속 정보)를 버린다(새 접속 전, 대기 취소).
-        /// 서버는 연결이 끊긴 것으로 보고 대기와 방을 정리한다.
+        /// 연결과 들어간 대기방, 들어간 경기(재접속 정보)와 그 경기의 상태(기다리던 명령, 턴 마감, 내 팀, 경기 종료 여부)를 버린다
+        /// (새 접속 전, 방에서 나가기). 서버는 연결이 끊긴 것으로 보고 그 자리를 비운다.
         /// </summary>
         public void Reset()
         {
@@ -192,10 +218,21 @@ namespace MiniChess.Client.Network
             _connection = null;
             _staleConnection?.Dispose();
             _staleConnection = null;
+            _roomId = null;
+            _roomToken = null;
+            _returningToRoom = false;
+            Room = null;
+            ResetMatch();
+        }
+
+        /// <summary>들어간 경기와 그 상태를 버린다(나가기, 새 경기 배정). 대기방 정보는 그대로 둔다.</summary>
+        private void ResetMatch()
+        {
             _pendingCommand = null;
             _lastRequestId = 0;
             _turnDeadline = null;
             _errorSinceLastState = null;
+            _lastErrorCode = null;
             _gameUri = null;
             _entry = null;
             _closedByServer = false;
@@ -204,15 +241,14 @@ namespace MiniChess.Client.Network
             IsReconnecting = false;
             LocalTeam = null;
             IsMatchOver = false;
-            RoomCode = null;
         }
 
         /// <summary>
-        /// serverUrl(로비 주소)로 접속해 mode 대로 상대를 기다린다. 이전 연결은 버린다. 닉네임은 이번 접속에서 쓸 이름이다(Nicknames 규칙).
-        /// 방 만들기면 서버가 방 코드를 보내 RoomCode 가 정해지고, 방 참가면 roomCode 의 방에 들어간다(없는 코드면 서버가 거절하고 닫는다).
-        /// 짝지어지면 서버가 경기를 배정하고(GameAssignedMessage) 로비 연결을 닫으며, 이 클라이언트는 인게임 연결로 옮겨 간다(EnterGame).
+        /// serverUrl(로비 주소)로 접속해 mode 대로 대기방에 들어간다. 이전 연결은 버린다. 닉네임은 이번 접속에서 쓸 이름이다(Nicknames 규칙).
+        /// 방에 들어가면 서버가 방 상태를 보내 Room 이 정해진다. 방 입장이면 roomId 의 방에 들어간다(없거나 찬 방이면 서버가 거절하고 닫는다).
+        /// 두 사람이 모두 준비(SetReady)하면 서버가 경기를 배정하고(GameAssignedMessage) 로비 연결을 닫으며, 이 클라이언트는 인게임 연결로 옮겨 간다(EnterGame).
         /// </summary>
-        public void Connect(string serverUrl, MatchMode mode, string nickname, string roomCode = null)
+        public void Connect(string serverUrl, MatchMode mode, string nickname, string roomId = null)
         {
             Reset();
             if (!Uri.TryCreate(serverUrl, UriKind.Absolute, out Uri uri) || (uri.Scheme != "ws" && uri.Scheme != "wss"))
@@ -229,24 +265,81 @@ namespace MiniChess.Client.Network
             }
 
             _lobbyUri = uri;
+            _nickname = nickname;
             Notice?.Invoke("서버에 접속하는 중...");
-            Open(uri, new JoinMatchMessage
+            Open(uri, JoinMessage(mode, roomId, null), mode == MatchMode.CreateRoom ? "방을 만드는 중..." : "방에 들어가는 중...");
+        }
+
+        /// <summary>로비 연결의 첫 메시지(대기방 참가). 방 복귀면 방 Id 와 내 방 토큰을 싣는다.</summary>
+        private JoinMatchMessage JoinMessage(MatchMode mode, string roomId, string roomToken)
+        {
+            return new JoinMatchMessage
             {
-                ProtocolVersion = ProtocolInfo.Version, ConfigHash = OnlineMatch.ConfigHash(), Mode = mode, RoomCode = roomCode,
-                Nickname = nickname, PlayerKey = PlayerKey,
-            }, mode == MatchMode.CreateRoom ? "방을 만드는 중..." : "상대를 기다리는 중...");
+                ProtocolVersion = ProtocolInfo.Version, ConfigHash = OnlineMatch.ConfigHash(), Mode = mode, RoomId = roomId, RoomToken = roomToken,
+                Nickname = _nickname, PlayerKey = PlayerKey,
+            };
+        }
+
+        /// <summary>대기방에서 준비하거나 준비를 푼다. 방에 있지 않으면 무시한다. 바뀐 상태는 서버의 방 상태로 온다.</summary>
+        public void SetReady(bool ready)
+        {
+            if (Room == null || _connection == null || _connection.IsClosed)
+                return;
+
+            Log($"=> Ready {ready}");
+            _ = _connection.SendAsync(new ReadyMessage { Ready = ready });
+        }
+
+        /// <summary>
+        /// 경기가 끝나 인게임 연결이 닫혔다. 로비 주소로 새로 접속해 방 토큰으로 같은 대기방에 돌아간다(서버가 정한 시간 안에).
+        /// 경기의 상태(내 팀, 종료 여부)는 결과 화면이 쓰므로 다음 경기가 배정될 때까지 둔다.
+        /// </summary>
+        private void ReturnToRoom()
+        {
+            Log($"returning to room {_roomId}");
+            _entry = null;
+            _gameUri = null;
+            IsReconnecting = false;
+            _turnDeadline = null;
+            _errorSinceLastState = null;
+            _lastErrorCode = null;
+            _closedByServer = false;
+            _returningToRoom = true;
+            Open(_lobbyUri, JoinMessage(MatchMode.ReturnToRoom, _roomId, _roomToken), null);
+        }
+
+        /// <summary>
+        /// 방 상태를 받았다(들어감, 사람이 들어오고 나감, 준비, 복귀). 방 Id 와 내 방 토큰을 남겨 두고, 상대가 들어오거나 나가면 알린다.
+        /// </summary>
+        private void OnRoomState(RoomStateMessage state)
+        {
+            RoomStateMessage previous = Room;
+            Room = state;
+            _roomId = state.RoomId;
+            _roomToken = state.RoomToken;
+            _returningToRoom = false;
+            _errorSinceLastState = null;
+
+            int before = previous?.Members?.Count ?? 0;
+            int now = state.Members?.Count ?? 0;
+            if (previous != null && now > before)
+                Notice?.Invoke($"{state.Members[now - 1].Nickname} 님이 방에 들어왔습니다");
+            else if (previous != null && now < before)
+                Notice?.Invoke("상대가 방을 나갔습니다");
+
+            Changed?.Invoke();
         }
 
         /// <summary>
         /// 경기가 배정되었다. 로비 연결을 버리고(서버가 닫는다) 로비 주소의 인게임 경로(ProtocolInfo.GamePath)로 새로 접속해
         /// 받은 세션 Id 와 좌석 토큰으로 들어간다. 두 사람이 다 들어오면 서버가 MatchStartedMessage 를 보낸다.
-        /// 끊기면 다시 들어갈 수 있게 주소와 입장 메시지를 남겨 둔다.
+        /// 끊기면 다시 들어갈 수 있게 주소와 입장 메시지를 남겨 둔다. 앞 경기의 상태는 버린다(방 정보는 끝나고 돌아올 때 쓴다).
         /// </summary>
         private void EnterGame(GameAssignedMessage assigned)
         {
             _connection?.Dispose();
-            RoomCode = null;
-            _errorSinceLastState = null;
+            Room = null;
+            ResetMatch();
             _gameUri = new Uri(_lobbyUri, ProtocolInfo.GamePath);
             _entry = new EnterGameMessage
             {
@@ -388,10 +481,8 @@ namespace MiniChess.Client.Network
                 Log($"<= {Describe(message)}");
                 switch (message)
                 {
-                    case RoomCreatedMessage created:
-                        RoomCode = created.RoomCode;
-                        Notice?.Invoke($"방 코드 {created.RoomCode} 를 친구에게 알려 주세요");
-                        Changed?.Invoke();
+                    case RoomStateMessage state:
+                        OnRoomState(state);
                         break;
                     case GameAssignedMessage assigned:
                         // 지금 연결이 바뀌므로 로비 연결에 남은 메시지(없어야 한다)는 더 읽지 않는다.
@@ -415,6 +506,7 @@ namespace MiniChess.Client.Network
                         // 서버는 해석할 수 없거나 받을 수 없는 명령에 결과 대신 오류를 보낸다. 기다리던 명령이 있으면 풀어 준다.
                         _pendingCommand = null;
                         _closedByServer |= ConnectionErrors.ClosesConnection(error.Code);
+                        _lastErrorCode = error.Code;
                         _errorSinceLastState = ErrorText(error);
                         Notice?.Invoke(_errorSinceLastState);
                         Changed?.Invoke();
@@ -451,6 +543,13 @@ namespace MiniChess.Client.Network
                     return;
                 }
 
+                // 경기가 끝났으면(취소, 무효, 재접속 중 끝남 포함) 대기방으로 돌아간다. 닫힌 이유는 이미 받은 상태와 오류로 알렸다.
+                if (CanReturnToRoom)
+                {
+                    ReturnToRoom();
+                    return;
+                }
+
                 IsReconnecting = false;
                 _turnDeadline = null;
                 Closed?.Invoke(notice);
@@ -458,12 +557,12 @@ namespace MiniChess.Client.Network
         }
 
         /// <summary>
-        /// 연결이 닫혔을 때 띄울 안내. 경기가 끝나 서버가 닫은 것이면 null.
+        /// 연결이 닫혔을 때 띄울 안내. 끝난 경기의 인게임 연결을 서버가 닫은 것이면 null.
         /// 닫히기 전에 받은 서버 오류(거절, 무효 처리의 이유)가 있으면 그것을 띄운다(안내 칸은 하나라 "끊겼습니다"를 띄우면 이유가 덮인다).
         /// </summary>
         private string CloseNotice(ServerConnection connection)
         {
-            if (IsMatchOver)
+            if (IsMatchOver && _entry != null)
                 return null;
             if (_errorSinceLastState != null)
                 return _errorSinceLastState;
@@ -508,7 +607,6 @@ namespace MiniChess.Client.Network
             IsReconnecting = false;
             SetTurnDeadline(started.TurnTimeLeftMs);
             _errorSinceLastState = null;
-            RoomCode = null;
             LocalTeam = started.YourTeam;
             _players = started.Players ?? new List<MatchPlayer>();
             IsMatchOver = game.State.IsGameOver;
@@ -588,9 +686,12 @@ namespace MiniChess.Client.Network
                 case ConnectionErrors.ServerFull: return "서버가 가득 찼습니다. 잠시 후 다시 시도하세요";
                 case ConnectionErrors.TooManyConnections: return "같은 곳에서 접속한 연결이 너무 많습니다. 잠시 후 다시 시도하세요";
                 case ConnectionErrors.Maintenance:
-                    return LocalTeam.HasValue ? "서버 점검으로 경기가 무효 처리되었습니다" : "서버 점검 중입니다. 잠시 후 다시 접속하세요";
+                    return LocalTeam.HasValue && IsInGame ? "서버 점검으로 경기가 무효 처리되었습니다" : "서버 점검 중입니다. 잠시 후 다시 접속하세요";
                 case ConnectionErrors.InvalidNickname: return NicknameRule;
-                case ConnectionErrors.RoomNotFound: return "방을 찾을 수 없습니다. 방 코드를 확인하세요";
+                case ConnectionErrors.RoomNotFound:
+                    // 방으로 돌아갈 때 거절되면 돌아오는 시간이 지나 자리가 비워졌거나 방이 사라진 것이다.
+                    return _returningToRoom ? "대기방이 사라졌습니다. 다시 접속하세요" : "방을 찾을 수 없습니다. 방 Id 를 확인하세요";
+                case ConnectionErrors.RoomFull: return "방이 가득 찼거나 경기 중입니다";
                 case ConnectionErrors.EntryDenied:
                     // 재접속 때 거절되면 끊긴 사이 경기가 끝나 세션이 없어진 것이다.
                     return IsReconnecting ? "연결이 끊긴 사이 경기가 끝났습니다" : "경기에 입장하지 못했습니다. 다시 접속하세요";
@@ -637,7 +738,9 @@ namespace MiniChess.Client.Network
             switch (message)
             {
                 case null: return "(해석할 수 없는 메시지)";
-                case RoomCreatedMessage created: return $"RoomCreated: {created.RoomCode}";
+                case RoomStateMessage room: // 방 토큰은 남기지 않는다
+                    return $"RoomState: {room.RoomId}, you #{room.YourIndex}, "
+                        + string.Join(" / ", (room.Members ?? new List<RoomMember>()).Select(m => $"{m.Nickname}{(m.Ready ? " ready" : "")}{(m.InRoom ? "" : " away")}"));
                 case GameAssignedMessage assigned: return $"GameAssigned: session {assigned.SessionId}"; // 좌석 토큰은 남기지 않는다
                 case MatchStartedMessage started: return $"MatchStarted: {started.YourTeam}";
                 case CommandResultMessage result: return $"CommandResult #{result.RequestId}: {(result.Success ? "ok" : result.Reason)}";

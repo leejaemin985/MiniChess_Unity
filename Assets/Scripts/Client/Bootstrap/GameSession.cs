@@ -117,20 +117,20 @@ namespace MiniChess.Client.Bootstrap
         /// <summary>온라인 경기의 서버 창구. 경기 방식과 상관없이 하나를 계속 쓴다(접속할 때마다 연결만 새로 만든다).</summary>
         private OnlineMatchClient _online;
 
-        /// <summary>온라인 짝짓기 방식(접속 패널에서 고른 것). 다시 시작(RESTART)도 이 방식으로 한다.</summary>
+        /// <summary>대기방에 들어가는 방식(접속 패널에서 고른 것).</summary>
         private MatchMode _matchMode;
 
         /// <summary>
-        /// 접속 패널에 입력한 주소로 만든 로비 주소. 다시 시작(RESTART)도 이 주소로 한다.
+        /// 접속 패널에 입력한 주소로 만든 로비 주소.
         /// serverUrl 은 주소를 만드는 기준이라 바꾸지 않는다(바꾸면 다음 "IP:포트" 입력이 앞서 입력한 전체 주소의 스킴과 경로를 물려받는다).
         /// </summary>
         private string _lobbyUrl;
 
-        /// <summary>접속 패널에서 입력한 닉네임(Nicknames.Normalize 한 값). 다시 시작(RESTART)도 이 이름으로 한다.</summary>
+        /// <summary>접속 패널에서 입력한 닉네임(Nicknames.Normalize 한 값).</summary>
         private string _nickname;
 
-        /// <summary>다음 접속에 쓸 방 참가 코드. 한 번 쓰면 비운다(코드는 서버에서도 한 번 쓰면 사라진다).</summary>
-        private string _roomCodeToJoin;
+        /// <summary>방 입장(MatchMode.JoinRoom)으로 들어갈 방 Id.</summary>
+        private string _roomIdToJoin;
 
         /// <summary>앱이 백그라운드로 간 시각(UTC). 돌아왔을 때 멈춰 있던 시간을 잰다(Unity 시간은 멈춘 동안 흐르지 않을 수 있다).</summary>
         private DateTime _pausedAt;
@@ -244,16 +244,22 @@ namespace MiniChess.Client.Bootstrap
         /// </summary>
         public bool IsMatchOver => online ? _online != null && _online.IsMatchOver : State != null && State.IsGameOver;
 
-        /// <summary>온라인에서 서버에 접속해 상대(빠른 대전) 또는 친구(방 만들기)를 기다리는 중인지. 접속 중도 포함한다.</summary>
-        public bool IsWaitingForOpponent => online && HasConnection && Game == null;
+        /// <summary>
+        /// 온라인에서 서버에 연결되어 있고 보여 줄 경기가 없는지(대기방에 들어가는 중, 대기방, 배정된 경기에 들어가는 중).
+        /// 경기가 끝난 뒤에는 결과 화면을 닫아야(ShowRoom) 이 상태가 된다.
+        /// </summary>
+        public bool IsInLobby => online && HasConnection && Game == null;
 
-        /// <summary>방을 만들고 친구를 기다리는 중이면 서버가 발급한 방 코드. 그 밖에는 null.</summary>
-        public string RoomCode => _online?.RoomCode;
+        /// <summary>들어가 있는 대기방의 마지막 상태. 대기방에 있지 않으면 null.</summary>
+        public RoomStateMessage Room => online ? _online?.Room : null;
+
+        /// <summary>경기가 배정되어 경기에 들어가는 중인지(아직 경기 화면이 없다).</summary>
+        public bool IsEnteringGame => online && _online != null && _online.IsInGame && Game == null;
 
         /// <summary>온라인 경기에서 그 팀의 플레이어(닉네임, PlayerId). 로컬이거나 경기가 시작되기 전이면 null.</summary>
         public MatchPlayer PlayerOf(Team team) => online ? _online?.PlayerOf(team) : null;
 
-        /// <summary>온라인 짝짓기 방식(마지막으로 고른 것).</summary>
+        /// <summary>대기방에 들어간 방식(마지막으로 고른 것).</summary>
         public MatchMode OnlineMatchMode => _matchMode;
 
         /// <summary>서버를 기다리는 중인지(보낸 명령의 결과, 또는 끊긴 연결의 재접속). 기다리는 동안은 새 입력을 받지 않는다.</summary>
@@ -377,9 +383,9 @@ namespace MiniChess.Client.Bootstrap
         /// <summary>
         /// 입력한 서버 주소로 접속해 온라인 경기를 시작한다. "IP:포트"(예: 192.168.100.23:5055) 또는 "IP"(포트는 serverUrl 의 것).
         /// 경로(/ws)와 스킴은 serverUrl 을 따른다. "ws://" / "wss://" 로 시작하는 전체 주소(예: 터널 주소)는 그대로 쓴다.
-        /// mode: 빠른 대전, 방 만들기(서버가 코드 발급, RoomCode), 방 참가(roomCode 의 방). nickname: 이번 접속에서 쓸 이름(Nicknames 규칙).
+        /// mode: 빠른 입장, 방 만들기, 방 입장(roomId 의 방). nickname: 이번 접속에서 쓸 이름(Nicknames 규칙).
         /// </summary>
-        public void StartOnline(string address, string nickname, MatchMode mode, string roomCode = null)
+        public void StartOnline(string address, string nickname, MatchMode mode, string roomId = null)
         {
             if (!OnlineMatchClient.TryResolveServerUrl(serverUrl, address, out string url))
             {
@@ -397,16 +403,32 @@ namespace MiniChess.Client.Bootstrap
             _lobbyUrl = url;
             _nickname = nickname;
             _matchMode = mode;
-            _roomCodeToJoin = roomCode;
+            _roomIdToJoin = roomId;
             online = true;
             IsModeChosen = true;
             StartNewGame();
         }
 
-        /// <summary>온라인 대기(빠른 대전 상대, 친구 참가)를 그만두고 접속 화면으로 돌아간다. 연결을 끊으면 서버가 대기 칸과 방을 정리한다.</summary>
+        /// <summary>대기방에서 나가(또는 들어가기를 그만두고) 접속 화면으로 돌아간다. 연결을 끊으면 서버가 그 자리를 비운다.</summary>
         public void CancelOnline()
         {
             _online.Reset();
+            StateChanged?.Invoke();
+        }
+
+        /// <summary>대기방에서 준비하거나 준비를 푼다. 두 사람이 모두 준비하면 서버가 경기를 시작한다.</summary>
+        public void SetReady(bool ready)
+        {
+            _online.SetReady(ready);
+        }
+
+        /// <summary>
+        /// 끝난 온라인 경기의 결과 화면을 닫고 대기방 화면으로 간다. 대기방 연결은 경기가 끝날 때 이미 다시 이었다(OnlineMatchClient).
+        /// 방으로 돌아가지 못했으면 접속 화면이 보인다.
+        /// </summary>
+        public void ShowRoom()
+        {
+            ClearMatchView();
             StateChanged?.Invoke();
         }
 
@@ -448,7 +470,7 @@ namespace MiniChess.Client.Bootstrap
         }
 
         /// <summary>
-        /// 새 경기를 시작한다. 온라인이면 서버에 접속해 상대를 기다린다.
+        /// 새 경기를 시작한다. 온라인이면 서버에 접속해 대기방에 들어간다(경기는 방에서 둘 다 준비하면 시작한다).
         /// 로컬은 배치 단계부터 시작하고, Quick Start 면 Inspector 라인업을 자동 배치해 바로 Battle 로 시작한다.
         /// </summary>
         public void StartNewGame()
@@ -745,13 +767,24 @@ namespace MiniChess.Client.Bootstrap
 
         #region Online
 
-        /// <summary>
-        /// 서버에 접속해 고른 방식대로 상대를 기다린다. 이전 경기 화면과 로컬 경기는 버린다.
-        /// 방 참가 코드는 한 번 쓰면 사라지므로, 다시 시작(RESTART)할 때는 접속하지 않고 접속 화면에서 새 코드를 받는다.
-        /// </summary>
+        /// <summary>서버에 접속해 고른 방식대로 대기방에 들어간다. 이전 경기 화면과 로컬 경기는 버린다.</summary>
         private void Connect()
         {
             _online.Reset();
+            ClearMatchView();
+            StateChanged?.Invoke();
+
+            string roomId = _roomIdToJoin;
+            _roomIdToJoin = null;
+            if (_matchMode == MatchMode.JoinRoom && roomId == null)
+                return;
+
+            _online.Connect(_lobbyUrl ?? serverUrl, _matchMode, _nickname, roomId);
+        }
+
+        /// <summary>보이던 경기 화면(온라인 경기, 로컬 경기)과 기다리던 경기 시작을 버린다.</summary>
+        private void ClearMatchView()
+        {
             _pendingBegin = null;
             selection.Deselect();
             // 남은 연출이 끝나며 이전 경기 화면을 다시 걸지 않게(ApplyView) 버린다.
@@ -759,14 +792,6 @@ namespace MiniChess.Client.Bootstrap
             MatchId++;
             SetLocal(null);
             Game = null;
-            StateChanged?.Invoke();
-
-            string roomCode = _roomCodeToJoin;
-            _roomCodeToJoin = null;
-            if (_matchMode == MatchMode.JoinRoom && roomCode == null)
-                return;
-
-            _online.Connect(_lobbyUrl ?? serverUrl, _matchMode, _nickname, roomCode);
         }
 
         private void OnOnlineMatchStarted(GameController game, Team team)

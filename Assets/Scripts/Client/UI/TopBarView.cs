@@ -123,11 +123,11 @@ namespace MiniChess.Client.UI
                 : $"VS {opponent.Nickname}";
         }
 
-        /// <summary>온라인 경기의 상대 플레이어. 로컬이거나 아직 모르면 null.</summary>
+        /// <summary>온라인 경기의 상대 플레이어. 로컬이거나, 아직 모르거나, 보이는 경기가 없으면(대기방, 지난 경기의 상대일 수 있다) null.</summary>
         private MatchPlayer OpponentPlayer()
         {
             Team? mine = _session.LocalTeam;
-            if (!_session.IsOnline || !mine.HasValue)
+            if (!_session.IsOnline || !mine.HasValue || _session.State == null)
                 return null;
 
             return _session.PlayerOf(mine.Value == Team.Player1 ? Team.Player2 : Team.Player1);
