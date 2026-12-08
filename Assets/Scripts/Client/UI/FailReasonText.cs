@@ -1,6 +1,7 @@
 using System;
 using MiniChess.Core.Actions;
 using MiniChess.Protocol;
+using MiniChess.Protocol.Requests;
 
 namespace MiniChess.Client.UI
 {
@@ -14,10 +15,10 @@ namespace MiniChess.Client.UI
         {
             switch (reason)
             {
-                case CommandOutcome.StaleTurn: return "이미 지난 턴의 요청입니다";
-                case CommandOutcome.InvalidRequest: return "잘못된 요청입니다";
-                case CommandOutcome.GameOver: return "경기가 끝났습니다";
-                case CommandOutcome.ServerError: return "서버 오류로 경기가 무효 처리되었습니다";
+                case RequestFailures.StaleTurn: return "이미 지난 턴의 요청입니다";
+                case RequestFailures.InvalidRequest: return "잘못된 요청입니다";
+                case RequestFailures.NotReady: return "아직 경기가 시작되지 않았습니다";
+                case RequestFailures.GameOver: return "경기가 끝났습니다";
             }
 
             switch (command)

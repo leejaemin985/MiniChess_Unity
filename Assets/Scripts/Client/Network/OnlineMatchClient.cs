@@ -7,6 +7,7 @@ using MiniChess.Core.Controller;
 using MiniChess.Core.Events;
 using MiniChess.Core.Snapshots;
 using MiniChess.Protocol;
+using MiniChess.Protocol.Connection;
 using UnityEngine;
 
 namespace MiniChess.Client.Network
@@ -275,8 +276,8 @@ namespace MiniChess.Client.Network
                     case ErrorMessage error:
                         // 서버는 해석할 수 없거나 받을 수 없는 명령에 결과 대신 오류를 보낸다. 기다리던 명령이 있으면 풀어 준다.
                         _pendingCommand = null;
-                        _errorSinceLastState = error.Message;
-                        Notice?.Invoke(error.Message);
+                        _errorSinceLastState = ErrorText(error);
+                        Notice?.Invoke(_errorSinceLastState);
                         Changed?.Invoke();
                         break;
                     case null:
@@ -382,14 +383,32 @@ namespace MiniChess.Client.Network
             IsMatchOver = game.State.IsGameOver;
             Updated?.Invoke(game, events);
 
+            // 무효 처리(Aborted)의 이유(서버 오류, 서버 점검)는 서버가 이어서 오류 코드로 보낸다(ErrorText).
             foreach (GameEndedEvent ended in events.OfType<GameEndedEvent>())
             {
                 if (ended.Reason == GameEndReason.Disconnect && ended.Winner == LocalTeam)
                     Notice?.Invoke("상대의 연결이 끊겼습니다");
                 else if (ended.Reason == GameEndReason.Disconnect && ended.Winner == null)
                     Notice?.Invoke("전투 시작 전에 상대의 연결이 끊겨 승패 없이 끝났습니다");
-                else if (ended.Reason == GameEndReason.Aborted)
-                    Notice?.Invoke("서버 오류로 경기가 무효 처리되었습니다");
+            }
+        }
+
+        /// <summary>연결 오류를 화면에 띄울 문구로 바꾼다(코드 기준).</summary>
+        private string ErrorText(ErrorMessage error)
+        {
+            switch (error.Code)
+            {
+                case ConnectionErrors.UpdateRequired: return "게임 버전이 서버와 다릅니다. 최신 버전으로 업데이트하세요";
+                case ConnectionErrors.ServerFull: return "서버가 가득 찼습니다. 잠시 후 다시 시도하세요";
+                case ConnectionErrors.TooManyConnections: return "같은 곳에서 접속한 연결이 너무 많습니다. 잠시 후 다시 시도하세요";
+                case ConnectionErrors.Maintenance:
+                    return LocalTeam.HasValue ? "서버 점검으로 경기가 무효 처리되었습니다" : "서버 점검 중입니다. 잠시 후 다시 접속하세요";
+                case ConnectionErrors.RoomNotFound: return "방을 찾을 수 없습니다. 방 코드를 확인하세요";
+                case ConnectionErrors.EntryDenied: return "경기에 입장하지 못했습니다. 다시 접속하세요";
+                case ConnectionErrors.MatchCancelled: return "상대가 입장하지 않아 경기가 취소되었습니다";
+                case ConnectionErrors.MatchAborted: return "서버 오류로 경기가 무효 처리되었습니다";
+                case ConnectionErrors.InvalidMessage: return "서버가 요청을 처리하지 못했습니다";
+                default: return $"알 수 없는 오류입니다 ({error.Code})";
             }
         }
 
@@ -436,7 +455,7 @@ namespace MiniChess.Client.Network
                 case StateUpdateMessage update:
                     return $"StateUpdate (turn {update.Snapshot?.TurnNumber}): "
                         + string.Join(", ", (update.Events ?? new List<EventEnvelope>()).Select(e => e.Type));
-                case ErrorMessage error: return $"Error: {error.Message}";
+                case ErrorMessage error: return $"Error {error.Code}";
                 default: return MessageTypes.NameOf(message.GetType());
             }
         }
