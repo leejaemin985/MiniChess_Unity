@@ -123,6 +123,9 @@ namespace MiniChess.Client.Bootstrap
         /// <summary>다음 접속에 쓸 방 참가 코드. 한 번 쓰면 비운다(코드는 서버에서도 한 번 쓰면 사라진다).</summary>
         private string _roomCodeToJoin;
 
+        /// <summary>앱이 백그라운드로 간 시각(UTC). 돌아왔을 때 멈춰 있던 시간을 잰다(Unity 시간은 멈춘 동안 흐르지 않을 수 있다).</summary>
+        private DateTime _pausedAt;
+
         /// <summary>로컬 경기의 진행 쪽(실제 경기). 온라인이거나 아직 로컬 경기를 만들지 않았으면 null.</summary>
         private LocalMatchHost _local;
 
@@ -241,8 +244,8 @@ namespace MiniChess.Client.Bootstrap
         /// <summary>온라인 짝짓기 방식(마지막으로 고른 것).</summary>
         public MatchMode OnlineMatchMode => _matchMode;
 
-        /// <summary>보낸 명령의 서버 결과를 기다리는 중인지. 기다리는 동안은 새 입력을 받지 않는다.</summary>
-        public bool IsAwaitingServer => _online != null && _online.IsAwaitingResult;
+        /// <summary>서버를 기다리는 중인지(보낸 명령의 결과, 또는 끊긴 연결의 재접속). 기다리는 동안은 새 입력을 받지 않는다.</summary>
+        public bool IsAwaitingServer => _online != null && (_online.IsAwaitingResult || _online.IsReconnecting);
 
         /// <summary>행동 연출(공격 모션 → 타격)을 재생하는 중인지. 그동안 화면은 이전 상태를 보여 주므로 새 입력을 받지 않는다.</summary>
         public bool IsPresenting => presenter != null && presenter.IsPresenting;
@@ -402,6 +405,19 @@ namespace MiniChess.Client.Bootstrap
             // 죽은 유닛의 이펙트 풀은 남은 이펙트(장판 등)가 모두 사라진 뒤 지운다.
             if (State != null)
                 _effectCasters?.DisposeIdle(unitId => !(State.FindUnit(unitId)?.IsAlive ?? false));
+        }
+
+        /// <summary>앱이 백그라운드로 가거나 돌아왔다(모바일). 오래 멈춰 있었으면 온라인 연결을 같은 좌석으로 새로 잇는다.</summary>
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused)
+            {
+                _pausedAt = DateTime.UtcNow;
+                return;
+            }
+
+            if (_pausedAt != default)
+                _online?.OnResumed((float)(DateTime.UtcNow - _pausedAt).TotalSeconds);
         }
 
         private void OnDestroy()

@@ -15,6 +15,7 @@ namespace MiniChess.Client.Network
     /// <summary>
     /// 온라인 경기의 서버 쪽 창구. 접속, 받은 메시지 처리(메인 스레드 Tick), 보낸 명령의 결과 기다리기(시간 제한), 턴 마감 시각을 맡는다.
     /// 로비 연결로 짝을 기다리다 경기가 배정되면 인게임 연결로 옮겨 가 경기를 한다(연결은 늘 하나).
+    /// 경기에 들어간 뒤 연결이 끊기면(서버가 닫는다고 알리지 않았고 경기가 끝나지 않았으면) 같은 좌석 토큰으로 다시 들어간다.
     /// 서버는 상태가 바뀔 때마다 내 팀 시점의 스냅샷을 보내므로, 받을 때마다 경기를 새로 만들어(GameController.Restore) Updated 로 넘긴다.
     /// 상대에게 숨겨진 정보(상대 덫, 포격 조준 칸)는 스냅샷에 없으므로 이 클라이언트도 알 수 없다.
     /// 화면과 연출은 모른다. 안내 문구는 Notice, 상태 변화(접속/대기 여부)는 Changed 로 알린다.
@@ -23,6 +24,15 @@ namespace MiniChess.Client.Network
     {
         /// <summary>명령 결과를 이 시간(초) 안에 받지 못하면 기다리기를 그만두고 입력을 다시 받는다(늦게 온 결과는 무시된다).</summary>
         private const float CommandResultTimeoutSeconds = 10f;
+
+        /// <summary>
+        /// 재접속을 그만두는 시간(초). 서버의 재접속 유예(운영 설정)보다 넉넉히 잡는다.
+        /// 서버가 끊김을 늦게 알아챌 수 있고, 그 전에 경기가 끝났으면 서버가 입장을 거절(EntryDenied)해 일찍 끝난다.
+        /// </summary>
+        private const float ReconnectWindowSeconds = 30f;
+
+        /// <summary>재접속 시도 사이의 간격(초). 시도가 늘면 마지막 값을 계속 쓴다.</summary>
+        private static readonly float[] ReconnectDelays = { 0f, 1f, 2f, 4f, 5f };
 
         private readonly Func<bool> _logEnabled;
         private ServerConnection _connection;
@@ -49,17 +59,38 @@ namespace MiniChess.Client.Network
         /// </summary>
         private string _errorSinceLastState;
 
+        /// <summary>들어간 경기의 인게임 주소와 입장 메시지(세션 Id, 좌석 토큰). 끊기면 이것으로 다시 들어간다. 경기에 들어가기 전이면 null.</summary>
+        private Uri _gameUri;
+        private EnterGameMessage _entry;
+
+        /// <summary>서버가 연결을 닫는 오류(ConnectionErrors.ClosesConnection)를 받았다. 이때는 다시 접속하지 않는다.</summary>
+        private bool _closedByServer;
+
+        /// <summary>재접속을 그만두는 시각과 다음 시도 시각(Time.realtimeSinceStartup), 시도 횟수. 재접속 중일 때만 쓴다.</summary>
+        private float _reconnectUntil;
+        private float _nextReconnectAt;
+        private int _reconnectAttempts;
+
+        /// <summary>앱 복귀로 새로 접속하는 동안 남겨 둔 앞 연결. 새 연결이 좌석을 넘겨받으면(경기 상태가 오면) 버린다.</summary>
+        private ServerConnection _staleConnection;
+
         /// <param name="logEnabled">주고받는 메시지를 콘솔에 남길지(인스펙터 값을 그때그때 읽는다).</param>
         public OnlineMatchClient(Func<bool> logEnabled)
         {
             _logEnabled = logEnabled;
         }
 
-        /// <summary>서버 연결이 있는지(접속 시도 중 포함).</summary>
-        public bool HasConnection => _connection != null;
+        /// <summary>서버 연결이 있는지(접속 시도와 재접속 중 포함).</summary>
+        public bool HasConnection => _connection != null || IsReconnecting;
 
         /// <summary>보낸 명령의 서버 결과를 기다리는 중인지.</summary>
         public bool IsAwaitingResult => _pendingCommand != null;
+
+        /// <summary>경기 중 끊긴 연결을 다시 잇는 중인지. 그동안은 명령을 보내지 않는다.</summary>
+        public bool IsReconnecting { get; private set; }
+
+        /// <summary>끊겼을 때 같은 좌석으로 다시 들어갈 수 있는지: 경기에 들어갔고, 경기가 끝나지 않았고, 서버가 닫는다고 알리지 않았다.</summary>
+        private bool CanReconnect => _entry != null && !IsMatchOver && !_closedByServer;
 
         /// <summary>이 클라이언트의 팀. 아직 경기가 정해지지 않았으면 null.</summary>
         public Team? LocalTeam { get; private set; }
@@ -133,15 +164,24 @@ namespace MiniChess.Client.Network
             }
         }
 
-        /// <summary>연결과 기다리던 명령, 턴 마감, 내 팀, 경기 종료 여부, 방 코드를 버린다(새 접속 전, 대기 취소). 서버는 연결이 끊긴 것으로 보고 대기와 방을 정리한다.</summary>
+        /// <summary>
+        /// 연결과 기다리던 명령, 턴 마감, 내 팀, 경기 종료 여부, 방 코드, 들어간 경기(재접속 정보)를 버린다(새 접속 전, 대기 취소).
+        /// 서버는 연결이 끊긴 것으로 보고 대기와 방을 정리한다.
+        /// </summary>
         public void Reset()
         {
             _connection?.Dispose();
             _connection = null;
+            _staleConnection?.Dispose();
+            _staleConnection = null;
             _pendingCommand = null;
             _lastRequestId = 0;
             _turnDeadline = null;
             _errorSinceLastState = null;
+            _gameUri = null;
+            _entry = null;
+            _closedByServer = false;
+            IsReconnecting = false;
             LocalTeam = null;
             IsMatchOver = false;
             RoomCode = null;
@@ -172,18 +212,75 @@ namespace MiniChess.Client.Network
         /// <summary>
         /// 경기가 배정되었다. 로비 연결을 버리고(서버가 닫는다) 로비 주소의 인게임 경로(ProtocolInfo.GamePath)로 새로 접속해
         /// 받은 세션 Id 와 좌석 토큰으로 들어간다. 두 사람이 다 들어오면 서버가 MatchStartedMessage 를 보낸다.
+        /// 끊기면 다시 들어갈 수 있게 주소와 입장 메시지를 남겨 둔다.
         /// </summary>
         private void EnterGame(GameAssignedMessage assigned)
         {
             _connection?.Dispose();
             RoomCode = null;
             _errorSinceLastState = null;
-            Notice?.Invoke("경기에 입장하는 중...");
-            Open(new Uri(_lobbyUri, ProtocolInfo.GamePath), new EnterGameMessage
+            _gameUri = new Uri(_lobbyUri, ProtocolInfo.GamePath);
+            _entry = new EnterGameMessage
             {
                 ProtocolVersion = ProtocolInfo.Version, ConfigHash = OnlineMatch.ConfigHash(),
                 SessionId = assigned.SessionId, SessionToken = assigned.SessionToken,
-            }, null);
+            };
+            Notice?.Invoke("경기에 입장하는 중...");
+            Open(_gameUri, _entry, null);
+        }
+
+        /// <summary>
+        /// 앱이 백그라운드에서 돌아왔다. 연결 확인(Ping) 간격보다 오래 멈춰 있었으면 연결이 살아 있는지 믿을 수 없으므로 같은 좌석으로 새로 접속한다.
+        /// 앞 연결은 새 연결이 좌석을 넘겨받을 때까지 남겨 둔다(먼저 닫으면 서버가 끊김으로 보고 상대에게 알린다).
+        /// </summary>
+        public void OnResumed(float pausedSeconds)
+        {
+            if (pausedSeconds < ProtocolInfo.PingIntervalSeconds || _connection == null || IsReconnecting || !CanReconnect)
+                return;
+
+            Log($"resumed after {pausedSeconds:0}s, reconnecting");
+            _staleConnection?.Dispose();
+            _staleConnection = _connection;
+            _connection = null;
+            _pendingCommand = null;
+            ScheduleReconnect("서버에 다시 접속하는 중...");
+        }
+
+        /// <summary>다음 재접속 시도를 잡는다. 재접속 중이 아니었으면 시작하고 notice 를 띄운다.</summary>
+        private void ScheduleReconnect(string notice)
+        {
+            float now = Time.realtimeSinceStartup;
+            if (!IsReconnecting)
+            {
+                IsReconnecting = true;
+                _reconnectAttempts = 0;
+                _reconnectUntil = now + ReconnectWindowSeconds;
+                Notice?.Invoke(notice);
+            }
+
+            _nextReconnectAt = now + ReconnectDelays[Mathf.Min(_reconnectAttempts, ReconnectDelays.Length - 1)];
+            Changed?.Invoke();
+        }
+
+        /// <summary>재접속 중이면 때가 된 시도를 한다(연결이 없을 때 매 프레임). 그만둘 시간이 지났으면 연결이 끊긴 것으로 끝낸다.</summary>
+        private void TickReconnect()
+        {
+            if (!IsReconnecting || Time.realtimeSinceStartup < _nextReconnectAt)
+                return;
+
+            if (Time.realtimeSinceStartup > _reconnectUntil)
+            {
+                Log("giving up reconnecting");
+                IsReconnecting = false;
+                _turnDeadline = null;
+                Closed?.Invoke("서버에 다시 접속하지 못했습니다");
+                return;
+            }
+
+            _reconnectAttempts++;
+            _errorSinceLastState = null;
+            Log($"reconnecting (attempt {_reconnectAttempts})");
+            Open(_gameUri, _entry, null);
         }
 
         /// <summary>
@@ -219,6 +316,11 @@ namespace MiniChess.Client.Network
         /// <summary>명령을 서버로 보낸다. 보냈으면 true(결과는 나중에 Updated/Rejected 로 온다). 보낼 수 없으면 안내를 띄우고 false.</summary>
         public bool Submit(Team team, CommandMessage command)
         {
+            if (IsReconnecting)
+            {
+                Notice?.Invoke("서버에 다시 접속하는 중입니다");
+                return false;
+            }
             if (_connection == null || _connection.IsClosed)
             {
                 Notice?.Invoke("서버에 연결되어 있지 않습니다");
@@ -239,12 +341,15 @@ namespace MiniChess.Client.Network
             return true;
         }
 
-        /// <summary>받은 서버 메시지를 메인 스레드에서 처리한다(매 프레임). 연결이 없으면 아무것도 안 한다.</summary>
+        /// <summary>받은 서버 메시지를 메인 스레드에서 처리한다(매 프레임). 연결이 없으면 재접속 중일 때 다음 시도만 본다.</summary>
         public void Tick()
         {
             ServerConnection connection = _connection;
             if (connection == null)
+            {
+                TickReconnect();
                 return;
+            }
 
             connection.Tick();
             while (connection == _connection && connection.TryReceive(out ServerMessage message))
@@ -273,9 +378,15 @@ namespace MiniChess.Client.Network
                     case StateUpdateMessage update:
                         OnStateUpdate(update);
                         break;
+                    case OpponentConnectionMessage opponent:
+                        Notice?.Invoke(opponent.Connected
+                            ? "상대가 다시 접속했습니다"
+                            : $"상대의 연결이 끊겼습니다. {Mathf.CeilToInt((opponent.ReconnectTimeLeftMs ?? 0) / 1000f)}초 동안 기다립니다");
+                        break;
                     case ErrorMessage error:
                         // 서버는 해석할 수 없거나 받을 수 없는 명령에 결과 대신 오류를 보낸다. 기다리던 명령이 있으면 풀어 준다.
                         _pendingCommand = null;
+                        _closedByServer |= ConnectionErrors.ClosesConnection(error.Code);
                         _errorSinceLastState = ErrorText(error);
                         Notice?.Invoke(_errorSinceLastState);
                         Changed?.Invoke();
@@ -304,6 +415,15 @@ namespace MiniChess.Client.Network
                 connection.Dispose();
                 _connection = null;
                 _pendingCommand = null;
+
+                // 경기 중 끊겼으면 같은 좌석으로 다시 들어간다. 턴 시간은 서버에서 계속 흐르므로 마감 시각은 그대로 둔다.
+                if (CanReconnect)
+                {
+                    ScheduleReconnect("연결이 끊겨 다시 접속하는 중...");
+                    return;
+                }
+
+                IsReconnecting = false;
                 _turnDeadline = null;
                 Closed?.Invoke(notice);
             }
@@ -326,9 +446,10 @@ namespace MiniChess.Client.Network
         public void Dispose()
         {
             _connection?.Dispose();
+            _staleConnection?.Dispose();
         }
 
-        /// <summary>연결을 끊고 안내를 띄운다(복원 실패 등 계속할 수 없는 상태).</summary>
+        /// <summary>연결을 끊고 안내를 띄운다(복원 실패 등 계속할 수 없는 상태). 재접속도 그만둔다.</summary>
         private void DropConnection(string message)
         {
             Log($"dropping connection: {message}");
@@ -336,22 +457,42 @@ namespace MiniChess.Client.Network
             _connection = null;
             _pendingCommand = null;
             _turnDeadline = null;
+            IsReconnecting = false;
+            _entry = null;
             Notice?.Invoke(message);
             Changed?.Invoke();
         }
 
+        /// <summary>
+        /// 경기 시작, 또는 같은 경기에 다시 들어갔다(재접속, 앱 복귀). 다시 들어간 것이면 경기를 새로 열지 않고
+        /// 지금 상태로 화면만 맞춘다(Updated, 이벤트 없음). 끊긴 사이의 일은 연출 없이 상태로만 반영된다.
+        /// </summary>
         private void OnMatchStarted(MatchStartedMessage started)
         {
             GameController game = Restore(started.Snapshot);
             if (game == null)
                 return;
 
+            bool resumed = LocalTeam.HasValue;
+            _staleConnection?.Dispose();
+            _staleConnection = null;
+            IsReconnecting = false;
             SetTurnDeadline(started.TurnTimeLeftMs);
             _errorSinceLastState = null;
             RoomCode = null;
             LocalTeam = started.YourTeam;
             IsMatchOver = game.State.IsGameOver;
-            MatchStarted?.Invoke(game, started.YourTeam);
+            if (resumed)
+            {
+                Notice?.Invoke("경기에 다시 접속했습니다");
+                Updated?.Invoke(game, Array.Empty<GameEvent>());
+            }
+            else
+            {
+                MatchStarted?.Invoke(game, started.YourTeam);
+            }
+
+            Changed?.Invoke();
         }
 
         private void OnCommandResult(CommandResultMessage result)
@@ -404,7 +545,9 @@ namespace MiniChess.Client.Network
                 case ConnectionErrors.Maintenance:
                     return LocalTeam.HasValue ? "서버 점검으로 경기가 무효 처리되었습니다" : "서버 점검 중입니다. 잠시 후 다시 접속하세요";
                 case ConnectionErrors.RoomNotFound: return "방을 찾을 수 없습니다. 방 코드를 확인하세요";
-                case ConnectionErrors.EntryDenied: return "경기에 입장하지 못했습니다. 다시 접속하세요";
+                case ConnectionErrors.EntryDenied:
+                    // 재접속 때 거절되면 끊긴 사이 경기가 끝나 세션이 없어진 것이다.
+                    return IsReconnecting ? "연결이 끊긴 사이 경기가 끝났습니다" : "경기에 입장하지 못했습니다. 다시 접속하세요";
                 case ConnectionErrors.MatchCancelled: return "상대가 입장하지 않아 경기가 취소되었습니다";
                 case ConnectionErrors.MatchAborted: return "서버 오류로 경기가 무효 처리되었습니다";
                 case ConnectionErrors.InvalidMessage: return "서버가 요청을 처리하지 못했습니다";
@@ -455,6 +598,8 @@ namespace MiniChess.Client.Network
                 case StateUpdateMessage update:
                     return $"StateUpdate (turn {update.Snapshot?.TurnNumber}): "
                         + string.Join(", ", (update.Events ?? new List<EventEnvelope>()).Select(e => e.Type));
+                case OpponentConnectionMessage opponent:
+                    return $"OpponentConnection: {(opponent.Connected ? "back" : $"away, {opponent.ReconnectTimeLeftMs}ms left")}";
                 case ErrorMessage error: return $"Error {error.Code}";
                 default: return MessageTypes.NameOf(message.GetType());
             }
