@@ -86,6 +86,9 @@ namespace MiniChess.Client.Network
         /// <summary>경기의 두 플레이어(경기 시작 때 받음). 경기가 시작되기 전이면 비었다.</summary>
         private List<MatchPlayer> _players = new List<MatchPlayer>();
 
+        /// <summary>마지막으로 받은 경기 상태. 서버는 상태 갱신을 이것과의 차이로 보낸다(경기 시작, 다시 입장 때 전체로 다시 잡는다).</summary>
+        private readonly SnapshotReceiver _snapshots = new SnapshotReceiver();
+
         /// <param name="logEnabled">주고받는 메시지를 콘솔에 남길지(인스펙터 값을 그때그때 읽는다).</param>
         public OnlineMatchClient(Func<bool> logEnabled)
         {
@@ -197,6 +200,7 @@ namespace MiniChess.Client.Network
             _entry = null;
             _closedByServer = false;
             _players = new List<MatchPlayer>();
+            _snapshots.Reset(null);
             IsReconnecting = false;
             LocalTeam = null;
             IsMatchOver = false;
@@ -497,6 +501,7 @@ namespace MiniChess.Client.Network
             if (game == null)
                 return;
 
+            _snapshots.Reset(started.Snapshot);
             bool resumed = LocalTeam.HasValue;
             _staleConnection?.Dispose();
             _staleConnection = null;
@@ -532,10 +537,25 @@ namespace MiniChess.Client.Network
             Changed?.Invoke();
         }
 
-        /// <summary>서버의 상태 변화: 받은 스냅샷으로 경기를 새로 만들어 이벤트와 함께 넘긴다.</summary>
+        /// <summary>
+        /// 서버의 상태 변화: 받은 차이를 마지막 상태에 적용한 스냅샷(재동기화의 답이면 전체)으로 경기를 새로 만들어 이벤트와 함께 넘긴다.
+        /// 적용한 상태가 서버의 해시와 다르면 전체 상태를 한 번 다시 요청하고, 그것이 올 때까지의 상태 변화는 버린다(그동안의 일은 연출 없이 상태로만 반영된다).
+        /// </summary>
         private void OnStateUpdate(StateUpdateMessage update)
         {
-            GameController game = Restore(update.Snapshot);
+            GameSnapshot snapshot = _snapshots.Receive(update, out bool resync);
+            if (snapshot == null)
+            {
+                if (resync)
+                {
+                    Debug.LogWarning("[OnlineMatchClient] 받은 상태가 서버와 어긋나 전체 상태를 다시 요청합니다");
+                    _ = _connection?.SendAsync(new ResyncMessage());
+                }
+
+                return;
+            }
+
+            GameController game = Restore(snapshot);
             if (game == null)
                 return;
 
@@ -622,7 +642,7 @@ namespace MiniChess.Client.Network
                 case MatchStartedMessage started: return $"MatchStarted: {started.YourTeam}";
                 case CommandResultMessage result: return $"CommandResult #{result.RequestId}: {(result.Success ? "ok" : result.Reason)}";
                 case StateUpdateMessage update:
-                    return $"StateUpdate (turn {update.Snapshot?.TurnNumber}): "
+                    return $"StateUpdate ({(update.Snapshot != null ? $"full, turn {update.Snapshot.TurnNumber}" : "changes")}): "
                         + string.Join(", ", (update.Events ?? new List<EventEnvelope>()).Select(e => e.Type));
                 case OpponentConnectionMessage opponent:
                     return $"OpponentConnection: {(opponent.Connected ? "back" : $"away, {opponent.ReconnectTimeLeftMs}ms left")}";
