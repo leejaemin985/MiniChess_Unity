@@ -126,6 +126,9 @@ namespace MiniChess.Client.Bootstrap
         /// </summary>
         private string _lobbyUrl;
 
+        /// <summary>접속 패널에서 입력한 닉네임(Nicknames.Normalize 한 값). 다시 시작(RESTART)도 이 이름으로 한다.</summary>
+        private string _nickname;
+
         /// <summary>다음 접속에 쓸 방 참가 코드. 한 번 쓰면 비운다(코드는 서버에서도 한 번 쓰면 사라진다).</summary>
         private string _roomCodeToJoin;
 
@@ -246,6 +249,9 @@ namespace MiniChess.Client.Bootstrap
 
         /// <summary>방을 만들고 친구를 기다리는 중이면 서버가 발급한 방 코드. 그 밖에는 null.</summary>
         public string RoomCode => _online?.RoomCode;
+
+        /// <summary>온라인 경기에서 그 팀의 플레이어(닉네임, PlayerId). 로컬이거나 경기가 시작되기 전이면 null.</summary>
+        public MatchPlayer PlayerOf(Team team) => online ? _online?.PlayerOf(team) : null;
 
         /// <summary>온라인 짝짓기 방식(마지막으로 고른 것).</summary>
         public MatchMode OnlineMatchMode => _matchMode;
@@ -371,9 +377,9 @@ namespace MiniChess.Client.Bootstrap
         /// <summary>
         /// 입력한 서버 주소로 접속해 온라인 경기를 시작한다. "IP:포트"(예: 192.168.100.23:5055) 또는 "IP"(포트는 serverUrl 의 것).
         /// 경로(/ws)와 스킴은 serverUrl 을 따른다. "ws://" / "wss://" 로 시작하는 전체 주소(예: 터널 주소)는 그대로 쓴다.
-        /// mode: 빠른 대전, 방 만들기(서버가 코드 발급, RoomCode), 방 참가(roomCode 의 방).
+        /// mode: 빠른 대전, 방 만들기(서버가 코드 발급, RoomCode), 방 참가(roomCode 의 방). nickname: 이번 접속에서 쓸 이름(Nicknames 규칙).
         /// </summary>
-        public void StartOnline(string address, MatchMode mode, string roomCode = null)
+        public void StartOnline(string address, string nickname, MatchMode mode, string roomCode = null)
         {
             if (!OnlineMatchClient.TryResolveServerUrl(serverUrl, address, out string url))
             {
@@ -381,7 +387,15 @@ namespace MiniChess.Client.Bootstrap
                 return;
             }
 
+            nickname = Nicknames.Normalize(nickname);
+            if (!Nicknames.IsValid(nickname))
+            {
+                ReportFailure(OnlineMatchClient.NicknameRule);
+                return;
+            }
+
             _lobbyUrl = url;
+            _nickname = nickname;
             _matchMode = mode;
             _roomCodeToJoin = roomCode;
             online = true;
@@ -752,13 +766,14 @@ namespace MiniChess.Client.Bootstrap
             if (_matchMode == MatchMode.JoinRoom && roomCode == null)
                 return;
 
-            _online.Connect(_lobbyUrl ?? serverUrl, _matchMode, roomCode);
+            _online.Connect(_lobbyUrl ?? serverUrl, _matchMode, _nickname, roomCode);
         }
 
         private void OnOnlineMatchStarted(GameController game, Team team)
         {
             BeginGame(game);
-            ReportFailure($"경기 시작: {(team == Team.Player1 ? "PLAYER 1" : "PLAYER 2")}");
+            string opponent = _online.PlayerOf(team == Team.Player1 ? Team.Player2 : Team.Player1)?.Nickname ?? "상대";
+            ReportFailure($"경기 시작: {opponent} 님과 대전 ({(team == Team.Player1 ? "PLAYER 1" : "PLAYER 2")})");
         }
 
         /// <summary>서버 연결이 끊겼다. 경기가 끝나 닫힌 것이면 안내(message) 없이 화면만 갱신한다.</summary>

@@ -34,6 +34,15 @@ namespace MiniChess.Client.Network
         /// <summary>재접속 시도 사이의 간격(초). 시도가 늘면 마지막 값을 계속 쓴다.</summary>
         private static readonly float[] ReconnectDelays = { 0f, 1f, 2f, 4f, 5f };
 
+        /// <summary>
+        /// 이 앱 실행의 플레이어 키(PlayerKeys). 앱을 켜 둔 동안 같은 값이라 서버가 같은 PlayerId 를 준다(다른 경기의 상대가 태그로 알아볼 수 있다).
+        /// 기기에 저장하지 않으므로 앱을 끄면 사라진다. 남에게 보이지 않게 다룬다(로그에 남기지 않는다).
+        /// </summary>
+        private static readonly string PlayerKey = PlayerKeys.NewKey();
+
+        /// <summary>닉네임 규칙 안내(입력이 규칙에 맞지 않을 때, 서버가 InvalidNickname 으로 거절했을 때).</summary>
+        public static readonly string NicknameRule = $"닉네임은 {Nicknames.MinLength}~{Nicknames.MaxLength}자의 한글, 영문, 숫자만 쓸 수 있습니다";
+
         private readonly Func<bool> _logEnabled;
         private ServerConnection _connection;
         private int _lastRequestId;
@@ -74,6 +83,9 @@ namespace MiniChess.Client.Network
         /// <summary>앱 복귀로 새로 접속하는 동안 남겨 둔 앞 연결. 새 연결이 좌석을 넘겨받으면(경기 상태가 오면) 버린다.</summary>
         private ServerConnection _staleConnection;
 
+        /// <summary>경기의 두 플레이어(경기 시작 때 받음). 경기가 시작되기 전이면 비었다.</summary>
+        private List<MatchPlayer> _players = new List<MatchPlayer>();
+
         /// <param name="logEnabled">주고받는 메시지를 콘솔에 남길지(인스펙터 값을 그때그때 읽는다).</param>
         public OnlineMatchClient(Func<bool> logEnabled)
         {
@@ -88,6 +100,9 @@ namespace MiniChess.Client.Network
 
         /// <summary>경기 중 끊긴 연결을 다시 잇는 중인지. 그동안은 명령을 보내지 않는다.</summary>
         public bool IsReconnecting { get; private set; }
+
+        /// <summary>그 팀의 플레이어(닉네임, PlayerId). 경기가 시작되기 전이면 null.</summary>
+        public MatchPlayer PlayerOf(Team team) => _players.Find(player => player.Team == team);
 
         /// <summary>끊겼을 때 같은 좌석으로 다시 들어갈 수 있는지: 경기에 들어갔고, 경기가 끝나지 않았고, 서버가 닫는다고 알리지 않았다.</summary>
         private bool CanReconnect => _entry != null && !IsMatchOver && !_closedByServer;
@@ -181,6 +196,7 @@ namespace MiniChess.Client.Network
             _gameUri = null;
             _entry = null;
             _closedByServer = false;
+            _players = new List<MatchPlayer>();
             IsReconnecting = false;
             LocalTeam = null;
             IsMatchOver = false;
@@ -188,11 +204,11 @@ namespace MiniChess.Client.Network
         }
 
         /// <summary>
-        /// serverUrl(로비 주소)로 접속해 mode 대로 상대를 기다린다. 이전 연결은 버린다.
+        /// serverUrl(로비 주소)로 접속해 mode 대로 상대를 기다린다. 이전 연결은 버린다. 닉네임은 이번 접속에서 쓸 이름이다(Nicknames 규칙).
         /// 방 만들기면 서버가 방 코드를 보내 RoomCode 가 정해지고, 방 참가면 roomCode 의 방에 들어간다(없는 코드면 서버가 거절하고 닫는다).
         /// 짝지어지면 서버가 경기를 배정하고(GameAssignedMessage) 로비 연결을 닫으며, 이 클라이언트는 인게임 연결로 옮겨 간다(EnterGame).
         /// </summary>
-        public void Connect(string serverUrl, MatchMode mode, string roomCode = null)
+        public void Connect(string serverUrl, MatchMode mode, string nickname, string roomCode = null)
         {
             Reset();
             if (!Uri.TryCreate(serverUrl, UriKind.Absolute, out Uri uri) || (uri.Scheme != "ws" && uri.Scheme != "wss"))
@@ -201,11 +217,19 @@ namespace MiniChess.Client.Network
                 return;
             }
 
+            nickname = Nicknames.Normalize(nickname);
+            if (!Nicknames.IsValid(nickname))
+            {
+                Notice?.Invoke(NicknameRule);
+                return;
+            }
+
             _lobbyUri = uri;
             Notice?.Invoke("서버에 접속하는 중...");
             Open(uri, new JoinMatchMessage
             {
                 ProtocolVersion = ProtocolInfo.Version, ConfigHash = OnlineMatch.ConfigHash(), Mode = mode, RoomCode = roomCode,
+                Nickname = nickname, PlayerKey = PlayerKey,
             }, mode == MatchMode.CreateRoom ? "방을 만드는 중..." : "상대를 기다리는 중...");
         }
 
@@ -481,6 +505,7 @@ namespace MiniChess.Client.Network
             _errorSinceLastState = null;
             RoomCode = null;
             LocalTeam = started.YourTeam;
+            _players = started.Players ?? new List<MatchPlayer>();
             IsMatchOver = game.State.IsGameOver;
             if (resumed)
             {
@@ -544,6 +569,7 @@ namespace MiniChess.Client.Network
                 case ConnectionErrors.TooManyConnections: return "같은 곳에서 접속한 연결이 너무 많습니다. 잠시 후 다시 시도하세요";
                 case ConnectionErrors.Maintenance:
                     return LocalTeam.HasValue ? "서버 점검으로 경기가 무효 처리되었습니다" : "서버 점검 중입니다. 잠시 후 다시 접속하세요";
+                case ConnectionErrors.InvalidNickname: return NicknameRule;
                 case ConnectionErrors.RoomNotFound: return "방을 찾을 수 없습니다. 방 코드를 확인하세요";
                 case ConnectionErrors.EntryDenied:
                     // 재접속 때 거절되면 끊긴 사이 경기가 끝나 세션이 없어진 것이다.

@@ -3,6 +3,7 @@ using MiniChess.Client.Bootstrap;
 using MiniChess.Client.Common;
 using MiniChess.Core.Common;
 using MiniChess.Core.State;
+using MiniChess.Protocol;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -15,6 +16,8 @@ namespace MiniChess.Client.UI
     /// 팀 AP 는 여기 두지 않는다(내 팀 AP 는 하단 AP 게이지, 상대 AP 는 전투 정보 창).
     /// 시간 게이지는 제한 시간이 있을 때(온라인)만 보이고, 초 숫자는 마지막 lastSeconds 초에만 보인다.
     /// 서버는 남은 시간만 보내므로 턴이 바뀐 뒤 처음 받은 남은 시간을 그 턴의 전체 시간으로 삼는다(턴 도중 재접속하면 그때부터 가득 찬 게이지).
+    /// 온라인이면 왼쪽 위에 상대 닉네임을 보이고(코드로 만든다), 누르면 PlayerId 태그(닉네임#K7M2)를 보였다 숨긴다.
+    /// 닉네임은 겹칠 수 있어, 보는 사람이 원할 때 태그로 같은 사람인지 알아보게 한다. 턴 표시도 상대를 닉네임으로 부른다("홍길동 턴").
     /// </summary>
     public class TopBarView : MonoBehaviour
     {
@@ -39,6 +42,14 @@ namespace MiniChess.Client.UI
         [SerializeField] private Button infoButton;
 
         private GameSession _session;
+
+        /// <summary>상대 닉네임(온라인, 왼쪽 위). 누르면 태그를 보였다 숨긴다.</summary>
+        private TextMeshProUGUI _opponentText;
+
+        /// <summary>상대 태그를 보이는지와 그 기준 경기(새 경기면 다시 숨긴다).</summary>
+        private bool _showOpponentTag;
+        private int _opponentMatchId = -1;
+
         /// <summary>시간 게이지의 기준(지금 턴의 전체 시간, 초)과 그 턴. 턴이 바뀌면 다시 잡는다.</summary>
         private float _turnTotal;
         private (GamePhase Phase, int Turn, Team Team)? _timedTurn;
@@ -53,6 +64,7 @@ namespace MiniChess.Client.UI
 
             KoreanFont.ApplyToDefaultTexts(gameObject);
             infoButton.onClick.AddListener(() => InfoClicked?.Invoke());
+            BuildOpponentName();
             _session.StateChanged += Refresh;
             if (_session.State != null)
                 Refresh();
@@ -71,8 +83,59 @@ namespace MiniChess.Client.UI
             RefreshTimer();
         }
 
+        /// <summary>왼쪽 위(전투 정보 버튼의 맞은편)에 상대 닉네임 칸을 만든다. 누르면 태그를 보였다 숨긴다.</summary>
+        private void BuildOpponentName()
+        {
+            _opponentText = UiFactory.CreateText(turnText.transform.parent, "OpponentName", 30f, TextAlignmentOptions.Left);
+            _opponentText.enableAutoSizing = true;
+            _opponentText.fontSizeMin = 18f;
+            _opponentText.fontSizeMax = 30f;
+            _opponentText.raycastTarget = true;
+            UiFactory.Place(_opponentText.rectTransform, new Vector2(0f, 1f), new Vector2(24f, -24f), new Vector2(236f, 76f));
+
+            var button = _opponentText.gameObject.AddComponent<Button>();
+            button.targetGraphic = _opponentText;
+            button.transition = Selectable.Transition.None;
+            button.onClick.AddListener(() =>
+            {
+                _showOpponentTag = !_showOpponentTag;
+                RefreshOpponent();
+            });
+            _opponentText.gameObject.SetActive(false);
+        }
+
+        /// <summary>상대 닉네임 칸: 온라인에서 상대를 알 때만 보인다. 새 경기면 태그를 다시 숨긴다.</summary>
+        private void RefreshOpponent()
+        {
+            MatchPlayer opponent = OpponentPlayer();
+            _opponentText.gameObject.SetActive(opponent != null);
+            if (opponent == null)
+                return;
+
+            if (_opponentMatchId != _session.MatchId)
+            {
+                _opponentMatchId = _session.MatchId;
+                _showOpponentTag = false;
+            }
+
+            _opponentText.text = _showOpponentTag
+                ? $"VS {opponent.Nickname}<color=#B8B8B8>#{PlayerKeys.Tag(opponent.PlayerId)}</color>"
+                : $"VS {opponent.Nickname}";
+        }
+
+        /// <summary>온라인 경기의 상대 플레이어. 로컬이거나 아직 모르면 null.</summary>
+        private MatchPlayer OpponentPlayer()
+        {
+            Team? mine = _session.LocalTeam;
+            if (!_session.IsOnline || !mine.HasValue)
+                return null;
+
+            return _session.PlayerOf(mine.Value == Team.Player1 ? Team.Player2 : Team.Player1);
+        }
+
         private void Refresh()
         {
+            RefreshOpponent();
             GameState state = _session.State;
             if (state == null)
                 return;
@@ -143,6 +206,11 @@ namespace MiniChess.Client.UI
         /// <summary>한 라운드 = 양 팀이 한 턴씩. 코어 TurnNumber 는 팀 턴마다 1씩 오른다(1부터).</summary>
         public static int Round(GameState state) => Math.Max(1, (state.TurnNumber + 1) / 2);
 
-        private string WhoseName(Team team) => TeamNames.Whose(_session, team);
+        /// <summary>"내"/"상대" 또는 "PLAYER n"(뒤에 "턴", "배치" 를 붙인다). 온라인이면 상대는 닉네임으로 부른다.</summary>
+        private string WhoseName(Team team)
+        {
+            MatchPlayer opponent = OpponentPlayer();
+            return opponent != null && opponent.Team == team ? opponent.Nickname : TeamNames.Whose(_session, team);
+        }
     }
 }
