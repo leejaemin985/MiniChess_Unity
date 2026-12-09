@@ -13,11 +13,12 @@ namespace MiniChess.Client.UI
 {
     /// <summary>
     /// 시작 화면의 접속 패널(프리팹 Resources/UI/ConnectPanel).
-    ///   - 입력 화면: 닉네임, 서버 주소 + 빠른 입장, 방 만들기, 방 Id 입력 + 입장, 로컬 플레이(+ 설정).
+    ///   - 입력 화면: 닉네임, 서버 주소 + 빠른 입장, 방 만들기, 방 목록, 방 Id 입력 + 입장, 로컬 플레이(+ 설정).
     ///     닉네임은 계정이 아니라 이번 접속에서 쓸 이름이다. 마지막으로 쓴 것을 기기에 기억해 다음에 미리 채운다(입력 편의).
     ///     경기 방식을 고르기 전, 온라인 연결이 끊겨 진행 중인 경기가 없을 때, 서버 연결 없이 경기 화면이 없을 때 보인다.
+    ///   - 방 목록 화면: 입력한 서버의 방 목록(방 Id, 인원, 상태). 들어갈 수 있는 방을 누르면 그 방 Id 로 입장한다. 새로고침, 뒤로.
     ///   - 대기방 화면: 방 Id 와 자리(닉네임#태그, 준비, 돌아오는 중), 준비/준비 취소와 나가기 버튼. 들어가는 중이나 경기에 들어가는 중에는 그 문구만 보인다.
-    ///     임시 화면이다(대기방 화면 구성은 따로 정한다).
+    ///     방 목록과 대기방은 임시 화면이다(화면 구성은 따로 정한다).
     /// 프리팹에는 서버 주소 입력칸, 연결 버튼(빠른 입장), 로컬 플레이 버튼만 있고, 나머지 버튼과 입력칸은 그것들을 복제해 코드로 만들고 배치한다.
     /// </summary>
     public class ConnectPanelView : MonoBehaviour
@@ -31,6 +32,9 @@ namespace MiniChess.Client.UI
 
         /// <summary>대기방의 자리 수(서버의 Room.Capacity, 경기 하나의 좌석 수).</summary>
         private const int RoomSeats = 2;
+
+        /// <summary>방 목록 화면에 보이는 줄 수. 넘는 방은 보이지 않는다(제목에 전체 수만 보인다).</summary>
+        private const int ListRows = 6;
 
         [Tooltip("보이고 숨길 묶음(캔버스 아래 패널).")]
         [SerializeField] private GameObject panel;
@@ -49,9 +53,24 @@ namespace MiniChess.Client.UI
         private TextMeshProUGUI _waitingText;
         private Button _readyButton;
 
-        /// <summary>입력 화면에서만 보이는 것과 대기방 화면에서만 보이는 것.</summary>
+        /// <summary>방 목록 화면을 보고 있다(입력 화면에서 방 목록을 눌렀다). 대기방에 들어가면 대기방 화면이 먼저다.</summary>
+        private bool _showingList;
+
+        /// <summary>방 목록을 열 때 입력한 서버 주소와 닉네임. 새로고침과 방 입장에 쓴다.</summary>
+        private string _listAddress;
+        private string _listNickname;
+
+        /// <summary>마지막으로 받은 방 목록(받는 중이거나 받지 못했으면 null)과 받는 중인지.</summary>
+        private List<RoomSummary> _listedRooms;
+        private bool _listLoading;
+
+        private readonly List<Button> _listRows = new List<Button>();
+        private TextMeshProUGUI _listText;
+
+        /// <summary>입력 화면, 대기방 화면, 방 목록 화면에서만 보이는 것.</summary>
         private readonly List<GameObject> _inputViews = new List<GameObject>();
         private readonly List<GameObject> _waitingViews = new List<GameObject>();
+        private readonly List<GameObject> _listViews = new List<GameObject>();
 
         /// <param name="openLocalSettings">로컬 경기 설정 창을 여는 동작. 주면 로컬 플레이 버튼 옆에 설정 버튼을 만든다.</param>
         public void Bind(GameSession session, Action openLocalSettings = null)
@@ -67,14 +86,15 @@ namespace MiniChess.Client.UI
 
             BuildInputView(openLocalSettings);
             BuildWaitingView();
+            BuildListView();
 
             _session.StateChanged += Refresh;
             Refresh();
         }
 
         /// <summary>
-        /// 입력 화면: 프리팹의 연결 버튼을 빠른 입장으로 쓰고, 닉네임 입력칸, 방 만들기 버튼과 방 Id 입력칸, 입장 버튼을 복제해 만든다.
-        /// 패널을 키워 닉네임 / 서버 주소 / 빠른 입장, 방 만들기 / 방 Id, 입장 / 로컬 플레이 다섯 줄로 놓는다.
+        /// 입력 화면: 프리팹의 연결 버튼을 빠른 입장으로 쓰고, 닉네임 입력칸, 방 만들기와 방 목록 버튼, 방 Id 입력칸, 입장 버튼을 복제해 만든다.
+        /// 패널을 키워 닉네임 / 서버 주소 / 빠른 입장, 방 만들기, 방 목록 / 방 Id, 입장 / 로컬 플레이 다섯 줄로 놓는다.
         /// </summary>
         private void BuildInputView(Action openLocalSettings)
         {
@@ -100,10 +120,13 @@ namespace MiniChess.Client.UI
 
             SetLabel(connectButton, "빠른 입장");
             connectButton.onClick.AddListener(OnQuickEntryClicked);
-            Place((RectTransform)connectButton.transform, -230f, -20f, 440f, 90f);
+            Place((RectTransform)connectButton.transform, -305f, -20f, 290f, 90f);
 
             Button createRoom = CloneButton(connectButton, "CreateRoom", "방 만들기", OnCreateRoomClicked);
-            Place((RectTransform)createRoom.transform, 230f, -20f, 440f, 90f);
+            Place((RectTransform)createRoom.transform, 0f, -20f, 290f, 90f);
+
+            Button roomList = CloneButton(connectButton, "RoomList", "방 목록", OnRoomListClicked);
+            Place((RectTransform)roomList.transform, 305f, -20f, 290f, 90f);
 
             _roomIdInput = Instantiate(ipInput, ipInput.transform.parent);
             _roomIdInput.name = "RoomIdInput";
@@ -119,7 +142,11 @@ namespace MiniChess.Client.UI
             Button joinRoom = CloneButton(connectButton, "JoinRoom", "입장", OnJoinRoomClicked);
             Place((RectTransform)joinRoom.transform, 330f, -130f, 240f, 90f);
 
-            _inputViews.AddRange(new[] { _nicknameInput.gameObject, ipInput.gameObject, connectButton.gameObject, createRoom.gameObject, _roomIdInput.gameObject, joinRoom.gameObject });
+            _inputViews.AddRange(new[]
+            {
+                _nicknameInput.gameObject, ipInput.gameObject, connectButton.gameObject, createRoom.gameObject, roomList.gameObject,
+                _roomIdInput.gameObject, joinRoom.gameObject,
+            });
 
             if (localButton != null)
             {
@@ -147,6 +174,32 @@ namespace MiniChess.Client.UI
             _waitingViews.Add(_waitingText.gameObject);
             _waitingViews.Add(_readyButton.gameObject);
             _waitingViews.Add(leave.gameObject);
+        }
+
+        /// <summary>방 목록 화면: 방 줄(누르면 그 방에 입장, 들어갈 수 없는 방은 눌리지 않음), 상태 문구(받는 중, 빈 목록), 새로고침과 뒤로 버튼.</summary>
+        private void BuildListView()
+        {
+            for (int i = 0; i < ListRows; i++)
+            {
+                int row = i;
+                Button button = CloneButton(connectButton, $"RoomRow{i}", string.Empty, () => OnRoomRowClicked(row));
+                Place((RectTransform)button.transform, 0f, 215f - i * 75f, 900f, 65f);
+                _listRows.Add(button);
+                _listViews.Add(button.gameObject);
+            }
+
+            _listText = UiFactory.CreateText(panel.transform, "RoomListText", 40f, TextAlignmentOptions.Center);
+            Place(_listText.rectTransform, 0f, 30f, 900f, 120f);
+
+            Button reload = CloneButton(connectButton, "RoomListReload", "새로고침", FetchRoomList);
+            Place((RectTransform)reload.transform, -230f, -260f, 420f, 70f);
+
+            Button back = CloneButton(localButton != null ? localButton : connectButton, "RoomListBack", "뒤로", CloseRoomList);
+            Place((RectTransform)back.transform, 230f, -260f, 420f, 70f);
+
+            _listViews.Add(_listText.gameObject);
+            _listViews.Add(reload.gameObject);
+            _listViews.Add(back.gameObject);
         }
 
         /// <summary>
@@ -211,14 +264,23 @@ namespace MiniChess.Client.UI
         private void Refresh()
         {
             bool waiting = _session.IsInLobby;
+            bool listing = !waiting && _showingList;
             bool noGame = _session.IsOnline && _session.State == null;
             bool disconnected = _session.IsOnline && !_session.HasConnection && !_session.IsMatchOver;
             panel.SetActive(!_session.IsModeChosen || disconnected || noGame);
 
             foreach (GameObject view in _inputViews)
-                view.SetActive(!waiting);
+                view.SetActive(!waiting && !listing);
             foreach (GameObject view in _waitingViews)
                 view.SetActive(waiting);
+            foreach (GameObject view in _listViews)
+                view.SetActive(listing);
+
+            if (listing)
+            {
+                RefreshList();
+                return;
+            }
 
             if (!waiting)
             {
@@ -264,6 +326,76 @@ namespace MiniChess.Client.UI
 
             lines.Add(members.Count < RoomSeats ? "상대가 들어오면 둘 다 준비해 시작합니다" : "둘 다 준비하면 경기를 시작합니다");
             return string.Join("\n", lines);
+        }
+
+        /// <summary>방 목록 화면: 제목(전체 방 수), 방마다 한 줄(방 Id, 인원, 상태), 받는 중이거나 빈 목록이면 그 문구.</summary>
+        private void RefreshList()
+        {
+            if (_title != null)
+                _title.text = _listedRooms == null ? "방 목록" : $"방 목록 ({_listedRooms.Count}개)";
+
+            _listText.text = _listLoading ? "불러오는 중..."
+                : _listedRooms == null ? "목록을 받지 못했습니다"
+                : _listedRooms.Count == 0 ? "열린 방이 없습니다"
+                : string.Empty;
+
+            for (int i = 0; i < _listRows.Count; i++)
+            {
+                RoomSummary room = !_listLoading && _listedRooms != null && i < _listedRooms.Count ? _listedRooms[i] : null;
+                Button row = _listRows[i];
+                row.gameObject.SetActive(room != null);
+                if (room == null)
+                    continue;
+
+                string state = room.Playing ? "경기 중" : room.CanEnter ? "입장 가능" : "가득 참";
+                SetLabel(row, $"{room.RoomId}    {room.MemberCount}/{room.Capacity}    {state}");
+                row.interactable = room.CanEnter;
+            }
+        }
+
+        /// <summary>닉네임과 서버 주소를 확인하고 방 목록 화면을 연다(목록은 그 서버에서 받는다).</summary>
+        private void OnRoomListClicked()
+        {
+            if (!TryGetNickname(out string nickname) || !TryGetAddress(out string address))
+                return;
+
+            _listNickname = nickname;
+            _listAddress = address;
+            _showingList = true;
+            FetchRoomList();
+        }
+
+        /// <summary>방 목록을 다시 받는다(받는 동안 줄을 숨긴다).</summary>
+        private void FetchRoomList()
+        {
+            _listLoading = true;
+            _listedRooms = null;
+            Refresh();
+            _session.FetchRoomList(_listAddress, list =>
+            {
+                _listLoading = false;
+                _listedRooms = list?.Rooms;
+                Refresh();
+            });
+        }
+
+        private void CloseRoomList()
+        {
+            _session.CancelRoomList();
+            _showingList = false;
+            _listLoading = false;
+            Refresh();
+        }
+
+        /// <summary>그 줄의 방에 방 Id 로 들어간다. 그사이 방이 차거나 사라졌으면 서버가 거절한다(RoomFull, RoomNotFound).</summary>
+        private void OnRoomRowClicked(int row)
+        {
+            if (_listedRooms == null || row >= _listedRooms.Count)
+                return;
+
+            string roomId = _listedRooms[row].RoomId;
+            CloseRoomList();
+            _session.StartOnline(_listAddress, _listNickname, MatchMode.JoinRoom, roomId);
         }
 
         private void OnReadyClicked()

@@ -117,6 +117,9 @@ namespace MiniChess.Client.Bootstrap
         /// <summary>온라인 경기의 서버 창구. 경기 방식과 상관없이 하나를 계속 쓴다(접속할 때마다 연결만 새로 만든다).</summary>
         private OnlineMatchClient _online;
 
+        /// <summary>방 목록 조회(HTTP). 로비 연결과 따로 돈다.</summary>
+        private readonly RoomListClient _roomList = new RoomListClient();
+
         /// <summary>대기방에 들어가는 방식(접속 패널에서 고른 것).</summary>
         private MatchMode _matchMode;
 
@@ -409,6 +412,33 @@ namespace MiniChess.Client.Bootstrap
             StartNewGame();
         }
 
+        /// <summary>
+        /// 입력한 서버 주소(StartOnline 과 같은 형식)의 방 목록을 받아 done 에 넘긴다. 실패하면 이유를 안내하고 null 을 넘긴다.
+        /// 앞서 받던 목록은 버린다(그 done 은 불리지 않는다). 고른 방에는 StartOnline 의 방 입장으로 들어간다.
+        /// </summary>
+        public void FetchRoomList(string address, Action<RoomListResponse> done)
+        {
+            if (!OnlineMatchClient.TryResolveServerUrl(serverUrl, address, out string url))
+            {
+                ReportFailure($"주소 형식이 잘못되었습니다: {address} (예: 192.168.100.23:5055)");
+                done(null);
+                return;
+            }
+
+            _roomList.Fetch(url, (list, error) =>
+            {
+                if (error != null)
+                    ReportFailure(error);
+                done(list);
+            });
+        }
+
+        /// <summary>받던 방 목록을 그만둔다(그 done 은 불리지 않는다).</summary>
+        public void CancelRoomList()
+        {
+            _roomList.Cancel();
+        }
+
         /// <summary>대기방에서 나가(또는 들어가기를 그만두고) 접속 화면으로 돌아간다. 연결을 끊으면 서버가 그 자리를 비운다.</summary>
         public void CancelOnline()
         {
@@ -465,6 +495,7 @@ namespace MiniChess.Client.Bootstrap
         private void OnDestroy()
         {
             _online?.Dispose();
+            _roomList.Dispose();
             if (_effectPools != null)
                 Destroy(_effectPools.gameObject);
         }
