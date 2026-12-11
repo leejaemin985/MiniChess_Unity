@@ -285,7 +285,7 @@ namespace MiniChess.Client.Presentation
         }
 
         /// <summary>
-        /// 기본 공격의 시작 연출: 공격 모션과 기본 공격 아이콘, 맞는 자리(target, 유닛/장애물 칸)로 몸 돌리기. 타격 시점(초)을 돌려준다
+        /// 기본 공격의 시작 연출: 공격 모션과 기본 공격 아이콘, 맞는 자리(target, 유닛/장애물 칸)로 몸 돌리기와 그 자리를 몸체 부품(재봉사 바늘 비행 등)에 넘기기. 타격 시점(초)을 돌려준다
         /// (공격 클립의 Hit 이벤트, 없으면 defaultHitDelay). 기본 공격 투사체(궁수 화살 등)가 있으면 그 시간에 쏘고,
         /// 타격은 날아가는 시간만큼 늦춰 도착할 때 보인다. 도는 시간이 짧아 타격 전에 다 돈다.
         /// </summary>
@@ -297,7 +297,10 @@ namespace MiniChess.Client.Presentation
             ShowActionIcon(attackerId, _characterVisuals?.BasicAttackIcon);
 
             if (target.HasValue)
+            {
                 _units.FaceTowards(attackerId, target.Value);
+                _units.AimAttack(attackerId, target.Value);
+            }
             _units.PlayAction(attackerId, UnitAction.Attack);
             return hitTime;
         }

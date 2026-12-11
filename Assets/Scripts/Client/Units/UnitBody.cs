@@ -18,7 +18,8 @@ namespace MiniChess.Client.Units
     /// _Blink 를 지원하지 않는 머티리얼의 렌더러는 절반쯤 사라졌을 때 통째로 숨긴다.
     /// 평면 자르기(BeginPlaneClip/EndPlaneClip, 실 관문 통과): 셰이더의 _PLANE_CLIP 변형으로 월드 평면 한쪽을 지우고 평면에 닿는 자리를 빛낸다.
     /// 순간이동 노이즈처럼 쓰는 동안만 머티리얼을 복제한다. _ClipPlane 을 지원하지 않는 렌더러는 중심이 지우는 쪽에 있으면 통째로 숨긴다.
-    /// 사본(CreateCopy): 같은 모델과 지금 모습(기본/교체 머티리얼, 색, 설치 자세, 애니메이션 상태)을 한 몸체를 하나 더 만든다(관문 반대쪽에 보일 몸).
+    /// 사본(CreateCopy): 같은 모델과 지금 모습(기본/교체 머티리얼, 색, 설치 자세, 애니메이션 상태, 마법 실 모양)을 한 몸체를 하나 더 만든다(관문 반대쪽에 보일 몸).
+    /// 몸체 아래 마법 실(MagicThread)도 렌더러라 평면 자르기와 사본에 같이 들어간다.
     /// </summary>
     public class UnitBody : MonoBehaviour
     {
@@ -142,7 +143,33 @@ namespace MiniChess.Client.Units
                 copy.SetTint(_tint.Value);
             copy.SyncInstalled(_installed);
             copy.CopyAnimation(_animator);
+            copy.CopyThreads(this);
             return copy;
+        }
+
+        /// <summary>몸체 아래 부품 중 맞는 자리를 받는 것(IAttackAim, 바늘 비행 등)에 기본 공격이 맞는 칸(윗면 중심, 월드)을 넘긴다.</summary>
+        public void AimAttack(Vector3 target)
+        {
+            foreach (IAttackAim aim in GetComponentsInChildren<IAttackAim>())
+                aim.AimAt(target);
+        }
+
+        /// <summary>
+        /// 몸체를 순간이동시킨 뒤(관문 통과 등) 월드 좌표로 움직이는 부품(마법 실)을 offset 만큼 같이 옮긴다. 옮기지 않으면 실이 옛 자리에서 끌려온다.
+        /// </summary>
+        public void ShiftWorldState(Vector3 offset)
+        {
+            foreach (MagicThread thread in GetComponentsInChildren<MagicThread>())
+                thread.Shift(offset);
+        }
+
+        /// <summary>source 몸체의 마법 실 상태를 같은 순서의 실에 그대로 가져온다(사본이 같은 자리에서 같은 모양으로 이어지게).</summary>
+        private void CopyThreads(UnitBody source)
+        {
+            MagicThread[] mine = GetComponentsInChildren<MagicThread>();
+            MagicThread[] theirs = source.GetComponentsInChildren<MagicThread>();
+            for (int i = 0; i < mine.Length && i < theirs.Length; i++)
+                mine[i].CopyFrom(theirs[i], Vector3.zero);
         }
 
         /// <summary>source 의 레이어별 지금 상태와 시간, 값 파라미터(트리거 제외)를 이 몸체의 Animator 에 옮긴다.</summary>

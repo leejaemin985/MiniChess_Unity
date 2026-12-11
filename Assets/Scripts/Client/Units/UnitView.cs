@@ -550,10 +550,13 @@ namespace MiniChess.Client.Units
             _walkDistance = Mathf.Max(0f, Vector3.Dot(to - _walkFrom, direction));
             _walkSpeed = Mathf.Max(0.01f, speed);
             _walkStart = Time.time + delay;
-            transform.localPosition = _walkFrom;
 
+            // 사본은 옮기기 전(출발 자리)에 만들어 실 모양까지 그대로 가져오고, 이 뷰가 출구 뒤로 옮겨진 뒤에도 출발 자리에 남게 되돌린다.
+            // 이 뷰의 실은 월드 좌표라 함께 옮겨야 출발 자리에서 끌려오지 않는다.
             _portalCopy = _body.CreateCopy(transform);
+            transform.localPosition = _walkFrom;
             _portalCopy.transform.localPosition = _body.transform.localPosition - transform.InverseTransformVector(offset);
+            _body.ShiftWorldState(offset);
             _portalCopy.BeginPlaneClip(direction, entry, glowColor, glowWidth);
             _body.BeginPlaneClip(-direction, exit, glowColor, glowWidth);
             _decor.gameObject.SetActive(false);
@@ -586,6 +589,12 @@ namespace MiniChess.Client.Units
             _portalCopy = null;
             _body.EndPlaneClip();
             _decor.gameObject.SetActive(true);
+        }
+
+        /// <summary>기본 공격이 맞는 칸(윗면 중심, 월드)을 몸체 부품(바늘 비행 등)에 넘긴다. 공격 모션 전에 호출한다.</summary>
+        public void AimAttack(Vector3 target)
+        {
+            _body.AimAttack(target);
         }
 
         /// <summary>몸체 동작 애니메이션(공격, 스킬)을 재생한다. 애니메이션 없는 몸체는 무시.</summary>

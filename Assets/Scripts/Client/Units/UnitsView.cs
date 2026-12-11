@@ -140,6 +140,13 @@ namespace MiniChess.Client.Units
                 view.FaceTowards(worldPoint);
         }
 
+        /// <summary>기본 공격이 맞는 칸(윗면 중심, 월드)을 유닛 몸체 부품(재봉사 바늘 비행 등)에 넘긴다. 공격 모션 전에 호출한다. 뷰가 없으면 무시.</summary>
+        public void AimAttack(int unitId, Vector3 target)
+        {
+            if (TryGetView(unitId, out UnitView view))
+                view.AimAttack(target);
+        }
+
         /// <summary>
         /// 연속 베기 순간이동 연출(chainBlink 타이밍). Sync 전에 호출한다. 시간은 모두 지금부터(초).
         /// start(MoveStart)에 노이즈로 사라지고, targets 마다 그 칸 위로 순간이동해 잠깐 보였다가 다시 사라지고,
