@@ -77,6 +77,10 @@ namespace MiniChess.Client.Units
         [SerializeField, Min(0f)] private float knockbackCellDuration = 0.1f;
         [Tooltip("밀려남/당겨짐이 출발하기 전 기다리는 시간(초). 스킬 타격 연출(심판 둔기 등)이 닿는 시점과 맞춘다.")]
         [SerializeField, Min(0f)] private float knockbackDelay = 0.15f;
+        [Tooltip("일반 이동/돌진에서 대시 자세(AC_Unit 의 Dash 레이어)로 들어가는 속도. 클수록 빨리 대시 자세가 된다.")]
+        [SerializeField, Min(0.01f)] private float dashPoseIn = 24f;
+        [Tooltip("도착한 뒤 대시 자세에서 빠져나오는 속도. 클수록 빨리 기본 자세로 돌아온다.")]
+        [SerializeField, Min(0.01f)] private float dashPoseOut = 12.8f;
         [Tooltip("연속 베기 순간이동 연출 타이밍.")]
         [SerializeField] private ChainBlinkTiming chainBlink = new ChainBlinkTiming();
         [Tooltip("동작 동안 무기 궤적을 끌 때 클립 길이에 더하는 시간(초). 동작으로 들어가는 전환(AC_Unit 0.1)과 끝나고 대기로 돌아가는 전환(0.18) 동안의 휘두름까지 끈다.")]
@@ -94,7 +98,8 @@ namespace MiniChess.Client.Units
         /// <summary>
         /// 유닛을 지금 자리에서 cells(거치는 칸, 마지막이 도착 칸)를 차례로 지나 옮긴다. Sync 전에 호출한다.
         /// 돌진은 칸 수와 상관없이 dashDuration 동안 감속하며 그동안 무기 궤적을 끄고, 밀려남/당겨짐은 knockbackDelay 뒤 칸마다 knockbackCellDuration 으로 감속하며 미끄러진다.
-        /// 그 밖(일반 이동)은 칸마다 moveCellDuration 의 일정한 속도로 지난다. 이동으로는 몸 방향을 바꾸지 않는다.
+        /// 그 밖(일반 이동)은 칸마다 moveCellDuration 의 일정한 속도로 지난다.
+        /// 일반 이동과 돌진은 가는 방향으로 몸을 틀고 대시 자세로 간다(dashPoseIn/dashPoseOut, 도착한 뒤 방향 유지). 밀려남/당겨짐은 몸 방향과 자세를 그대로 둔다.
         /// </summary>
         public void PlayMove(int unitId, IReadOnlyList<Position> cells, UnitMoveStyle style)
         {
@@ -108,7 +113,7 @@ namespace MiniChess.Client.Units
             switch (style)
             {
                 case UnitMoveStyle.Dash:
-                    view.BeginMove(_movePoints, dashDuration, easeOut: true);
+                    view.BeginDashMove(_movePoints, dashDuration, easeOut: true, dashPoseIn, dashPoseOut);
                     // 몸 전체가 빠르게 미끄러지면 무기 끝도 빨라져 궤적이 생기므로, 돌진하는 동안은 무기 궤적을 끈다.
                     view.SuppressWeaponTrails(dashDuration);
                     break;
@@ -116,7 +121,7 @@ namespace MiniChess.Client.Units
                     view.BeginMove(_movePoints, knockbackCellDuration * cells.Count, easeOut: true, knockbackDelay);
                     break;
                 default:
-                    view.BeginMove(_movePoints, moveCellDuration * cells.Count, easeOut: false);
+                    view.BeginDashMove(_movePoints, moveCellDuration * cells.Count, easeOut: false, dashPoseIn, dashPoseOut);
                     break;
             }
         }

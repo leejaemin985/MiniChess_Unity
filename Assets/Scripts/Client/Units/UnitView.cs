@@ -12,7 +12,7 @@ namespace MiniChess.Client.Units
     /// 유닛 하나의 표시(몸체 + 발밑 팀 고리 + 머리 위 작은 얼굴, HP 바, 상태 아이콘, 실드가 있으면 몸을 감싸는 공용 실드 막). 몸체는 캐릭터 모델 프리팹이 있으면 그것을, 없으면 캡슐을 쓴다(UnitBody).
     /// 이름과 정확한 HP 숫자는 머리 위에 띄우지 않고 하단 유닛 카드에서 본다.
     /// 모델 몸체는 팀 색을 칠하지 않으므로 팀은 발밑 고리로 구분하고, 이번 턴 행동을 마치면 고리를 어둡게 한다. 몸체는 처음에 상대 진영 쪽(facingYaw)을 보고,
-    /// 평타/스킬을 쓰면(FaceTowards) 시전 방향으로 부드럽게 틀어 그대로 유지한다(이동으로는 방향을 바꾸지 않는다).
+    /// 평타/스킬을 쓰면(FaceTowards) 시전 방향으로 부드럽게 틀어 그대로 유지한다. 대시 이동(BeginDashMove)도 가는 방향으로 틀어 도착한 뒤 그 방향을 유지한다.
     /// 얼굴은 시각 데이터가 있을 때만 몸체 위에 띄운다. 코어 Unit 을 읽기만 하며, Sync 로 상태를 그대로 반영한다.
     /// 상태 표시 데이터에 몸체 머티리얼이 있는 상태(봉인 등)에 걸려 있으면 몸체 머티리얼을 그것으로 바꾼다.
     /// 몸체 말고 유닛에 붙는 표시(발밑 고리, 실드 막, 얼굴, HP 바, 상태 아이콘, 행동 아이콘, 분신 오라)는 한 묶음(Decor) 아래에 두어 한꺼번에 숨길 수 있다.
@@ -89,6 +89,9 @@ namespace MiniChess.Client.Units
         private float _moveDuration;
         /// <summary>경로 전체에 감속을 거는지(돌진). 아니면 일정한 속도로 칸을 지난다.</summary>
         private bool _moveEaseOut;
+        /// <summary>대시 이동인지(BeginDashMove: 구간마다 그 방향으로 틀고 대시 자세)와 마지막으로 튼 구간(-1 = 아직).</summary>
+        private bool _moveDash;
+        private int _moveSegment;
         /// <summary>몸체 모델의 원래 회전(프리팹). 방향(yaw)은 그 위에 곱한다.</summary>
         private Quaternion _bodyBaseRotation;
         /// <summary>몸체가 보는 방향(도, 0 = +z)과 도는 중인 구간(시작 → 목표, 시작 시각).</summary>
@@ -322,7 +325,7 @@ namespace MiniChess.Client.Units
         {
             if (!Unit.IsPlaced)
             {
-                _movePath.Clear();
+                StopMove();
                 EndPortal();
                 EndPortalWalk();
                 gameObject.SetActive(false);
@@ -362,12 +365,36 @@ namespace MiniChess.Client.Units
             if (!gameObject.activeInHierarchy || duration <= 0f || cells == null || cells.Count == 0)
                 return;
 
-            _movePath.Clear();
+            StopMove();
             _movePath.Add(transform.localPosition);
             _movePath.AddRange(cells);
             _moveStart = Time.time + delay;
             _moveDuration = duration;
             _moveEaseOut = easeOut;
+        }
+
+        /// <summary>
+        /// BeginMove 처럼 옮기되(지연 없음), 경로 구간마다 그 방향으로 몸을 틀고(TurnTime 감속) 가는 동안 대시 자세(UnitBody.BeginDash)를 poseIn 속도로 켠다.
+        /// 도착하거나 이동이 끊기면 대시 자세를 poseOut 속도로 풀고, 몸 방향은 마지막 구간 방향을 유지한다(일반 이동, 돌진).
+        /// </summary>
+        public void BeginDashMove(IReadOnlyList<Vector3> cells, float duration, bool easeOut, float poseIn, float poseOut)
+        {
+            BeginMove(cells, duration, easeOut);
+            if (_movePath.Count < 2)
+                return;
+
+            _moveDash = true;
+            _moveSegment = -1;
+            _body.BeginDash(poseIn, poseOut);
+        }
+
+        /// <summary>진행 중인 이동 연출을 멈추고(경로 비움) 대시 자세를 푼다. 자리는 그대로 둔다.</summary>
+        private void StopMove()
+        {
+            _movePath.Clear();
+            if (_moveDash)
+                _body.EndDash();
+            _moveDash = false;
         }
 
         /// <summary>
@@ -450,7 +477,7 @@ namespace MiniChess.Client.Units
             if (!gameObject.activeInHierarchy)
                 return;
 
-            _movePath.Clear();
+            StopMove();
             _portal = true;
             _portalFrom = from;
             _portalTo = to;
@@ -487,13 +514,22 @@ namespace MiniChess.Client.Units
             {
                 // 경로 끝(= 도착 칸)에 둔다. 상태 반영(Sync)이 도착과 같은 프레임이거나 조금 늦어도 출발 칸으로 튀지 않게 한다.
                 transform.localPosition = _movePath[_movePath.Count - 1];
-                _movePath.Clear();
+                StopMove();
                 return;
             }
 
             // 경로 구간마다 같은 시간을 나눠 쓴다(칸 하나 = 구간 하나).
             float scaled = t * (_movePath.Count - 1);
             int segment = Mathf.Min((int)scaled, _movePath.Count - 2);
+            if (_moveDash && segment != _moveSegment)
+            {
+                // 새 구간에 들어서면 그 구간 방향으로 튼다(경로는 부모 기준 위치).
+                _moveSegment = segment;
+                Vector3 step = _movePath[segment + 1] - _movePath[segment];
+                if (transform.parent != null)
+                    step = transform.parent.TransformDirection(step);
+                TurnToDirection(transform.InverseTransformDirection(step));
+            }
             transform.localPosition = Vector3.Lerp(_movePath[segment], _movePath[segment + 1], scaled - segment);
         }
 
@@ -536,7 +572,7 @@ namespace MiniChess.Client.Units
 
             EndPortal();
             EndPortalWalk();
-            _movePath.Clear();
+            StopMove();
 
             Vector3 direction = to - from;
             direction.y = 0f;

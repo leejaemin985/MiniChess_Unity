@@ -18,8 +18,10 @@ namespace MiniChess.Client.Units
     /// _Blink 를 지원하지 않는 머티리얼의 렌더러는 절반쯤 사라졌을 때 통째로 숨긴다.
     /// 평면 자르기(BeginPlaneClip/EndPlaneClip, 실 관문 통과): 셰이더의 _PLANE_CLIP 변형으로 월드 평면 한쪽을 지우고 평면에 닿는 자리를 빛낸다.
     /// 순간이동 노이즈처럼 쓰는 동안만 머티리얼을 복제한다. _ClipPlane 을 지원하지 않는 렌더러는 중심이 지우는 쪽에 있으면 통째로 숨긴다.
-    /// 사본(CreateCopy): 같은 모델과 지금 모습(기본/교체 머티리얼, 색, 설치 자세, 애니메이션 상태, 마법 실 모양)을 한 몸체를 하나 더 만든다(관문 반대쪽에 보일 몸).
+    /// 사본(CreateCopy): 같은 모델과 지금 모습(기본/교체 머티리얼, 색, 설치 자세, 애니메이션 상태, 대시 자세, 마법 실 모양)을 한 몸체를 하나 더 만든다(관문 반대쪽에 보일 몸).
     /// 몸체 아래 마법 실(MagicThread)도 렌더러라 평면 자르기와 사본에 같이 들어간다.
+    /// 대시 자세(BeginDash/EndDash): 공용 컨트롤러(AC_Unit)의 Dash 레이어(몸통/머리/다리만 덮는 마스크) 세기를 목표(대시 중 1, 아니면 0)로 lerp 한다.
+    /// 팔은 Base 레이어를 그대로 따라 무기를 든 모습이 유지된다. Dash 레이어가 없는 컨트롤러(휴머노이드가 아닌 모델 등)면 아무것도 하지 않는다.
     /// </summary>
     public class UnitBody : MonoBehaviour
     {
@@ -37,6 +39,7 @@ namespace MiniChess.Client.Units
         private static readonly int ClipGlowWidthId = Shader.PropertyToID("_ClipGlowWidth");
         private const string BlinkKeyword = "_BLINK";
         private const string PlaneClipKeyword = "_PLANE_CLIP";
+        private const string DashLayerName = "Dash";
         private const float NoFill = 100000f;
 
         /// <summary>깨지기 연출에서 금이 번지는 구간(나머지는 조각나 사라짐).</summary>
@@ -89,6 +92,13 @@ namespace MiniChess.Client.Units
         private Vector3 _clipNormal;
         private Vector3 _clipPoint;
 
+        /// <summary>Dash 레이어 번호(없으면 -1), 지금 세기, 대시 중인지, 들어가고 빠지는 속도(1 - exp(-속도 × dt) 만큼 목표로 다가감).</summary>
+        private int _dashLayer = -1;
+        private float _dashWeight;
+        private bool _dashing;
+        private float _dashIn;
+        private float _dashOut;
+
         /// <summary>사본을 같은 모습으로 만들기 위한 생성 값과 설치 자세.</summary>
         private GameObject _prefab;
         private float _height;
@@ -126,7 +136,7 @@ namespace MiniChess.Client.Units
         }
 
         /// <summary>
-        /// 같은 모델로 몸체를 하나 더 만들어 지금 모습을 옮긴다: 기본 머티리얼(분신 그림자 등), 교체 머티리얼(봉인 등), 색, 설치 자세, 애니메이션 상태와 시간.
+        /// 같은 모델로 몸체를 하나 더 만들어 지금 모습을 옮긴다: 기본 머티리얼(분신 그림자 등), 교체 머티리얼(봉인 등), 색, 설치 자세, 애니메이션 상태와 시간, 대시 자세 세기.
         /// 자리(부모 기준 위치)는 이 몸체와 같고, 회전은 지금 회전이다. 진행 중인 연출(굳기/깨지기, 순간이동 노이즈, 솟아오르기)은 옮기지 않는다.
         /// </summary>
         public UnitBody CreateCopy(Transform parent)
@@ -144,7 +154,26 @@ namespace MiniChess.Client.Units
             copy.SyncInstalled(_installed);
             copy.CopyAnimation(_animator);
             copy.CopyThreads(this);
+            copy._dashWeight = _dashWeight;
+            copy._dashing = _dashing;
+            copy._dashIn = _dashIn;
+            copy._dashOut = _dashOut;
+            copy.ApplyDashWeight();
             return copy;
+        }
+
+        /// <summary>대시 자세로 들어간다(blendIn 속도). 끝낼 때(EndDash) 빠지는 속도는 blendOut 이다.</summary>
+        public void BeginDash(float blendIn, float blendOut)
+        {
+            _dashing = true;
+            _dashIn = blendIn;
+            _dashOut = blendOut;
+        }
+
+        /// <summary>대시 자세에서 빠져나온다(BeginDash 때 받은 빠지는 속도). 대시 중이 아니면 무시.</summary>
+        public void EndDash()
+        {
+            _dashing = false;
         }
 
         /// <summary>몸체 아래 부품 중 맞는 자리를 받는 것(IAttackAim, 바늘 비행 등)에 기본 공격이 맞는 칸(윗면 중심, 월드)을 넘긴다.</summary>
@@ -302,6 +331,29 @@ namespace MiniChess.Client.Units
             }
 
             return true;
+        }
+
+        /// <summary>Dash 레이어 세기를 목표(대시 중 1, 아니면 0)로 다가간다. 목표에 닿으면 손대지 않는다.</summary>
+        private void UpdateDash()
+        {
+            if (_dashLayer < 0)
+                return;
+
+            float target = _dashing ? 1f : 0f;
+            if (_dashWeight == target)
+                return;
+
+            float speed = _dashing ? _dashIn : _dashOut;
+            _dashWeight = Mathf.Lerp(_dashWeight, target, 1f - Mathf.Exp(-speed * Time.deltaTime));
+            if (Mathf.Abs(_dashWeight - target) < 0.001f)
+                _dashWeight = target;
+            ApplyDashWeight();
+        }
+
+        private void ApplyDashWeight()
+        {
+            if (_dashLayer >= 0)
+                _animator.SetLayerWeight(_dashLayer, _dashWeight);
         }
 
         /// <summary>동작 애니메이션을 재생한다(Animator 트리거). 애니메이션이 없는 몸체(캡슐, 리깅 안 된 모델)는 무시한다.</summary>
@@ -588,6 +640,7 @@ namespace MiniChess.Client.Units
 
         private void Update()
         {
+            UpdateDash();
             UpdateBlink();
             UpdateBase();
             UpdatePlaneClip();
@@ -765,6 +818,7 @@ namespace MiniChess.Client.Units
             _block = new MaterialPropertyBlock();
             _renderers = GetComponentsInChildren<Renderer>(true);
             _animator = GetComponentInChildren<Animator>(true);
+            _dashLayer = _animator != null && _animator.runtimeAnimatorController != null ? _animator.GetLayerIndex(DashLayerName) : -1;
             _stances = GetComponentsInChildren<InstallStance>(true);
             if (_animator != null && !_animator.TryGetComponent(out UnitAnimationEvents _))
                 _animator.gameObject.AddComponent<UnitAnimationEvents>();
