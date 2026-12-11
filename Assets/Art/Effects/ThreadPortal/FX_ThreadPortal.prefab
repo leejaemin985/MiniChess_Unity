@@ -230,8 +230,8 @@ MonoBehaviour:
   walkDelay: 1
   walkSpeed: 0.75
   closeHold: 0.5
-  clipGlowColor: {r: 1.2, g: 2.4, b: 4, a: 1}
-  clipGlowWidth: 0.06
+  clipGlowColor: {r: 4.8, g: 9.6, b: 16, a: 1}
+  clipGlowWidth: 0.18
   snapshotResolution: 256
 --- !u!114 &8473883002943549521
 MonoBehaviour:
