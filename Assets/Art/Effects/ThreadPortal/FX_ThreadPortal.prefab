@@ -228,7 +228,7 @@ MonoBehaviour:
   edgeMargin: 0.03
   opening: {fileID: 8473883002943549521}
   walkDelay: 1
-  walkSpeed: 0.75
+  walkSpeedScale: 0.5
   closeHold: 0.5
   clipGlowColor: {r: 4.8, g: 9.6, b: 16, a: 1}
   clipGlowWidth: 0.18

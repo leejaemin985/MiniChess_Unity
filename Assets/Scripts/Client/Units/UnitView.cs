@@ -117,6 +117,10 @@ namespace MiniChess.Client.Units
         private float _walkDistance;
         private float _walkSpeed;
         private float _walkStart;
+        /// <summary>관문을 걷는 동안 쓰는 대시 자세 속도(들어감/빠짐)와 대시 자세를 켰는지(걷기 시작에 켠다).</summary>
+        private float _walkPoseIn;
+        private float _walkPoseOut;
+        private bool _walkDashing;
         private UnitBody _portalCopy;
 
         public Unit Unit { get; private set; }
@@ -562,10 +566,10 @@ namespace MiniChess.Client.Units
         ///   - 이 뷰(실제 유닛)는 바로 출구 뒤(from + 입구 → 출구)로 옮겨 출구 뒤쪽이 지워진 채 서고, 출발 자리에는 같은 모습의 몸체 사본을 두어 입구 너머가 지워지게 한다.
         ///     사본은 이 뷰의 자식이라 이 뷰와 같이 움직인다(입구 → 출구만큼 떨어진 자리). 화면에서는 출발 자리의 유닛이 그대로 입구로 걸어 들어가고 출구에서 걸어 나온다.
         ///   - 몸체는 이동 방향으로 돌고 도착한 뒤에도 그 방향을 유지한다. 몸체 말고 붙는 표시(Decor)는 지나는 동안 숨긴다.
-        ///   - delay 초 뒤 speed(m/초)로 걸어 도착 칸에 닿으면 사본을 지우고 자르기를 끄고 표시를 다시 보인다.
+        ///   - delay 초 뒤 speed(m/초)로 걸어(일반 이동처럼 대시 자세, poseIn/poseOut, 사본도 같이) 도착 칸에 닿으면 사본을 지우고 자르기를 끄고 표시를 다시 보인다.
         /// 문에 닿는 몸 자리는 glowColor 로 glowWidth 폭만큼 빛난다.
         /// </summary>
-        public void BeginPortalWalk(Vector3 from, Vector3 to, Vector3 entry, Vector3 exit, float delay, float speed, Color glowColor, float glowWidth)
+        public void BeginPortalWalk(Vector3 from, Vector3 to, Vector3 entry, Vector3 exit, float delay, float speed, Color glowColor, float glowWidth, float poseIn, float poseOut)
         {
             if (!gameObject.activeInHierarchy)
                 return;
@@ -586,6 +590,8 @@ namespace MiniChess.Client.Units
             _walkDistance = Mathf.Max(0f, Vector3.Dot(to - _walkFrom, direction));
             _walkSpeed = Mathf.Max(0.01f, speed);
             _walkStart = Time.time + delay;
+            _walkPoseIn = poseIn;
+            _walkPoseOut = poseOut;
 
             // 사본은 옮기기 전(출발 자리)에 만들어 실 모양까지 그대로 가져오고, 이 뷰가 출구 뒤로 옮겨진 뒤에도 출발 자리에 남게 되돌린다.
             // 이 뷰의 실은 월드 좌표라 함께 옮겨야 출발 자리에서 끌려오지 않는다.
@@ -602,6 +608,14 @@ namespace MiniChess.Client.Units
 
         private void UpdatePortalWalk()
         {
+            if (!_walkDashing && Time.time >= _walkStart)
+            {
+                _walkDashing = true;
+                _body.BeginDash(_walkPoseIn, _walkPoseOut);
+                if (_portalCopy != null)
+                    _portalCopy.BeginDash(_walkPoseIn, _walkPoseOut);
+            }
+
             float walked = Mathf.Max(0f, Time.time - _walkStart) * _walkSpeed;
             if (walked >= _walkDistance)
             {
@@ -620,6 +634,9 @@ namespace MiniChess.Client.Units
                 return;
 
             _portalWalk = false;
+            if (_walkDashing)
+                _body.EndDash();
+            _walkDashing = false;
             if (_portalCopy != null)
                 Destroy(_portalCopy.gameObject);
             _portalCopy = null;

@@ -98,6 +98,9 @@ namespace MiniChess.Client.Units
         /// <summary>도착한 뒤 대시 자세가 거의(99%) 풀리기까지의 시간(초, dashPoseOut 으로 정해짐). 이 동안도 몸이 움직여 무기 끝이 빨라진다.</summary>
         private float DashSettleTime => Mathf.Log(100f) / dashPoseOut;
 
+        /// <summary>일반 이동 속도(m/초, 칸 크기 / moveCellDuration). 실 관문을 걷는 속도도 이것을 기준으로 정한다(ThreadPortalEffect.BeginWalk).</summary>
+        private float MoveSpeed => _coordinates.CellSize / Mathf.Max(0.01f, moveCellDuration);
+
         /// <summary>
         /// 유닛을 지금 자리에서 cells(거치는 칸, 마지막이 도착 칸)를 차례로 지나 옮긴다. Sync 전에 호출한다.
         /// 돌진은 칸 수와 상관없이 dashDuration 동안 감속하고, 밀려남/당겨짐은 knockbackDelay 뒤 칸마다 knockbackCellDuration 으로 감속하며 미끄러진다.
@@ -332,10 +335,12 @@ namespace MiniChess.Client.Units
             if (_coordinates == null || portal == null || !TryGetView(unitId, out UnitView view))
                 return;
 
+            // 일반 이동 속도를 기준으로 문이 정한 속도(WalkSpeed)와 일반 이동과 같은 대시 자세로 걷는다. 문은 그 속도로 걷기 끝과 닫는 시각을 다시 잡는다.
+            portal.BeginWalk(MoveSpeed);
             view.BeginPortalWalk(_coordinates.ToWorld(from), _coordinates.ToWorld(to), portal.EntryPosition, portal.ExitPosition,
-                portal.WalkDelay, portal.WalkSpeed, portal.ClipGlowColor, portal.ClipGlowWidth);
-            // 문 뒤로 옮겨지고(순간이동), 도는 동안 무기 끝이 빨라져 궤적이 생기므로 다 걸어 나올 때까지 끈다(이때 만든 몸체 사본까지).
-            view.SuppressWeaponTrails(portal.WalkTime);
+                portal.WalkDelay, portal.WalkSpeed, portal.ClipGlowColor, portal.ClipGlowWidth, dashPoseIn, dashPoseOut);
+            // 문 뒤로 옮겨지고(순간이동), 돌고 미끄러지는 동안 무기 끝이 빨라져 궤적이 생기므로 다 걸어 나와 대시 자세가 풀릴 때까지 끈다(이때 만든 몸체 사본까지).
+            view.SuppressWeaponTrails(portal.WalkTime + DashSettleTime);
         }
 
         /// <summary>곧 Sync 에서 뷰가 만들어질 소환물. 그 뷰는 소환자 캐릭터의 등장 시간대로 바닥에서 솟아오른다. Sync 전에 호출한다.</summary>
