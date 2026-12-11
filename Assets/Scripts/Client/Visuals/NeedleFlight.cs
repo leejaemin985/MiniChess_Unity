@@ -13,7 +13,7 @@ namespace MiniChess.Client.Visuals
     ///     맞는 순간은 공격 클립의 Hit 이벤트(hitPoint 의 프레임)에 맞춘다. 피해와 명중 이펙트는 그때 BattlePresenter 가 보인다.
     ///   - 나는 동안 바늘 끝(tipAxis)이 날아가는 방향을 향한다. 떠날 때와 돌아올 때 orientBlendFrames 동안 손에 쥔 방향과 섞는다.
     ///   - 바늘은 손 소켓 아래 그대로 두고, Animator 가 손을 움직인 뒤(LateUpdate) 월드 위치/회전만 덮어쓴다. 손에 있을 때는 쥔 자세로 되돌린다.
-    /// thread(MagicThread)의 startAnchor 를 바늘귀로 정한다. 나는 동안 실이 바늘이 지나간 길을 밟아 따라오고(SetTrailing), 손에 돌아오면 다시 흐느적거린다.
+    /// threads(MagicThread, 바늘귀에 꿰인 가닥들)의 startAnchor 를 바늘귀로 정한다. 나는 동안 실들이 바늘이 지나간 길을 밟아 따라오고(SetTrailing), 손에 돌아오면 다시 흐느적거린다.
     /// </summary>
     public sealed class NeedleFlight : MonoBehaviour, IAttackAim
     {
@@ -21,8 +21,8 @@ namespace MiniChess.Client.Visuals
         [SerializeField] private Transform path;
         [Tooltip("맞는 점(path 아래 점 하나). 기본 공격이 맞는 자리를 받으면 이 점 대신 그 자리 쪽을 지난다.")]
         [SerializeField] private WhipPoint hitPoint;
-        [Tooltip("바늘에 달린 실. 바늘귀에서 나오게 하고, 나는 동안 지나간 길을 따라오게 한다. 비우면 손대지 않는다.")]
-        [SerializeField] private MagicThread thread;
+        [Tooltip("바늘에 달린 실들(바늘귀에 꿰인 가닥들). 바늘귀에서 나오게 하고, 나는 동안 지나간 길을 따라오게 한다. 비우면 손대지 않는다.")]
+        [SerializeField] private MagicThread[] threads;
         [Tooltip("바늘 무기 아래 바늘귀 오브젝트 이름(실이 나오는 곳).")]
         [SerializeField] private string eyeName = "NeedleEye";
         [SerializeField] private string attackState = "Attack";
@@ -59,8 +59,14 @@ namespace MiniChess.Client.Visuals
             _animator = rig != null ? rig.GetComponent<Animator>() : body.GetComponentInChildren<Animator>(true);
             _needle = rig != null && rig.Weapon != null ? rig.Weapon.transform : null;
             Transform eye = _needle != null ? FindDeep(_needle, eyeName) : null;
-            if (thread != null && eye != null)
-                thread.startAnchor = eye;
+            if (eye != null && threads != null)
+            {
+                foreach (MagicThread thread in threads)
+                {
+                    if (thread != null)
+                        thread.startAnchor = eye;
+                }
+            }
         }
 
         private void Start()
@@ -91,8 +97,7 @@ namespace MiniChess.Client.Visuals
             if (!attacking || frame < launchFrame || frame >= returnFrame)
             {
                 _flying = false;
-                if (thread != null)
-                    thread.SetTrailing(false);
+                SetTrailing(false);
                 return;
             }
 
@@ -102,8 +107,7 @@ namespace MiniChess.Client.Visuals
             {
                 _flying = true;
                 _launchPosition = hand;
-                if (thread != null)
-                    thread.SetTrailing(true);
+                SetTrailing(true);
             }
 
             BuildKnots(_launchPosition, hand);
@@ -112,6 +116,17 @@ namespace MiniChess.Client.Visuals
             Quaternion fly = ahead.sqrMagnitude > 1e-8f ? Quaternion.LookRotation(ahead) * Quaternion.FromToRotation(tipAxis, Vector3.forward) : held;
             float weight = orientBlendFrames > 0f ? Mathf.Clamp01(Mathf.Min(frame - launchFrame, returnFrame - frame) / orientBlendFrames) : 1f;
             _needle.SetPositionAndRotation(position, Quaternion.Slerp(held, fly, weight));
+        }
+
+        private void SetTrailing(bool trailing)
+        {
+            if (threads == null)
+                return;
+            foreach (MagicThread thread in threads)
+            {
+                if (thread != null)
+                    thread.SetTrailing(trailing);
+            }
         }
 
         /// <summary>Animator 가 공격 상태(attackState)면 지금 공격 프레임(30fps 기준).</summary>
