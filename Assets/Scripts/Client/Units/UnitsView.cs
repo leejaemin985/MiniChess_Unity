@@ -70,7 +70,7 @@ namespace MiniChess.Client.Units
         [SerializeField] private StatusBadgeStyle statusBadge = new StatusBadgeStyle();
 
         [Tooltip("일반 이동에서 칸 하나를 지나는 시간(초).")]
-        [SerializeField, Min(0f)] private float moveCellDuration = 0.12f;
+        [SerializeField, Min(0f)] private float moveCellDuration = 0.16f;
         [Tooltip("돌진 전체에 걸리는 시간(초, 칸 수와 무관). 돌진 경로 이펙트(FX_WarriorDashPath)의 travelTime 과 맞춘다.")]
         [SerializeField, Min(0f)] private float dashDuration = 0.25f;
         [Tooltip("밀려남/당겨짐에서 칸 하나를 지나는 시간(초). 감속하며 미끄러진다.")]
