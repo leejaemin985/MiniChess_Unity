@@ -65,6 +65,8 @@ namespace MiniChess.Client.Visuals.Effects
         public Vector3 ExitPosition => exit.position;
         public float WalkDelay => walkDelay;
         public float WalkSpeed => walkSpeed;
+        /// <summary>문이 선 뒤 유닛이 다 걸어 나올 때까지의 시간(초, walkDelay + 걷는 시간). Place 가 정한다.</summary>
+        public float WalkTime { get; private set; }
         public Color ClipGlowColor => clipGlowColor;
         public float ClipGlowWidth => clipGlowWidth;
 
@@ -97,7 +99,8 @@ namespace MiniChess.Client.Visuals.Effects
             // 유닛은 출구 뒤(출발 자리 + 입구 → 출구)에서 도착 칸까지 걷는다(UnitView.BeginPortalWalk 와 같은 계산).
             Vector3 start = from + (exit.position - entry.position);
             float walk = Mathf.Max(0f, Vector3.Dot(to - start, direction));
-            _closeTime = walkDelay + walk / walkSpeed + closeHold;
+            WalkTime = walkDelay + walk / walkSpeed;
+            _closeTime = WalkTime + closeHold;
             _elapsed = 0f;
             _closing = false;
             _playing = true;

@@ -95,11 +95,15 @@ namespace MiniChess.Client.Units
         /// <summary>방금 소환되어 뷰를 만들 때 솟아오르는 연출을 할 소환물 Id(ExpectSummon).</summary>
         private readonly HashSet<int> _appearing = new HashSet<int>();
 
+        /// <summary>도착한 뒤 대시 자세가 거의(99%) 풀리기까지의 시간(초, dashPoseOut 으로 정해짐). 이 동안도 몸이 움직여 무기 끝이 빨라진다.</summary>
+        private float DashSettleTime => Mathf.Log(100f) / dashPoseOut;
+
         /// <summary>
         /// 유닛을 지금 자리에서 cells(거치는 칸, 마지막이 도착 칸)를 차례로 지나 옮긴다. Sync 전에 호출한다.
-        /// 돌진은 칸 수와 상관없이 dashDuration 동안 감속하며 그동안 무기 궤적을 끄고, 밀려남/당겨짐은 knockbackDelay 뒤 칸마다 knockbackCellDuration 으로 감속하며 미끄러진다.
+        /// 돌진은 칸 수와 상관없이 dashDuration 동안 감속하고, 밀려남/당겨짐은 knockbackDelay 뒤 칸마다 knockbackCellDuration 으로 감속하며 미끄러진다.
         /// 그 밖(일반 이동)은 칸마다 moveCellDuration 의 일정한 속도로 지난다.
         /// 일반 이동과 돌진은 가는 방향으로 몸을 틀고 대시 자세로 간다(dashPoseIn/dashPoseOut, 도착한 뒤 방향 유지). 밀려남/당겨짐은 몸 방향과 자세를 그대로 둔다.
+        /// 몸 전체가 미끄러지면 무기 끝도 빨라져 무기 궤적(자동)이 생기므로, 어떤 이동이든 옮겨지는 동안과 대시 자세가 풀리는 동안(DashSettleTime)은 무기 궤적을 끈다.
         /// </summary>
         public void PlayMove(int unitId, IReadOnlyList<Position> cells, UnitMoveStyle style)
         {
@@ -114,14 +118,17 @@ namespace MiniChess.Client.Units
             {
                 case UnitMoveStyle.Dash:
                     view.BeginDashMove(_movePoints, dashDuration, easeOut: true, dashPoseIn, dashPoseOut);
-                    // 몸 전체가 빠르게 미끄러지면 무기 끝도 빨라져 궤적이 생기므로, 돌진하는 동안은 무기 궤적을 끈다.
-                    view.SuppressWeaponTrails(dashDuration);
+                    view.SuppressWeaponTrails(dashDuration + DashSettleTime);
                     break;
                 case UnitMoveStyle.Knockback:
-                    view.BeginMove(_movePoints, knockbackCellDuration * cells.Count, easeOut: true, knockbackDelay);
+                    float knockback = knockbackCellDuration * cells.Count;
+                    view.BeginMove(_movePoints, knockback, easeOut: true, knockbackDelay);
+                    view.SuppressWeaponTrails(knockbackDelay + knockback);
                     break;
                 default:
-                    view.BeginDashMove(_movePoints, moveCellDuration * cells.Count, easeOut: false, dashPoseIn, dashPoseOut);
+                    float walk = moveCellDuration * cells.Count;
+                    view.BeginDashMove(_movePoints, walk, easeOut: false, dashPoseIn, dashPoseOut);
+                    view.SuppressWeaponTrails(walk + DashSettleTime);
                     break;
             }
         }
@@ -327,6 +334,8 @@ namespace MiniChess.Client.Units
 
             view.BeginPortalWalk(_coordinates.ToWorld(from), _coordinates.ToWorld(to), portal.EntryPosition, portal.ExitPosition,
                 portal.WalkDelay, portal.WalkSpeed, portal.ClipGlowColor, portal.ClipGlowWidth);
+            // 문 뒤로 옮겨지고(순간이동), 도는 동안 무기 끝이 빨라져 궤적이 생기므로 다 걸어 나올 때까지 끈다(이때 만든 몸체 사본까지).
+            view.SuppressWeaponTrails(portal.WalkTime);
         }
 
         /// <summary>곧 Sync 에서 뷰가 만들어질 소환물. 그 뷰는 소환자 캐릭터의 등장 시간대로 바닥에서 솟아오른다. Sync 전에 호출한다.</summary>
