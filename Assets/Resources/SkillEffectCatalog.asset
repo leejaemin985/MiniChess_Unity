@@ -247,7 +247,7 @@ MonoBehaviour:
     pathEffect: {fileID: 0}
     travelEffect: {fileID: 0}
     strikeEffect: {fileID: 0}
-    warpEffect: {fileID: 9182663622605788441, guid: 4a898e0828b5f3b45af7be4af42f89a4, type: 3}
+    warpEffect: {fileID: 6310819416447054262, guid: ecfd743aa675ad14cbf79aadfcce55f7, type: 3}
     pushEffect: {fileID: 0}
     chainStrikeEffect: {fileID: 0}
     handCastEffect: {fileID: 0}

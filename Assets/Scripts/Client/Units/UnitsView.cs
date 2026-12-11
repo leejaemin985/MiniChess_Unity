@@ -307,6 +307,16 @@ namespace MiniChess.Client.Units
             view.BeginPortal(_coordinates.ToWorld(from), _coordinates.ToWorld(to), delay, sinkTime, riseTime);
         }
 
+        /// <summary>유닛이 실 관문(portal 이 세운 입구/출구 문)을 걸어서 지나 from 칸에서 to 칸으로 간다. Sync 전에 호출한다.</summary>
+        public void PlayPortalWalk(int unitId, Position from, Position to, ThreadPortalEffect portal)
+        {
+            if (_coordinates == null || portal == null || !TryGetView(unitId, out UnitView view))
+                return;
+
+            view.BeginPortalWalk(_coordinates.ToWorld(from), _coordinates.ToWorld(to), portal.EntryPosition, portal.ExitPosition,
+                portal.WalkDelay, portal.WalkSpeed, portal.ClipGlowColor, portal.ClipGlowWidth);
+        }
+
         /// <summary>곧 Sync 에서 뷰가 만들어질 소환물. 그 뷰는 소환자 캐릭터의 등장 시간대로 바닥에서 솟아오른다. Sync 전에 호출한다.</summary>
         public void ExpectSummon(int summonId)
         {

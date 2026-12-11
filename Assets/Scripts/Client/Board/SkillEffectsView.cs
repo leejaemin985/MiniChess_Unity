@@ -219,6 +219,7 @@ namespace MiniChess.Client.Board
                 return null;
 
             WarpEffect effect = GetCaster(casterId).GetPool(prefab, poolSize).Get(caster.transform.position);
+            effect.CellSize = _coordinates.CellSize;
             effect.Place(caster.transform.position, _coordinates.ToWorld(from), _coordinates.ToWorld(to));
             return effect;
         }

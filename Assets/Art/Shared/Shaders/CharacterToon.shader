@@ -15,6 +15,9 @@
 //     몸 전체가 좌우로 조금 떨린다(_BlinkJitter, 픽셀). 모든 패스(외곽선/깊이/그림자)가 같은 줄무늬로 지워 구멍이 생기지 않는다.
 //     _BLINK 키워드를 켠 변형에서만 동작한다. 재생하는 유닛만 머티리얼을 복제해 키워드를 켜고 _Blink/_BlinkSeed 를 넣으며, 끝나면 원래 머티리얼로 되돌린다
 //     (평소 변형에는 clip 이 없어 다른 캐릭터에 비용이 없다).
+//   - 평면 자르기(_PLANE_CLIP 키워드, 포탈 통과용, 공용 코드 PlaneClip.hlsl): 월드 평면 _ClipPlane(xyz 법선, w = -dot(법선, 평면 위 한 점))의 법선 쪽 부분을 지운다.
+//     모든 패스(외곽선/깊이/그림자)가 같은 평면으로 지운다. _BLINK 와 같이 통과하는 유닛만 머티리얼을 복제해 키워드를 켜고 _ClipPlane 을 넣는다.
+//     평면에 닿는 자리(_ClipGlowWidth 안)는 _ClipGlowColor(HDR)로 빛난다. 외곽선 패스(몸 안쪽 면)도 빛나 잘린 단면 가장자리를 밝힌다.
 // 모바일 기준: 텍스처 샘플 1번(외곽선 1번 더), 보조광은 쓰지 않는다. 그림자 캐스트/깊이 패스 포함(SRP Batcher 호환).
 Shader "MiniChess/CharacterToon"
 {
@@ -60,6 +63,11 @@ Shader "MiniChess/CharacterToon"
         _BlinkDarken ("Dark Stripes", Range(0, 1)) = 0.55
         _BlinkJitter ("Jitter (px at 1080p)", Range(0, 30)) = 8
 
+        [Header(Plane Clip)]
+        _ClipPlane ("Clip Plane (xyz 법선 = 지우는 쪽, w = -dot(법선, 평면 위 점))", Vector) = (0, 1, 0, -1000)
+        [HDR] _ClipGlowColor ("Clip Glow Color (평면에 닿는 자리 발광)", Color) = (0.45, 0.9, 1.5, 1)
+        _ClipGlowWidth ("Clip Glow Width (발광 폭, m)", Range(0, 0.3)) = 0.06
+
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
     }
 
@@ -98,6 +106,9 @@ Shader "MiniChess/CharacterToon"
             half4 _BlinkEdgeColor;
             half _BlinkDarken;
             float _BlinkJitter;
+            float4 _ClipPlane;
+            half4 _ClipGlowColor;
+            float _ClipGlowWidth;
             half _Cull;
         CBUFFER_END
 
@@ -144,6 +155,10 @@ Shader "MiniChess/CharacterToon"
             void BlinkClip(float2 pixel) { }
             float4 BlinkJitter(float4 positionCS) { return positionCS; }
         #endif
+
+        // 평면 자르기(공용 코드) ------------------------------------------------------------
+        // _PLANE_CLIP 키워드가 꺼진 평소 변형에는 clip 도, 월드 위치 보간값도 없다.
+        #include "PlaneClip.hlsl"
         ENDHLSL
 
         Pass
@@ -156,6 +171,7 @@ Shader "MiniChess/CharacterToon"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_local _ _BLINK
+            #pragma multi_compile_local _ _PLANE_CLIP
 
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
@@ -212,6 +228,7 @@ Shader "MiniChess/CharacterToon"
             half4 frag(Varyings input, bool frontFace : SV_IsFrontFace) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
+                half clipGlow = PlaneClipGlow(input.positionWS);
 
                 // 순간이동 노이즈: 문턱 아래 줄은 버리고, 문턱 바로 위 줄(edge)은 선 색, 일부 줄은 어둡게.
                 half blinkEdge = 0;
@@ -256,6 +273,9 @@ Shader "MiniChess/CharacterToon"
                 color *= 1.0 - blinkDark;
                 color = lerp(color, _BlinkEdgeColor.rgb, blinkEdge * blinkEdge);
 
+                // 평면 자르기: 차원문에 닿는 자리를 발광 색으로(HDR 이면 블룸).
+                color = lerp(color, _ClipGlowColor.rgb, clipGlow);
+
                 color = MixFog(color, input.fogFactor);
                 return half4(color, 1);
             }
@@ -272,6 +292,7 @@ Shader "MiniChess/CharacterToon"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_local _ _BLINK
+            #pragma multi_compile_local _ _PLANE_CLIP
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
 
@@ -292,6 +313,9 @@ Shader "MiniChess/CharacterToon"
                 float4 positionCS : SV_POSITION;
                 float2 uv : TEXCOORD0;
                 half fogFactor : TEXCOORD1;
+                #if _PLANE_CLIP
+                    float3 positionWS : TEXCOORD2; // 부풀리기 전 정점의 월드 위치(몸과 같은 자리에서 잘리게)
+                #endif
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -323,15 +347,23 @@ Shader "MiniChess/CharacterToon"
                 output.positionCS = BlinkJitter(positionCS);
                 output.uv = input.uv;
                 output.fogFactor = ComputeFogFactor(positionCS.z);
+                #if _PLANE_CLIP
+                    output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                #endif
                 return output;
             }
 
             half4 frag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
+                half clipGlow = 0;
+                #if _PLANE_CLIP
+                    clipGlow = PlaneClipGlow(input.positionWS);
+                #endif
                 BlinkClip(input.positionCS.xy);
                 half3 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).rgb * _BaseColor.rgb;
                 half3 color = _OutlineColor.rgb * lerp(half3(1, 1, 1), albedo, _OutlineAlbedo);
+                color = lerp(color, _ClipGlowColor.rgb, clipGlow);
                 color = MixFog(color, input.fogFactor);
                 return half4(color, 1);
             }
@@ -351,6 +383,7 @@ Shader "MiniChess/CharacterToon"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_local _ _BLINK
+            #pragma multi_compile_local _ _PLANE_CLIP
             #pragma multi_compile_instancing
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
 
@@ -367,8 +400,17 @@ Shader "MiniChess/CharacterToon"
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
-            float4 vert(Attributes input) : SV_POSITION
+            struct Varyings
             {
+                float4 positionCS : SV_POSITION;
+                #if _PLANE_CLIP
+                    float3 positionWS : TEXCOORD0;
+                #endif
+            };
+
+            Varyings vert(Attributes input)
+            {
+                Varyings output = (Varyings)0;
                 UNITY_SETUP_INSTANCE_ID(input);
                 float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
                 float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
@@ -383,14 +425,21 @@ Shader "MiniChess/CharacterToon"
                 #else
                     positionCS.z = max(positionCS.z, UNITY_NEAR_CLIP_VALUE);
                 #endif
-                return positionCS;
+                output.positionCS = positionCS;
+                #if _PLANE_CLIP
+                    output.positionWS = positionWS;
+                #endif
+                return output;
             }
 
-            // 그림자 맵 화면은 줄무늬 좌표가 달라 절반쯤 사라졌을 때 그림자를 통째로 뺀다.
-            half4 frag() : SV_Target
+            // 그림자 맵 화면은 줄무늬 좌표가 달라 절반쯤 사라졌을 때 그림자를 통째로 뺀다. 평면 자르기는 몸과 같은 평면으로 지운다.
+            half4 frag(Varyings input) : SV_Target
             {
                 #if _BLINK
                     clip(0.5 - _Blink);
+                #endif
+                #if _PLANE_CLIP
+                    PlaneClip(input.positionWS);
                 #endif
                 return 0;
             }
@@ -409,6 +458,7 @@ Shader "MiniChess/CharacterToon"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_local _ _BLINK
+            #pragma multi_compile_local _ _PLANE_CLIP
             #pragma multi_compile_instancing
 
             struct Attributes
@@ -417,16 +467,32 @@ Shader "MiniChess/CharacterToon"
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
-            float4 vert(Attributes input) : SV_POSITION
+            struct Varyings
             {
+                float4 positionCS : SV_POSITION;
+                #if _PLANE_CLIP
+                    float3 positionWS : TEXCOORD0;
+                #endif
+            };
+
+            Varyings vert(Attributes input)
+            {
+                Varyings output = (Varyings)0;
                 UNITY_SETUP_INSTANCE_ID(input);
-                return BlinkJitter(TransformObjectToHClip(input.positionOS.xyz));
+                output.positionCS = BlinkJitter(TransformObjectToHClip(input.positionOS.xyz));
+                #if _PLANE_CLIP
+                    output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                #endif
+                return output;
             }
 
-            // 색 패스와 같은 줄무늬로 버린다(깊이만 남으면 지워진 자리 뒤 배경이 가려진다).
-            half frag(float4 positionCS : SV_POSITION) : SV_Target
+            // 색 패스와 같은 줄무늬, 같은 평면으로 버린다(깊이만 남으면 지워진 자리 뒤 배경이 가려진다).
+            half frag(Varyings input) : SV_Target
             {
-                BlinkClip(positionCS.xy);
+                BlinkClip(input.positionCS.xy);
+                #if _PLANE_CLIP
+                    PlaneClip(input.positionWS);
+                #endif
                 return 0;
             }
             ENDHLSL

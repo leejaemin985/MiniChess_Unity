@@ -15,6 +15,7 @@ namespace MiniChess.Client.Units
     /// 평타/스킬을 쓰면(FaceTowards) 시전 방향으로 부드럽게 틀어 그대로 유지한다(이동으로는 방향을 바꾸지 않는다).
     /// 얼굴은 시각 데이터가 있을 때만 몸체 위에 띄운다. 코어 Unit 을 읽기만 하며, Sync 로 상태를 그대로 반영한다.
     /// 상태 표시 데이터에 몸체 머티리얼이 있는 상태(봉인 등)에 걸려 있으면 몸체 머티리얼을 그것으로 바꾼다.
+    /// 몸체 말고 유닛에 붙는 표시(발밑 고리, 실드 막, 얼굴, HP 바, 상태 아이콘, 행동 아이콘, 분신 오라)는 한 묶음(Decor) 아래에 두어 한꺼번에 숨길 수 있다.
     /// </summary>
     public class UnitView : MonoBehaviour
     {
@@ -54,6 +55,8 @@ namespace MiniChess.Client.Units
         private static readonly Color SummonFaceTint = new Color(0.75f, 0.55f, 1f, 0.7f);
 
         private UnitBody _body;
+        /// <summary>몸체 말고 유닛에 붙는 표시의 부모(발밑 고리, 실드 막, 얼굴, HP 바, 상태 아이콘, 행동 아이콘, 분신 오라). 관문을 지나는 동안 숨긴다.</summary>
+        private Transform _decor;
         private StatusVisualCatalog _statusVisuals;
         /// <summary>지금 몸체 머티리얼을 정한 상태 표시(없으면 null). 바뀔 때 굳기/깨지기 연출 시간을 여기서 읽는다.</summary>
         private StatusVisual _bodyStatus;
@@ -101,6 +104,17 @@ namespace MiniChess.Client.Units
         private float _portalStart;
         private float _portalSink;
         private float _portalRise;
+        /// <summary>
+        /// 실 관문을 걸어서 지나는 중인지(BeginPortalWalk). 이 뷰는 출구 뒤에서 도착 칸까지 걷고, 출발 쪽에는 몸체 사본(_portalCopy)이 입구로 걸어 들어간다.
+        /// 지나는 중이면 Sync 가 자리를 바로 옮기지 않는다.
+        /// </summary>
+        private bool _portalWalk;
+        private Vector3 _walkFrom;
+        private Vector3 _walkDirection;
+        private float _walkDistance;
+        private float _walkSpeed;
+        private float _walkStart;
+        private UnitBody _portalCopy;
 
         public Unit Unit { get; private set; }
 
@@ -136,6 +150,8 @@ namespace MiniChess.Client.Units
             float scale = unit.IsSummon ? SummonScale : 1f;
             view._body = UnitBody.Create(root.transform, bodyPrefab, BodyHeight, BodyWidth, scale);
             view._bodyBaseRotation = view._body.transform.localRotation;
+            view._decor = new GameObject("Decor").transform;
+            view._decor.SetParent(root.transform, false);
             view.ApplyYaw(facingYaw);
             view.CreateTeamRing();
             view.CreateSharedShield(scale);
@@ -145,7 +161,7 @@ namespace MiniChess.Client.Units
 
             if (face != null)
             {
-                view._face = FaceBadge.Create(root.transform, face, teamColor, FaceSize * scale, FaceFrame, faceMask, frameShape);
+                view._face = FaceBadge.Create(view._decor, face, teamColor, FaceSize * scale, FaceFrame, faceMask, frameShape);
                 view._face.transform.localPosition = Vector3.up * (labelHeight + view._face.OuterSize * 0.5f);
                 view._iconHeight = labelHeight + view._face.OuterSize * 0.5f;
                 view._pickFaceHeight = view._iconHeight;
@@ -160,9 +176,9 @@ namespace MiniChess.Client.Units
 
             // 아래부터 캡슐 → 얼굴 → HP 바 → 상태 아이콘 줄(상태가 있을 때만).
             view._overheadHeight = labelHeight;
-            view._hpBar = UnitHpBar.Create(root.transform, HpBarWidth * scale, HpBarHeight);
+            view._hpBar = UnitHpBar.Create(view._decor, HpBarWidth * scale, HpBarHeight);
             view._hpBar.transform.localPosition = Vector3.up * (labelHeight + HpBarHeight * 0.5f);
-            view._statuses = StatusBadgeRow.Create(root.transform, statusVisuals, statusStyle);
+            view._statuses = StatusBadgeRow.Create(view._decor, statusVisuals, statusStyle);
 
             return view;
         }
@@ -178,7 +194,7 @@ namespace MiniChess.Client.Units
 
             _body.SetBaseMaterial(visual.SummonBodyMaterial);
             if (visual.SummonAura != null)
-                Instantiate(visual.SummonAura, transform, false).name = "Summon Aura";
+                Instantiate(visual.SummonAura, _decor, false).name = "Summon Aura";
             if (_face != null)
                 _face.SetImageColor(SummonFaceTint);
         }
@@ -262,7 +278,7 @@ namespace MiniChess.Client.Units
             GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
             ring.name = "Team Ring";
             Destroy(ring.GetComponent<Collider>()); // 클릭은 칸이 받는다
-            ring.transform.SetParent(transform, false);
+            ring.transform.SetParent(_decor, false);
             ring.transform.localPosition = Vector3.up * 0.015f;
             ring.transform.localRotation = Quaternion.Euler(90f, 0f, 0f); // 바닥에 눕힌다
             ring.transform.localScale = Vector3.one * TeamRingSize;
@@ -281,7 +297,7 @@ namespace MiniChess.Client.Units
             if (prefab == null)
                 return;
 
-            _shield = Instantiate(prefab, transform, false);
+            _shield = Instantiate(prefab, _decor, false);
             _shield.name = "Shared Shield";
             _shield.transform.localScale = Vector3.one * scale;
         }
@@ -308,17 +324,20 @@ namespace MiniChess.Client.Units
             {
                 _movePath.Clear();
                 EndPortal();
+                EndPortalWalk();
                 gameObject.SetActive(false);
                 return;
             }
 
             gameObject.SetActive(true);
             _targetPosition = coordinates.ToWorld(Unit.Position.Value);
-            if (_movePath.Count == 0 && !_portal)
+            if (_movePath.Count == 0 && !_portal && !_portalWalk)
                 transform.localPosition = _targetPosition;
 
             bool acted = !Unit.HasCombatActionLeft;
             _body.SetTint(acted ? _actedColor : _teamColor);
+            if (_portalCopy != null)
+                _portalCopy.SetTint(acted ? _actedColor : _teamColor);
             SetRingColor(acted ? _ringActedColor : _ringColor);
             SyncBodyMaterial();
             if (_face != null)
@@ -357,7 +376,7 @@ namespace MiniChess.Client.Units
         /// </summary>
         public float? GetArrivalDelay(Vector3 point)
         {
-            if (_portal || _movePath.Count < 2)
+            if (_portal || _portalWalk || _movePath.Count < 2)
                 return null;
 
             for (int i = 1; i < _movePath.Count; i++)
@@ -411,6 +430,8 @@ namespace MiniChess.Client.Units
         {
             _yaw = yaw;
             _body.transform.localRotation = Quaternion.Euler(0f, yaw, 0f) * _bodyBaseRotation;
+            if (_portalCopy != null)
+                _portalCopy.transform.localRotation = _body.transform.localRotation;
         }
 
         /// <summary>몸체가 쥔 무기의 궤적(WeaponTrail)을 seconds 초 동안 끄고 남은 궤적을 지운다(돌진 등 몸 전체가 빠르게 움직일 때).</summary>
@@ -442,6 +463,12 @@ namespace MiniChess.Client.Units
         private void Update()
         {
             UpdateTurn();
+
+            if (_portalWalk)
+            {
+                UpdatePortalWalk();
+                return;
+            }
 
             if (_portal)
             {
@@ -494,10 +521,79 @@ namespace MiniChess.Client.Units
             transform.localScale = Vector3.one;
         }
 
+        /// <summary>
+        /// 실 관문을 걸어서 지난다(ThreadPortalEffect). from/to 는 출발/도착 칸 윗면 중심, entry/exit 는 입구/출구 문 중심(월드). Sync 전에 호출한다.
+        ///   - 이 뷰(실제 유닛)는 바로 출구 뒤(from + 입구 → 출구)로 옮겨 출구 뒤쪽이 지워진 채 서고, 출발 자리에는 같은 모습의 몸체 사본을 두어 입구 너머가 지워지게 한다.
+        ///     사본은 이 뷰의 자식이라 이 뷰와 같이 움직인다(입구 → 출구만큼 떨어진 자리). 화면에서는 출발 자리의 유닛이 그대로 입구로 걸어 들어가고 출구에서 걸어 나온다.
+        ///   - 몸체는 이동 방향으로 돌고 도착한 뒤에도 그 방향을 유지한다. 몸체 말고 붙는 표시(Decor)는 지나는 동안 숨긴다.
+        ///   - delay 초 뒤 speed(m/초)로 걸어 도착 칸에 닿으면 사본을 지우고 자르기를 끄고 표시를 다시 보인다.
+        /// 문에 닿는 몸 자리는 glowColor 로 glowWidth 폭만큼 빛난다.
+        /// </summary>
+        public void BeginPortalWalk(Vector3 from, Vector3 to, Vector3 entry, Vector3 exit, float delay, float speed, Color glowColor, float glowWidth)
+        {
+            if (!gameObject.activeInHierarchy)
+                return;
+
+            EndPortal();
+            EndPortalWalk();
+            _movePath.Clear();
+
+            Vector3 direction = to - from;
+            direction.y = 0f;
+            if (direction.sqrMagnitude < 1e-6f)
+                return;
+            direction.Normalize();
+
+            Vector3 offset = exit - entry;
+            _walkFrom = from + offset;
+            _walkDirection = direction;
+            _walkDistance = Mathf.Max(0f, Vector3.Dot(to - _walkFrom, direction));
+            _walkSpeed = Mathf.Max(0.01f, speed);
+            _walkStart = Time.time + delay;
+            transform.localPosition = _walkFrom;
+
+            _portalCopy = _body.CreateCopy(transform);
+            _portalCopy.transform.localPosition = _body.transform.localPosition - transform.InverseTransformVector(offset);
+            _portalCopy.BeginPlaneClip(direction, entry, glowColor, glowWidth);
+            _body.BeginPlaneClip(-direction, exit, glowColor, glowWidth);
+            _decor.gameObject.SetActive(false);
+            TurnToDirection(transform.InverseTransformDirection(direction));
+            _portalWalk = true;
+        }
+
+        private void UpdatePortalWalk()
+        {
+            float walked = Mathf.Max(0f, Time.time - _walkStart) * _walkSpeed;
+            if (walked >= _walkDistance)
+            {
+                EndPortalWalk();
+                transform.localPosition = _targetPosition;
+                return;
+            }
+
+            transform.localPosition = _walkFrom + _walkDirection * walked;
+        }
+
+        /// <summary>관문 지나기를 끝낸다: 사본을 지우고 자르기를 끄고 붙는 표시를 다시 보인다. 지나는 중이 아니면 아무것도 하지 않는다.</summary>
+        private void EndPortalWalk()
+        {
+            if (!_portalWalk)
+                return;
+
+            _portalWalk = false;
+            if (_portalCopy != null)
+                Destroy(_portalCopy.gameObject);
+            _portalCopy = null;
+            _body.EndPlaneClip();
+            _decor.gameObject.SetActive(true);
+        }
+
         /// <summary>몸체 동작 애니메이션(공격, 스킬)을 재생한다. 애니메이션 없는 몸체는 무시.</summary>
         public void PlayAction(UnitAction action)
         {
             _body.PlayAction(action);
+            if (_portalCopy != null)
+                _portalCopy.PlayAction(action);
         }
 
         /// <summary>캐릭터가 동작 클립을 바꿔 끼웠는지(막기 반응처럼 캐릭터마다 있을 수도 없을 수도 있는 동작에 쓴다).</summary>
@@ -566,7 +662,7 @@ namespace MiniChess.Client.Units
         private void CreateIcon()
         {
             var root = new GameObject("ActionIcon");
-            root.transform.SetParent(transform, false);
+            root.transform.SetParent(_decor, false);
             root.transform.localPosition = Vector3.up * _iconHeight;
             root.AddComponent<Billboard>();
             _iconRoot = root.transform;

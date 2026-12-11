@@ -1,6 +1,7 @@
 // 마법석: 유백색 대리석 + 금빛 광맥(광맥만 발광, 느린 맥동).
 // 굳기/깨지기 연출(UnitBody 덧씌움): _FillHeight 아래만 그리고(가장자리 발광), _Crack 으로 금빛 금이 번지며, _Dissolve 로 조각나 사라진다. 기본값이면 영향 없음.
 // 텍스처 없이 오브젝트 공간 3D 절차적 무늬라 UV 가 없는 메시에도 이음매 없이 붙고, 오브젝트를 움직여도 무늬는 고정된다.
+// 평면 자르기(_PLANE_CLIP 키워드, 관문 통과용, 공용 코드 PlaneClip.hlsl): 월드 평면 _ClipPlane 의 법선 쪽을 모든 패스에서 지우고, 평면에 닿는 자리를 _ClipGlowColor 로 빛낸다.
 Shader "MiniChess/MagicStone"
 {
     Properties
@@ -40,6 +41,11 @@ Shader "MiniChess/MagicStone"
         [HDR] _CrackColor("Crack Color", Color) = (2.2, 1.5, 0.6, 1)
         _Dissolve("Dissolve", Range(0, 1)) = 0
         _DepthOffset("Depth Offset", Float) = 0
+
+        [Header(Plane Clip)]
+        _ClipPlane("Clip Plane (xyz 법선 = 지우는 쪽, w = -dot(법선, 평면 위 점))", Vector) = (0, 1, 0, -1000)
+        [HDR] _ClipGlowColor("Clip Glow Color (평면에 닿는 자리 발광)", Color) = (0.45, 0.9, 1.5, 1)
+        _ClipGlowWidth("Clip Glow Width (발광 폭, m)", Range(0, 0.3)) = 0.06
     }
 
     SubShader
@@ -78,7 +84,13 @@ Shader "MiniChess/MagicStone"
             half4 _CrackColor;
             half _Dissolve;
             float _DepthOffset;
+            float4 _ClipPlane;
+            half4 _ClipGlowColor;
+            float _ClipGlowWidth;
         CBUFFER_END
+
+        // 평면 자르기(공용 코드). _PLANE_CLIP 키워드가 꺼진 평소 변형에는 clip 도, 월드 위치 보간값도 없다.
+        #include "Assets/Art/Shared/Shaders/PlaneClip.hlsl"
         ENDHLSL
 
         Pass
@@ -100,6 +112,7 @@ Shader "MiniChess/MagicStone"
             #pragma multi_compile _ _FORWARD_PLUS
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
+            #pragma multi_compile_local _ _PLANE_CLIP
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
@@ -229,6 +242,7 @@ Shader "MiniChess/MagicStone"
             half4 Frag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
+                half clipGlow = PlaneClipGlow(input.positionWS);
                 float3 pos = input.positionOS;
 
                 // ---- 굳기/깨지기 ----
@@ -308,6 +322,8 @@ Shader "MiniChess/MagicStone"
                 inputData.shadowMask = half4(1, 1, 1, 1);
 
                 half4 color = UniversalFragmentPBR(inputData, surface);
+                // 평면 자르기: 관문에 닿는 자리를 발광 색으로.
+                color.rgb = lerp(color.rgb, _ClipGlowColor.rgb, clipGlow);
                 color.rgb = MixFog(color.rgb, inputData.fogCoord);
                 return color;
             }
@@ -327,6 +343,7 @@ Shader "MiniChess/MagicStone"
             #pragma vertex ShadowVert
             #pragma fragment ShadowFrag
             #pragma multi_compile_instancing
+            #pragma multi_compile_local _ _PLANE_CLIP
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
@@ -341,9 +358,18 @@ Shader "MiniChess/MagicStone"
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
-            float4 ShadowVert(Attributes input) : SV_POSITION
+            struct ShadowVaryings
+            {
+                float4 positionCS : SV_POSITION;
+                #if _PLANE_CLIP
+                    float3 positionWS : TEXCOORD0;
+                #endif
+            };
+
+            ShadowVaryings ShadowVert(Attributes input)
             {
                 UNITY_SETUP_INSTANCE_ID(input);
+                ShadowVaryings output = (ShadowVaryings)0;
                 float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
                 float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
             #if _CASTING_PUNCTUAL_LIGHT_SHADOW
@@ -357,10 +383,20 @@ Shader "MiniChess/MagicStone"
             #else
                 positionCS.z = max(positionCS.z, UNITY_NEAR_CLIP_VALUE);
             #endif
-                return positionCS;
+                output.positionCS = positionCS;
+                #if _PLANE_CLIP
+                    output.positionWS = positionWS;
+                #endif
+                return output;
             }
 
-            half4 ShadowFrag() : SV_Target { return 0; }
+            half4 ShadowFrag(ShadowVaryings input) : SV_Target
+            {
+                #if _PLANE_CLIP
+                    PlaneClip(input.positionWS);
+                #endif
+                return 0;
+            }
             ENDHLSL
         }
 
@@ -376,6 +412,7 @@ Shader "MiniChess/MagicStone"
             #pragma vertex DepthVert
             #pragma fragment DepthFrag
             #pragma multi_compile_instancing
+            #pragma multi_compile_local _ _PLANE_CLIP
 
             struct Attributes
             {
@@ -383,13 +420,32 @@ Shader "MiniChess/MagicStone"
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
-            float4 DepthVert(Attributes input) : SV_POSITION
+            struct DepthVaryings
+            {
+                float4 positionCS : SV_POSITION;
+                #if _PLANE_CLIP
+                    float3 positionWS : TEXCOORD0;
+                #endif
+            };
+
+            DepthVaryings DepthVert(Attributes input)
             {
                 UNITY_SETUP_INSTANCE_ID(input);
-                return TransformObjectToHClip(input.positionOS.xyz);
+                DepthVaryings output = (DepthVaryings)0;
+                output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
+                #if _PLANE_CLIP
+                    output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                #endif
+                return output;
             }
 
-            half DepthFrag() : SV_Target { return 0; }
+            half DepthFrag(DepthVaryings input) : SV_Target
+            {
+                #if _PLANE_CLIP
+                    PlaneClip(input.positionWS);
+                #endif
+                return 0;
+            }
             ENDHLSL
         }
 
@@ -404,6 +460,7 @@ Shader "MiniChess/MagicStone"
             #pragma vertex DepthNormalsVert
             #pragma fragment DepthNormalsFrag
             #pragma multi_compile_instancing
+            #pragma multi_compile_local _ _PLANE_CLIP
 
             struct Attributes
             {
@@ -416,19 +473,28 @@ Shader "MiniChess/MagicStone"
             {
                 float4 positionCS : SV_POSITION;
                 float3 normalWS : TEXCOORD0;
+                #if _PLANE_CLIP
+                    float3 positionWS : TEXCOORD1;
+                #endif
             };
 
             Varyings DepthNormalsVert(Attributes input)
             {
                 UNITY_SETUP_INSTANCE_ID(input);
-                Varyings output;
+                Varyings output = (Varyings)0;
                 output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
+                #if _PLANE_CLIP
+                    output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                #endif
                 return output;
             }
 
             half4 DepthNormalsFrag(Varyings input) : SV_Target
             {
+                #if _PLANE_CLIP
+                    PlaneClip(input.positionWS);
+                #endif
                 return half4(NormalizeNormalPerPixel(input.normalWS), 0.0);
             }
             ENDHLSL

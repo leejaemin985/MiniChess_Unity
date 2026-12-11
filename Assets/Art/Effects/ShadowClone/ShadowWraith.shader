@@ -1,6 +1,7 @@
 // 그림자 분신(낫 캐릭터 일러스트의 보라 그림자 형체): 짙은 보라 반투명 몸 + 가장자리 보라 빛 + 안에서 피어오르는 연기 무늬,
 // 아래로 갈수록 연기처럼 흐려져 풀린다. 높이 기준(_BottomY/_TopY, 월드)은 UnitBody 가 몸체 범위로 넣어 준다(모델/캡슐 공용).
 // _FillHeight(월드 Y) 위는 그리지 않는다: 바닥에서 솟아오르며 형체를 갖추는 연출(UnitBody.Appear)에 쓴다. 기본값이면 영향 없음.
+// 평면 자르기(_PLANE_CLIP 키워드, 관문 통과용, 공용 코드 PlaneClip.hlsl): 월드 평면 _ClipPlane 의 법선 쪽을 지우고, 평면에 닿는 자리를 _ClipGlowColor 로 빛낸다.
 Shader "MiniChess/ShadowWraith"
 {
     Properties
@@ -19,6 +20,11 @@ Shader "MiniChess/ShadowWraith"
         _TopY("Top Y (World)", Float) = 1
         _FillHeight("Fill Height (World Y)", Float) = 100000
         [HDR] _FillEdgeColor("Fill Edge Color", Color) = (1.2, 0.5, 2.0, 1)
+
+        [Header(Plane Clip)]
+        _ClipPlane("Clip Plane (xyz 법선 = 지우는 쪽, w = -dot(법선, 평면 위 점))", Vector) = (0, 1, 0, -1000)
+        [HDR] _ClipGlowColor("Clip Glow Color (평면에 닿는 자리 발광)", Color) = (0.45, 0.9, 1.5, 1)
+        _ClipGlowWidth("Clip Glow Width (발광 폭, m)", Range(0, 0.3)) = 0.06
     }
 
     SubShader
@@ -38,6 +44,7 @@ Shader "MiniChess/ShadowWraith"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_instancing
+            #pragma multi_compile_local _ _PLANE_CLIP
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
@@ -55,7 +62,12 @@ Shader "MiniChess/ShadowWraith"
                 float _TopY;
                 float _FillHeight;
                 half4 _FillEdgeColor;
+                float4 _ClipPlane;
+                half4 _ClipGlowColor;
+                float _ClipGlowWidth;
             CBUFFER_END
+
+            #include "Assets/Art/Shared/Shaders/PlaneClip.hlsl"
 
             struct Attributes
             {
@@ -120,6 +132,7 @@ Shader "MiniChess/ShadowWraith"
             half4 Frag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
+                half clipGlow = PlaneClipGlow(input.positionWS);
 
                 // 피어오르는 연기 무늬(월드 기준이라 크기가 달라도 무늬 굵기가 같다)
                 float3 smokePos = input.positionWS * _SmokeScale + float3(0, -_Time.y * _SmokeSpeed, 0);
@@ -143,6 +156,9 @@ Shader "MiniChess/ShadowWraith"
                     + _SmokeColor.rgb * pow(smoke, 3.0) * _SmokeIntensity
                     + _FillEdgeColor.rgb * fillEdge;
                 half alpha = saturate(_BaseColor.a + rim * 0.4 + fillEdge) * fade;
+                // 평면 자르기: 관문에 닿는 자리를 발광 색으로.
+                color = lerp(color, _ClipGlowColor.rgb, clipGlow);
+                alpha = max(alpha, clipGlow);
                 clip(alpha - 0.01);
                 return half4(color, alpha);
             }

@@ -618,7 +618,7 @@ namespace MiniChess.Client.Presentation
 
         /// <summary>
         /// 시전자가 일으킨 순간이동마다 워프 이펙트(실 관문 등)를 재생하고, 이펙트가 있으면 옮겨지는 유닛을 출발 칸으로 가라앉혔다가
-        /// 도착 칸에서 솟아오르게 한다(없으면 원래대로 바로 옮겨짐).
+        /// 도착 칸에서 솟아오르게 한다(없으면 원래대로 바로 옮겨짐). 실 관문(ThreadPortalEffect)은 가라앉는 대신 입구로 걸어 들어가 출구에서 걸어 나온다.
         /// 위치 교환(분신 교환 등)은 두 유닛의 이동이 한 쌍으로 기록되므로 이펙트는 첫 이동에서 한 번만 재생하고, 두 유닛 모두 가라앉았다 솟아오른다.
         /// </summary>
         private void PlaySkillWarps(SkillCastGroup cast)
@@ -633,7 +633,9 @@ namespace MiniChess.Client.Presentation
                 else
                     effect = _skillEffects.PlayWarp(used.CasterId, used.SkillId, moved.From, moved.To);
 
-                if (effect != null)
+                if (effect is ThreadPortalEffect portal)
+                    _units.PlayPortalWalk(moved.UnitId, moved.From, moved.To, portal);
+                else if (effect != null)
                     _units.PlayPortal(moved.UnitId, moved.From, moved.To, effect.SinkDelay, effect.SinkTime, effect.RiseTime);
             }
         }

@@ -16,6 +16,9 @@ namespace MiniChess.Client.Units
     /// 순간이동 노이즈(BlinkOut/BlinkIn): 캐릭터 툰 셰이더의 _BLINK 변형으로 세로 줄무늬가 번지며 사라지거나 나타난다.
     /// 재생하는 동안만 머티리얼을 복제해 키워드를 켜고, 다 나타나면 원래 머티리얼로 되돌린다(평소 변형에는 비용이 없다).
     /// _Blink 를 지원하지 않는 머티리얼의 렌더러는 절반쯤 사라졌을 때 통째로 숨긴다.
+    /// 평면 자르기(BeginPlaneClip/EndPlaneClip, 실 관문 통과): 셰이더의 _PLANE_CLIP 변형으로 월드 평면 한쪽을 지우고 평면에 닿는 자리를 빛낸다.
+    /// 순간이동 노이즈처럼 쓰는 동안만 머티리얼을 복제한다. _ClipPlane 을 지원하지 않는 렌더러는 중심이 지우는 쪽에 있으면 통째로 숨긴다.
+    /// 사본(CreateCopy): 같은 모델과 지금 모습(기본/교체 머티리얼, 색, 설치 자세, 애니메이션 상태)을 한 몸체를 하나 더 만든다(관문 반대쪽에 보일 몸).
     /// </summary>
     public class UnitBody : MonoBehaviour
     {
@@ -28,7 +31,11 @@ namespace MiniChess.Client.Units
         private static readonly int TopYId = Shader.PropertyToID("_TopY");
         private static readonly int BlinkId = Shader.PropertyToID("_Blink");
         private static readonly int BlinkSeedId = Shader.PropertyToID("_BlinkSeed");
+        private static readonly int ClipPlaneId = Shader.PropertyToID("_ClipPlane");
+        private static readonly int ClipGlowColorId = Shader.PropertyToID("_ClipGlowColor");
+        private static readonly int ClipGlowWidthId = Shader.PropertyToID("_ClipGlowWidth");
         private const string BlinkKeyword = "_BLINK";
+        private const string PlaneClipKeyword = "_PLANE_CLIP";
         private const float NoFill = 100000f;
 
         /// <summary>깨지기 연출에서 금이 번지는 구간(나머지는 조각나 사라짐).</summary>
@@ -74,6 +81,20 @@ namespace MiniChess.Client.Units
         private float _blinkDuration;
         private bool _blinkPlaying;
 
+        /// <summary>평면 자르기 중인 렌더러별 머티리얼(지원하지 않는 칸은 그대로)과 그 전 머티리얼. 자르는 중이 아니면 null.</summary>
+        private Material[][] _clipMaterials;
+        private Material[][] _clipRestore;
+        private readonly List<Material> _clipClones = new List<Material>();
+        private Vector3 _clipNormal;
+        private Vector3 _clipPoint;
+
+        /// <summary>사본을 같은 모습으로 만들기 위한 생성 값과 설치 자세.</summary>
+        private GameObject _prefab;
+        private float _height;
+        private float _width;
+        private float _scale;
+        private bool _installed;
+
         /// <param name="prefab">캐릭터 모델 프리팹. null 이면 width × height 캡슐을 만든다.</param>
         /// <param name="scale">전체 크기 배율(소환물 축소 등).</param>
         public static UnitBody Create(Transform parent, GameObject prefab, float height, float width, float scale)
@@ -95,8 +116,165 @@ namespace MiniChess.Client.Units
 
             body.name = "Body";
             var unitBody = body.AddComponent<UnitBody>();
+            unitBody._prefab = prefab;
+            unitBody._height = height;
+            unitBody._width = width;
+            unitBody._scale = scale;
             unitBody.Collect(tintable: prefab == null);
             return unitBody;
+        }
+
+        /// <summary>
+        /// 같은 모델로 몸체를 하나 더 만들어 지금 모습을 옮긴다: 기본 머티리얼(분신 그림자 등), 교체 머티리얼(봉인 등), 색, 설치 자세, 애니메이션 상태와 시간.
+        /// 자리(부모 기준 위치)는 이 몸체와 같고, 회전은 지금 회전이다. 진행 중인 연출(굳기/깨지기, 순간이동 노이즈, 솟아오르기)은 옮기지 않는다.
+        /// </summary>
+        public UnitBody CreateCopy(Transform parent)
+        {
+            UnitBody copy = Create(parent, _prefab, _height, _width, _scale);
+            copy.name = "Body (Copy)";
+            copy.transform.localPosition = transform.localPosition;
+            copy.transform.localRotation = transform.localRotation;
+            if (_baseMaterial != null)
+                copy.SetBaseMaterial(_baseMaterial);
+            if (_override != null)
+                copy.SetOverride(_override);
+            if (_tint.HasValue)
+                copy.SetTint(_tint.Value);
+            copy.SyncInstalled(_installed);
+            copy.CopyAnimation(_animator);
+            return copy;
+        }
+
+        /// <summary>source 의 레이어별 지금 상태와 시간, 값 파라미터(트리거 제외)를 이 몸체의 Animator 에 옮긴다.</summary>
+        private void CopyAnimation(Animator source)
+        {
+            if (source == null || _animator == null || source.runtimeAnimatorController == null || _animator.runtimeAnimatorController == null)
+                return;
+
+            foreach (AnimatorControllerParameter parameter in source.parameters)
+            {
+                switch (parameter.type)
+                {
+                    case AnimatorControllerParameterType.Bool:
+                        _animator.SetBool(parameter.nameHash, source.GetBool(parameter.nameHash));
+                        break;
+                    case AnimatorControllerParameterType.Float:
+                        _animator.SetFloat(parameter.nameHash, source.GetFloat(parameter.nameHash));
+                        break;
+                    case AnimatorControllerParameterType.Int:
+                        _animator.SetInteger(parameter.nameHash, source.GetInteger(parameter.nameHash));
+                        break;
+                }
+            }
+
+            for (int layer = 0; layer < source.layerCount && layer < _animator.layerCount; layer++)
+            {
+                AnimatorStateInfo state = source.GetCurrentAnimatorStateInfo(layer);
+                _animator.Play(state.fullPathHash, layer, state.normalizedTime);
+            }
+
+            _animator.Update(0f);
+        }
+
+        /// <summary>
+        /// 평면 자르기를 켠다: normal 쪽(지우는 쪽)으로 point 를 지나는 평면 너머를 지우고, 평면에 닿는 자리를 glowColor 로 glowWidth 폭만큼 빛낸다.
+        /// 지금 머티리얼 중 _ClipPlane 을 지원하는 칸만 복제해 키워드를 켠다. 이미 켜져 있으면 평면만 바꾼다.
+        /// </summary>
+        public void BeginPlaneClip(Vector3 normal, Vector3 point, Color glowColor, float glowWidth)
+        {
+            if (_clipMaterials == null)
+                CreateClipMaterials();
+
+            _clipNormal = normal.normalized;
+            _clipPoint = point;
+            var plane = new Vector4(_clipNormal.x, _clipNormal.y, _clipNormal.z, -Vector3.Dot(_clipNormal, point));
+            foreach (Material clone in _clipClones)
+            {
+                clone.SetVector(ClipPlaneId, plane);
+                clone.SetColor(ClipGlowColorId, glowColor);
+                clone.SetFloat(ClipGlowWidthId, glowWidth);
+            }
+
+            UpdatePlaneClip();
+        }
+
+        /// <summary>평면 자르기를 끄고 자르기 전 머티리얼로 되돌린 뒤 복제본을 지운다. 그 사이 다른 연출이 머티리얼을 바꿨으면 그것은 그대로 둔다.</summary>
+        public void EndPlaneClip()
+        {
+            if (_clipMaterials == null)
+                return;
+
+            for (int i = 0; i < _renderers.Length; i++)
+            {
+                if (_renderers[i] == null)
+                    continue;
+                _renderers[i].enabled = true;
+                if (SameMaterials(_renderers[i].sharedMaterials, _clipMaterials[i]))
+                    _renderers[i].sharedMaterials = _clipRestore[i];
+            }
+
+            foreach (Material clone in _clipClones)
+                Destroy(clone);
+            _clipClones.Clear();
+            _clipMaterials = null;
+            _clipRestore = null;
+        }
+
+        /// <summary>지금 머티리얼 칸마다 _ClipPlane 을 지원하면 복제해 키워드를 켜고 바꿔 끼운다.</summary>
+        private void CreateClipMaterials()
+        {
+            _clipMaterials = new Material[_renderers.Length][];
+            _clipRestore = new Material[_renderers.Length][];
+            for (int i = 0; i < _renderers.Length; i++)
+            {
+                Material[] current = _renderers[i].sharedMaterials;
+                var replaced = new Material[current.Length];
+                for (int slot = 0; slot < current.Length; slot++)
+                {
+                    Material source = current[slot];
+                    if (source == null || !source.HasProperty(ClipPlaneId))
+                    {
+                        replaced[slot] = source;
+                        continue;
+                    }
+
+                    var clone = new Material(source) { name = source.name + " (Clip)" };
+                    clone.EnableKeyword(PlaneClipKeyword);
+                    _clipClones.Add(clone);
+                    replaced[slot] = clone;
+                }
+
+                _clipRestore[i] = current;
+                _clipMaterials[i] = replaced;
+                _renderers[i].sharedMaterials = replaced;
+            }
+        }
+
+        /// <summary>_ClipPlane 을 지원하지 않는 렌더러는 중심(경계 상자)이 지우는 쪽에 있으면 숨긴다.</summary>
+        private void UpdatePlaneClip()
+        {
+            if (_clipMaterials == null)
+                return;
+
+            for (int i = 0; i < _renderers.Length; i++)
+            {
+                if (_renderers[i] == null || UsesKeyword(_clipMaterials[i], PlaneClipKeyword))
+                    continue;
+                _renderers[i].enabled = Vector3.Dot(_renderers[i].bounds.center - _clipPoint, _clipNormal) <= 0f;
+            }
+        }
+
+        private static bool SameMaterials(Material[] a, Material[] b)
+        {
+            if (a.Length != b.Length)
+                return false;
+            for (int i = 0; i < a.Length; i++)
+            {
+                if (a[i] != b[i])
+                    return false;
+            }
+
+            return true;
         }
 
         /// <summary>동작 애니메이션을 재생한다(Animator 트리거). 애니메이션이 없는 몸체(캡슐, 리깅 안 된 모델)는 무시한다.</summary>
@@ -161,6 +339,7 @@ namespace MiniChess.Client.Units
         /// <summary>박격포 설치 여부(Unit.IsInstalled)를 몸체 자세(InstallStance: 무기 보관 위치, 보조 대기)에 반영한다. 자세 설정이 없는 몸체는 무시.</summary>
         public void SyncInstalled(bool installed)
         {
+            _installed = installed;
             foreach (InstallStance stance in _stances)
                 stance.Sync(installed);
         }
@@ -328,7 +507,7 @@ namespace MiniChess.Client.Units
             // _Blink 를 지원하지 않는 렌더러는 절반쯤에서 통째로 숨긴다.
             for (int i = 0; i < _renderers.Length; i++)
             {
-                if (!UsesBlink(_blinkMaterials[i]))
+                if (!UsesKeyword(_blinkMaterials[i], BlinkKeyword))
                     _renderers[i].enabled = _blink < 0.5f;
             }
 
@@ -340,11 +519,11 @@ namespace MiniChess.Client.Units
                 EndBlink();
         }
 
-        private static bool UsesBlink(Material[] materials)
+        private static bool UsesKeyword(Material[] materials, string keyword)
         {
             foreach (Material material in materials)
             {
-                if (material != null && material.IsKeywordEnabled(BlinkKeyword))
+                if (material != null && material.IsKeywordEnabled(keyword))
                     return true;
             }
 
@@ -384,6 +563,7 @@ namespace MiniChess.Client.Units
         {
             UpdateBlink();
             UpdateBase();
+            UpdatePlaneClip();
             if (_transition == Transition.None)
                 return;
 
@@ -427,6 +607,7 @@ namespace MiniChess.Client.Units
         private void OnDestroy()
         {
             EndBlink();
+            EndPlaneClip();
             if (_overlayMaterial != null)
                 Destroy(_overlayMaterial);
         }
