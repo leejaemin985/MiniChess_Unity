@@ -176,6 +176,7 @@ GameObject:
   m_Component:
   - component: {fileID: 49309463292253964}
   - component: {fileID: 6310819416447054262}
+  - component: {fileID: 8473883002943549521}
   m_Layer: 0
   m_Name: FX_ThreadPortal
   m_TagString: Untagged
@@ -225,11 +226,39 @@ MonoBehaviour:
   snapshotCamera: {fileID: 1246113023089506064}
   portalHeight: 0.6
   edgeMargin: 0.03
-  walkDelay: 0.3
-  walkSpeed: 1
+  opening: {fileID: 8473883002943549521}
+  walkDelay: 1
+  walkSpeed: 0.75
+  closeHold: 0.5
   clipGlowColor: {r: 1.2, g: 2.4, b: 4, a: 1}
   clipGlowWidth: 0.06
   snapshotResolution: 256
+--- !u!114 &8473883002943549521
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1453005136996913398}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 06130982f45a0c549a072fcab46c97d7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  views:
+  - {fileID: 41197702428377768}
+  - {fileID: 5394925903182943048}
+  rims:
+  - {fileID: 8714294947736892309}
+  - {fileID: 3385831985926030674}
+  seamTime: 0.2
+  openTime: 0.3
+  flashTime: 0.25
+  seamWidth: 0.05
+  overshoot: 1.2
+  edgeGlow: 1
+  flashGlow: 3
+  rimFlash: 5
 --- !u!1 &1616297426864314155
 GameObject:
   m_ObjectHideFlags: 0

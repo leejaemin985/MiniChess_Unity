@@ -14,7 +14,8 @@ namespace MiniChess.Client.Visuals.Effects
     ///     맵 씬(활성 씬)만 찍도록 다른 씬(경기 화면: 유닛, 이펙트, 칸 표시, 이 문)의 렌더러는 찍는 동안만 끈다.
     ///     카메라(snapshotCamera)는 프리팹에 꺼 둔 채로 두고(그림자/후처리/안티에일리어싱 끔), 찍을 때만 직접 렌더한다.
     ///     그림은 임시 렌더텍스처(세로 snapshotResolution, 가로는 창 비율만큼)에 찍어 렌더러별 프로퍼티(_PortalTex)로 넘기고 닫힐 때 돌려준다.
-    ///   - 문은 walkDelay 뒤 유닛이 다 걸어 나올 때(walkSpeed) 바로 사라진다(열리고 닫히는 연출은 아직 없다).
+    ///   - 열고 닫기(opening, PortalOpening): 세우자마자 두 문이 동시에 열린다(솔기가 그어지고 → 벌어지며 테두리가 감기고 → 번쩍임).
+    ///     유닛은 walkDelay 뒤 walkSpeed 로 걷고, 다 걸어 나온 뒤 closeHold 동안 열어 두었다가 열림을 거꾸로 돌려 닫고, 다 닫히면 문을 끈다.
     /// 상속한 가라앉기 시간(SinkDelay/SinkTime/RiseTime)은 쓰지 않는다.
     /// </summary>
     public sealed class ThreadPortalEffect : WarpEffect
@@ -35,10 +36,14 @@ namespace MiniChess.Client.Visuals.Effects
         [SerializeField] private float portalHeight = 0.6f;
         [Tooltip("문(테두리 포함)을 칸 경계에서 안으로 띄우는 거리(m).")]
         [SerializeField, Min(0f)] private float edgeMargin = 0.03f;
-        [Tooltip("문이 선 뒤 유닛이 걷기 시작할 때까지의 시간(초).")]
-        [SerializeField, Min(0f)] private float walkDelay = 0.3f;
+        [Tooltip("두 문을 열고 닫는 연출. 비우면 바로 보였다가 바로 사라진다.")]
+        [SerializeField] private PortalOpening opening;
+        [Tooltip("문이 선 뒤 유닛이 걷기 시작할 때까지의 시간(초). 열리는 연출(opening)이 끝난 뒤가 되게 한다.")]
+        [SerializeField, Min(0f)] private float walkDelay = 1f;
         [Tooltip("문을 지나는 동안 걷는 속도(m/초).")]
-        [SerializeField, Min(0.01f)] private float walkSpeed = 1f;
+        [SerializeField, Min(0.01f)] private float walkSpeed = 0.75f;
+        [Tooltip("유닛이 다 걸어 나온 뒤 문을 닫기 시작할 때까지의 시간(초).")]
+        [SerializeField, Min(0f)] private float closeHold = 0.5f;
         [Tooltip("문에 닿는 몸 자리의 발광 색(HDR).")]
         [SerializeField, ColorUsage(false, true)] private Color clipGlowColor = new Color(0.45f, 0.9f, 1.5f);
         [Tooltip("문에 닿는 몸 자리의 발광 폭(m).")]
@@ -53,6 +58,7 @@ namespace MiniChess.Client.Visuals.Effects
         private RenderTexture _exitTexture;
         private float _elapsed;
         private float _closeTime;
+        private bool _closing;
         private bool _playing;
 
         public Vector3 EntryPosition => entry.position;
@@ -91,12 +97,15 @@ namespace MiniChess.Client.Visuals.Effects
             // 유닛은 출구 뒤(출발 자리 + 입구 → 출구)에서 도착 칸까지 걷는다(UnitView.BeginPortalWalk 와 같은 계산).
             Vector3 start = from + (exit.position - entry.position);
             float walk = Mathf.Max(0f, Vector3.Dot(to - start, direction));
-            _closeTime = walkDelay + walk / walkSpeed;
+            _closeTime = walkDelay + walk / walkSpeed + closeHold;
             _elapsed = 0f;
+            _closing = false;
             _playing = true;
 
             Capture();
             SetOpen(true);
+            if (opening != null)
+                opening.Play();
         }
 
         protected override void Update()
@@ -106,7 +115,14 @@ namespace MiniChess.Client.Visuals.Effects
                 return;
 
             _elapsed += Time.deltaTime;
-            if (_elapsed >= _closeTime)
+            if (!_closing && _elapsed >= _closeTime)
+            {
+                _closing = true;
+                if (opening != null)
+                    opening.Close();
+            }
+
+            if (_elapsed >= _closeTime + (opening != null ? opening.Duration : 0f))
                 Close();
         }
 
