@@ -44,9 +44,10 @@ namespace MiniChess.Client.Visuals.Effects
         [SerializeField, Range(2, 24)] private int segments = 10;
 
         [Header("Timing")]
-        [Tooltip("핀이 떨어져 꽂히는 시간(초). 핀마다 pinStagger 만큼 늦게 떨어진다.")]
-        [SerializeField, Min(0.01f)] private float pinDropTime = 0.12f;
-        [SerializeField, Min(0f)] private float pinStagger = 0.05f;
+        [Tooltip("핀 하나가 떨어져 꽂히는 시간(초).")]
+        [SerializeField, Min(0.01f)] private float pinDropTime = 0.08f;
+        [Tooltip("핀이 하나씩 떨어지는 간격(초, 최소/최대). 짧은 간격과 긴 간격을 번갈아 엇박으로 꽂힌다.")]
+        [SerializeField] private Vector2 pinInterval = new Vector2(0.04f, 0.11f);
         [SerializeField] private float pinDropHeight = 0.6f;
         [Tooltip("가닥이 하나 감기기 시작하는 간격(초).")]
         [SerializeField, Min(0f)] private float weaveStep = 0.02f;
@@ -62,18 +63,19 @@ namespace MiniChess.Client.Visuals.Effects
         private readonly List<int> _unravelFromEnd = new List<int>();
         private Vector3[] _pinRest;
         private Vector3[] _pinScale;
+        private float[] _pinStart;
+        private bool[] _pinLanded;
         private Color _colorA, _colorB;
         private float _elapsed;
         private float _shake = -1f;
         private float _unravel = -1f;
-        private bool _pinFlashed;
+        private float _weaveStart;
         private bool _knotsEmitted;
         private bool _settled;
 
         protected override bool PlayParticlesOnSpawn => false;
 
-        private float WeaveStart => pinDropTime + pinStagger * (pins.Length - 1);
-        private float WeaveEnd => WeaveStart + weaveStep * (_strands.Count - 1) + weaveTime;
+        private float WeaveEnd => _weaveStart + weaveStep * (_strands.Count - 1) + weaveTime;
 
         private void Awake()
         {
@@ -94,6 +96,8 @@ namespace MiniChess.Client.Visuals.Effects
 
             _pinRest = new Vector3[pins.Length];
             _pinScale = new Vector3[pins.Length];
+            _pinStart = new float[pins.Length];
+            _pinLanded = new bool[pins.Length];
             for (int i = 0; i < pins.Length; i++)
             {
                 _pinRest[i] = pins[i].localPosition;
@@ -106,11 +110,60 @@ namespace MiniChess.Client.Visuals.Effects
             _elapsed = 0f;
             _shake = -1f;
             _unravel = -1f;
-            _pinFlashed = false;
             _knotsEmitted = false;
             _settled = false;
+            OrderPins();
             shimmer.Play(false);
             Apply();
+        }
+
+        /// <summary>
+        /// 핀이 떨어지는 순서와 시각을 정한다(꺼낼 때마다 새로). 순서는 섞되 둘레를 따라 도는 순서(0,1,2,3 등)는 피해 여기저기 꽂히게 하고,
+        /// 간격은 짧은 것과 긴 것을 번갈아 엇박으로 한다. 실은 마지막 핀이 꽂힌 뒤부터 감긴다.
+        /// </summary>
+        private void OrderPins()
+        {
+            int count = pins.Length;
+            var order = new int[count];
+            for (int i = 0; i < count; i++)
+                order[i] = i;
+            for (int attempt = 0; attempt < 8; attempt++)
+            {
+                for (int i = count - 1; i > 0; i--)
+                {
+                    int j = Random.Range(0, i + 1);
+                    (order[i], order[j]) = (order[j], order[i]);
+                }
+
+                if (!WalksAround(order))
+                    break;
+            }
+
+            bool shortFirst = Random.value < 0.5f;
+            float time = 0f;
+            for (int k = 0; k < count; k++)
+            {
+                _pinStart[order[k]] = time;
+                _pinLanded[order[k]] = false;
+                float t = (k % 2 == 0) == shortFirst ? Random.Range(0f, 0.35f) : Random.Range(0.65f, 1f);
+                time += Mathf.Lerp(pinInterval.x, pinInterval.y, t);
+            }
+
+            _weaveStart = (count > 0 ? _pinStart[order[count - 1]] : 0f) + pinDropTime;
+        }
+
+        /// <summary>순서가 이웃한 모서리로만 이어지는지(둘레를 따라 돈다).</summary>
+        private static bool WalksAround(int[] order)
+        {
+            int count = order.Length;
+            for (int k = 1; k < count; k++)
+            {
+                int step = (order[k] - order[k - 1] + count) % count;
+                if (step != 1 && step != count - 1)
+                    return false;
+            }
+
+            return true;
         }
 
         /// <summary>맞았다: 그물이 출렁이고 불티가 튄다.</summary>
@@ -162,7 +215,7 @@ namespace MiniChess.Client.Visuals.Effects
 
             for (int i = 0; i < _strands.Count; i++)
             {
-                float reach = Mathf.Clamp01((_elapsed - WeaveStart - weaveStep * i) / weaveTime);
+                float reach = Mathf.Clamp01((_elapsed - _weaveStart - weaveStep * i) / weaveTime);
                 reach = 1f - (1f - reach) * (1f - reach);
                 DrawStrand(i, reach, shake, unravel);
             }
@@ -182,18 +235,20 @@ namespace MiniChess.Client.Visuals.Effects
         {
             for (int i = 0; i < pins.Length; i++)
             {
-                float drop = Mathf.Clamp01((_elapsed - pinStagger * i) / pinDropTime);
+                float drop = Mathf.Clamp01((_elapsed - _pinStart[i]) / pinDropTime);
                 Vector3 position = _pinRest[i] + Vector3.up * (pinDropHeight * (1f - drop * drop));
                 position += Vector3.down * (pinHeight * unravel);
                 pins[i].localPosition = position;
                 pins[i].localScale = _pinScale[i] * (1f - unravel);
-                pins[i].gameObject.SetActive(_elapsed >= pinStagger * i && unravel < 1f);
-            }
+                pins[i].gameObject.SetActive(_elapsed >= _pinStart[i] && unravel < 1f);
 
-            if (!_pinFlashed && _elapsed >= pinDropTime)
-            {
-                _pinFlashed = true;
-                pinFlash.Play(false);
+                // 꽂히는 순간 그 핀 발밑에서 번쩍인다.
+                if (!_pinLanded[i] && drop >= 1f)
+                {
+                    _pinLanded[i] = true;
+                    var emit = new ParticleSystem.EmitParams { applyShapeToPosition = false, position = new Vector3(_pinRest[i].x, 0.02f, _pinRest[i].z) };
+                    pinFlash.Emit(emit, 1);
+                }
             }
         }
 
