@@ -13,6 +13,8 @@ namespace MiniChess.Client.Visuals
     ///     방향이 바뀔 때마다 물결이 실 끝으로 흘러간다(흐느적거림). 기록 뒤에 몸이 움직이거나 돈 만큼은 반영되지 않으므로
     ///     끝으로 갈수록 몸 움직임에 뒤처져 끌려온다(월드 공간 관성). 가만히 있으면 늦은 기록 = 늦은 궤적 시간이다.
     ///   - SetTrailing(true) 동안은 흐느적거리기를 끄고 바늘귀가 지나간 자리를 기록해, 점들이 그 길을 그대로 밟아 따라온다(바늘이 나는 동안).
+    ///   - 노이즈(noiseStrength 등): 물리와 상관없이 그리는 위치에만 펄린 노이즈 흔들림을 더한다(파티클 Noise 모듈의 Position Amount 처럼).
+    ///     흐느적거림, 지나간 길 따라오기, 관성 위에 그대로 얹혀 어느 상태에서든 설정한 만큼 보인다. 실마다 난수를 따로 써서 가닥끼리 다르게 흔들린다.
     ///   - startAnchor 가 바뀌면(실행 중에 바늘귀를 찾아 넣는 경우 등) 새 바늘귀에서 실을 다시 놓는다.
     ///   - 관문 통과(UnitView.BeginPortalWalk): 사본 몸체의 실은 CopyFrom 으로 같은 상태를 가져오고, 순간이동한 실은 Shift 로 통째로 옮긴다(끌려가지 않게).
     /// 바늘 위치를 덮어쓰는 NeedleFlight 등이 끝난 뒤의 바늘귀를 읽도록 늦게 돈다. 점은 월드 좌표라 실 오브젝트는 몸체 어디에 두어도 된다.
@@ -60,6 +62,20 @@ namespace MiniChess.Client.Visuals
         [Min(0f)] public float drift = 2f;
         [Min(0f)] public float driftSpeed = 0.6f;
 
+        [Header("Noise (그리는 위치에 더하는 흔들림)")]
+        [Tooltip("흔들림 세기 범위(m, 최소/최대). 세기가 시간에 따라 이 범위 안에서 천천히 오르내린다. 둘 다 0 이면 끈다.")]
+        public Vector2 noiseStrength = Vector2.zero;
+        [Tooltip("세기가 최소~최대 사이를 오르내리는 빠르기.")]
+        [Min(0f)] public float noiseStrengthSpeed = 0.4f;
+        [Tooltip("실 전체에 생기는 굽이 수 정도. 높을수록 잔물결, 낮을수록 큰 굽이.")]
+        [Min(0f)] public float noiseFrequency = 2.5f;
+        [Tooltip("흔들림이 바뀌는 빠르기.")]
+        [Min(0f)] public float noiseSpeed = 1.2f;
+        [Tooltip("축별 세기(월드 X, Y, Z). 예: (0, 1, 0) 이면 위아래로만 흔들린다.")]
+        public Vector3 noiseAxes = Vector3.one;
+        [Tooltip("실을 따라 세기(가로 0 = 바늘귀, 1 = 실 끝). 바늘귀 자리는 곡선과 상관없이 늘 0 이라 실이 바늘에서 떨어지지 않는다.")]
+        public AnimationCurve noiseAlong = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
+
         [Header("Render")]
         [Tooltip("물리 점 사이를 나누는 수. 클수록 곡선이 매끈하다.")]
         [Range(1, 12)] public int subdivisions = 5;
@@ -72,6 +88,7 @@ namespace MiniChess.Client.Visuals
         private float _frame;
         private float _time;
         private float _flowWeight = 1f;
+        private float _noiseSeed;
         private bool _trailing;
         private float _trailWeight;
         private readonly List<Vector3> _trail = new List<Vector3>();
@@ -103,7 +120,7 @@ namespace MiniChess.Client.Visuals
         }
 
         /// <summary>
-        /// source 의 지금 상태(점과 속도, 흐느적거림/지나간 길 기록, 시간)를 offset 만큼 옮겨 그대로 가져온다.
+        /// source 의 지금 상태(점과 속도, 흐느적거림/지나간 길 기록, 시간, 노이즈 난수)를 offset 만큼 옮겨 그대로 가져온다.
         /// 관문 사본처럼 같은 실이 다른 자리에 하나 더 보여야 할 때 쓴다. 점 수가 다르면 가져오지 않는다.
         /// </summary>
         public void CopyFrom(MagicThread source, Vector3 offset)
@@ -126,6 +143,7 @@ namespace MiniChess.Client.Visuals
             _spacing = source._spacing;
             _frame = source._frame;
             _time = source._time;
+            _noiseSeed = source._noiseSeed;
             _flowWeight = source._flowWeight;
             _trailing = source._trailing;
             _trailWeight = source._trailWeight;
@@ -172,6 +190,7 @@ namespace MiniChess.Client.Visuals
         {
             _line = GetComponent<LineRenderer>();
             _line.useWorldSpace = true;
+            _noiseSeed = Random.Range(0f, 1000f);
             Build();
         }
 
@@ -473,7 +492,32 @@ namespace MiniChess.Client.Visuals
                     _render[k++] = CatmullRom(p0, p1, p2, p3, s / (float)subdivisions);
             }
             _render[k] = _nodes[nodeCount - 1];
+            AddNoise();
             _line.SetPositions(_render);
+        }
+
+        /// <summary>
+        /// 그리는 점마다 펄린 노이즈 흔들림을 더한다. 실을 따라(u) 굽이가 noiseFrequency 개쯤 생기고 시간에 따라 noiseSpeed 로 바뀐다.
+        /// 세기는 noiseStrength 범위 안에서 noiseStrengthSpeed 로 오르내리고, 축별(noiseAxes)과 실을 따라(noiseAlong) 곱한다. 바늘귀(첫 점)는 그대로 둔다.
+        /// </summary>
+        private void AddNoise()
+        {
+            if (noiseStrength.x <= 0f && noiseStrength.y <= 0f)
+                return;
+
+            float strength = Mathf.Lerp(noiseStrength.x, noiseStrength.y, Mathf.Clamp01(Mathf.PerlinNoise(_noiseSeed, _time * noiseStrengthSpeed)));
+            float scroll = _time * noiseSpeed;
+            int last = _render.Length - 1;
+            for (int k = 1; k <= last; k++)
+            {
+                float u = k / (float)last;
+                float x = u * noiseFrequency + _noiseSeed;
+                var offset = new Vector3(
+                    (Mathf.PerlinNoise(x, scroll) - 0.5f) * noiseAxes.x,
+                    (Mathf.PerlinNoise(x + 31.7f, scroll + 17.3f) - 0.5f) * noiseAxes.y,
+                    (Mathf.PerlinNoise(x + 63.1f, scroll + 41.9f) - 0.5f) * noiseAxes.z);
+                _render[k] += offset * (2f * strength * noiseAlong.Evaluate(u));
+            }
         }
 
         /// <summary>path 바로 아래의 WhipPoint 를 하이어라키 순서대로 모은다(꺼진 점 제외). 모은 수를 돌려준다.</summary>
