@@ -7,9 +7,9 @@ namespace MiniChess.Client.Visuals.Effects
     /// <summary>
     /// 실 관문(FX_ThreadPortal). 옮겨지는 유닛의 출발 칸과 도착 칸에 차원문(실타래 테두리 PortalRim + 반대쪽 너머를 비추는 창)을 하나씩 세운다.
     /// 유닛은 가라앉지 않고 입구로 걸어 들어가 출구에서 걸어 나온다(UnitView.BeginPortalWalk, 이 이펙트의 값을 쓴다).
-    ///   - 세우는 자리: 두 문 모두 출발 → 도착 방향(+Z)을 본다. 입구는 출발 칸 안에서 도착 칸 쪽 가장자리, 출구는 도착 칸 안에서 출발 칸 쪽 가장자리다.
-    ///     문(테두리 포함)이 칸 밖으로 나가지 않는 가장 바깥 자리다(edgeMargin 만큼 띄움). 방향마다 따로 처리하지 않고 한 계산으로 정해
-    ///     직선은 경계 가까이, 대각선은 꼭짓점 쪽에서 문 폭만큼 안으로 들어온다. 바로 옆 칸이어도 두 문이 각자 칸 안에 선다.
+    ///   - 세우는 자리: 두 문 모두 출발 → 도착 방향(+Z)을 본다. 입구는 출발 칸 중심에서 도착 칸 쪽으로, 출구는 도착 칸 중심에서 출발 칸 쪽으로
+    ///     칸 크기 × centerOffset 만큼 나간 자리다(방향과 상관없이 같은 거리, 문이 칸 밖으로 나가도 된다). 0.5 면 곧은 방향은 칸 경계에 서고,
+    ///     바로 옆 칸이면 두 문이 겹친다. 유닛이 걷는 거리는 늘 칸 크기 × centerOffset × 2 다.
     ///   - 창: 세우는 순간 한 번만 찍는다(실시간 아님). 입구 창은 출구 너머(+Z), 출구 창은 입구 뒤(-Z, 유닛이 오는 쪽)를 비춘다.
     ///     맵 씬(활성 씬)만 찍도록 다른 씬(경기 화면: 유닛, 이펙트, 칸 표시, 이 문)의 렌더러는 찍는 동안만 끈다.
     ///     카메라(snapshotCamera)는 프리팹에 꺼 둔 채로 두고(그림자/후처리/안티에일리어싱 끔), 찍을 때만 직접 렌더한다.
@@ -25,7 +25,6 @@ namespace MiniChess.Client.Visuals.Effects
         [Tooltip("입구 문(창, 테두리의 부모). 자리와 방향은 Place 가 정한다.")]
         [SerializeField] private Transform entry;
         [SerializeField] private Renderer entryView;
-        [SerializeField] private PortalRim entryRim;
         [Tooltip("출구 문(창, 테두리의 부모). 창은 뒤에서 보므로 가로를 뒤집어(-X) 둔다.")]
         [SerializeField] private Transform exit;
         [SerializeField] private Renderer exitView;
@@ -34,8 +33,8 @@ namespace MiniChess.Client.Visuals.Effects
 
         [Tooltip("문 중심의 높이(칸 윗면 기준, m).")]
         [SerializeField] private float portalHeight = 0.6f;
-        [Tooltip("문(테두리 포함)을 칸 경계에서 안으로 띄우는 거리(m).")]
-        [SerializeField, Min(0f)] private float edgeMargin = 0.03f;
+        [Tooltip("문 중심을 칸 중심에서 상대 칸 쪽으로 내보내는 거리(칸 크기 대비). 0.5 면 곧은 방향은 칸 경계, 바로 옆 칸이면 두 문이 겹친다.")]
+        [SerializeField, Range(0f, 0.5f)] private float centerOffset = 0.5f;
         [Tooltip("두 문을 열고 닫는 연출. 비우면 바로 보였다가 바로 사라진다.")]
         [SerializeField] private PortalOpening opening;
         [Tooltip("문이 선 뒤 유닛이 걷기 시작할 때까지의 시간(초). 열리는 연출(opening)이 끝난 뒤가 되게 한다.")]
@@ -93,7 +92,7 @@ namespace MiniChess.Client.Visuals.Effects
             direction.Normalize();
 
             Quaternion facing = Quaternion.LookRotation(direction);
-            float inset = InsideEdge(direction, HalfWidth(), CellSize * 0.5f - edgeMargin);
+            float inset = CellSize * centerOffset;
             Vector3 lift = Vector3.up * portalHeight;
             transform.SetPositionAndRotation(from, facing);
             entry.SetPositionAndRotation(from + direction * inset + lift, facing);
@@ -163,44 +162,6 @@ namespace MiniChess.Client.Visuals.Effects
                 entry.gameObject.SetActive(open);
             if (exit != null)
                 exit.gameObject.SetActive(open);
-        }
-
-        /// <summary>문의 가로 반폭(테두리가 가장 부풀었을 때 + 선 굵기 절반). 테두리가 없으면 창 가로 반폭.</summary>
-        private float HalfWidth()
-        {
-            if (entryRim != null)
-            {
-                float line = entryRim.TryGetComponent(out LineRenderer renderer) ? renderer.widthMultiplier * 0.5f : 0f;
-                return entryRim.MaxHalfWidth + line;
-            }
-
-            return entryView != null ? Mathf.Abs(entryView.transform.lossyScale.x) * 0.5f : 0f;
-        }
-
-        /// <summary>
-        /// 칸 중심에서 direction 쪽으로 문을 얼마나 내보낼 수 있는지(m). 문은 direction 을 보고 서므로 가로(오른쪽 = direction 을 왼쪽으로 돌린 방향)로 halfWidth 만큼 퍼진다.
-        /// 문 양 끝이 칸 중심에서 half 거리 안(정사각형)에 남는 가장 먼 자리다. 축마다 양 끝이 경계에 닿는 거리 중 가장 가까운 것.
-        /// </summary>
-        private static float InsideEdge(Vector3 direction, float halfWidth, float half)
-        {
-            Vector3 right = new Vector3(direction.z, 0f, -direction.x);
-            float best = float.MaxValue;
-            for (int side = -1; side <= 1; side += 2)
-            {
-                Vector3 end = right * (halfWidth * side);
-                best = Mathf.Min(best, AxisLimit(direction.x, end.x, half));
-                best = Mathf.Min(best, AxisLimit(direction.z, end.z, half));
-            }
-
-            return Mathf.Max(0f, best);
-        }
-
-        /// <summary>한 축에서: offset + t × along 이 ±half 를 넘지 않는 가장 큰 t. 그 축으로 나아가지 않으면 제한 없음.</summary>
-        private static float AxisLimit(float along, float offset, float half)
-        {
-            if (Mathf.Abs(along) < 1e-4f)
-                return float.MaxValue;
-            return (half - Mathf.Sign(along) * offset) / Mathf.Abs(along);
         }
 
         /// <summary>

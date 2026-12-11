@@ -220,12 +220,11 @@ MonoBehaviour:
   riseTime: 0.2
   entry: {fileID: 7172691226027663916}
   entryView: {fileID: 41197702428377768}
-  entryRim: {fileID: 8714294947736892309}
   exit: {fileID: 109464509156996314}
   exitView: {fileID: 5394925903182943048}
   snapshotCamera: {fileID: 1246113023089506064}
   portalHeight: 0.6
-  edgeMargin: 0.03
+  centerOffset: 0.5
   opening: {fileID: 8473883002943549521}
   walkDelay: 1
   walkSpeedScale: 0.5
