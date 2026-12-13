@@ -23,7 +23,12 @@ MonoBehaviour:
   animatorController: {fileID: 22100000, guid: e95180d7bb58b5448acaafc14b9684d4, type: 2}
   weaponPrefab: {fileID: 6767238191932605198, guid: cc62992dc1986894996af2c9a4aea87a, type: 3}
   offHandWeaponPrefab: {fileID: 1419798557382917141, guid: 58d96a9a0555fcf42866a5a44309585b, type: 3}
-  companions: []
+  companions:
+  - prefab: {fileID: 4020667378622185995, guid: 5fcc5bd7e19ee6fbe9528e839b9ca405, type: 3}
+    localPosition: {x: 0, y: 0, z: 0}
+    localEulerAngles: {x: 0, y: 0, z: 0}
+    followBone: 0
+    bone: 0
   installStance:
     enabled: 0
     stowBone: 0
@@ -34,7 +39,7 @@ MonoBehaviour:
     deployEulerAngles: {x: 0, y: 0, z: 0}
     bodyPosition: {x: 0, y: 0, z: 0}
     bodyYaw: 0
-  basicAttackEffect: {fileID: 0}
+  basicAttackEffect: {fileID: 7800850799082314259, guid: cbd8bcee20986a16d56602dda5d16399, type: 3}
   basicAttackProjectile: {fileID: 0}
   summonBodyMaterial: {fileID: 0}
   summonAura: {fileID: 0}
