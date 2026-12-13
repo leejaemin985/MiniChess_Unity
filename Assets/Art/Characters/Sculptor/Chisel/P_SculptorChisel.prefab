@@ -101,8 +101,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   plateMaterial: {fileID: 2100000, guid: 9a9a6e4ff0e7fee98ae8f46b26f56d3a, type: 2}
-  plateSize: 2
+  strikeRing: {fileID: 7525751120017463783, guid: ed79e9b7db70e5a40a7a0a20db2af597, type: 3}
+  plateSize: 1.5
   plateOffset: 0.02
+  targetStandoff: 0.739
   plateGrowTime: 0.3
   plateCurve: 0.25
   minViewAngle: 0
