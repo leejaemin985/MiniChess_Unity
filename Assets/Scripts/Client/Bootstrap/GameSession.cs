@@ -596,7 +596,7 @@ namespace MiniChess.Client.Bootstrap
             fieldEffectsView.Build(Coordinates);
             fieldEffectsView.Sync(State);
             tokensView.Build(Coordinates);
-            safeZonesView.Build(boardView, Coordinates.CellSize);
+            safeZonesView.Build(boardView, Coordinates.CellSize, unitsView.GetTeamColor);
             tokensView.Sync(State);
             safeZonesView.Sync(State);
             // 몸체는 자기 시작 구역에서 상대 쪽(보드 중심 방향)을 본다 = 그 팀 화면의 카메라 방향.
