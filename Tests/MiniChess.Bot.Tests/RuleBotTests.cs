@@ -104,31 +104,54 @@ namespace MiniChess.Bot.Tests
             Assert.True(warrior.Position.Value.Y < 5, $"전사가 다가가지 않음: {warrior.Position}");
         }
 
-        // 피로도가 있는 턴에는 안전지대로 들어가 턴을 끝낸다.
-        // 맵에서 대칭 구역 중심이 될 수 있는 칸은 (1,2)↔(3,0) 한 쌍뿐이다((1,1) 은 대칭 칸이 벽, (2,1) 은 자기 자신과 대칭).
-        [Fact]
-        public void Steps_into_the_safe_zone_before_fatigue()
+        /// <summary>
+        /// 1 라운드부터 피로도가 있고 턴마다 안전지대가 한 칸인 경기(전사 대 원예부). 첫 턴(전사 팀)의 안전지대가 safeTile 에 생긴 경기를 고른다
+        /// (QuickBattleFactory 는 경기마다 시드가 달라 맞을 때까지 다시 만든다).
+        /// </summary>
+        private static GameController CreateWithSafeTile(string[] rows, Position safeTile)
         {
             GameRuleData rules = SmallRules(1);
             rules.Fatigue = new FatigueRuleData { StartRound = 1, InitialDamage = 10, DamageIncreasePerRound = 0 };
             var map = new MapData
             {
                 Name = "BotTest",
-                Rows = new[]
-                {
-                    "#.###",
-                    "#1.##",
-                    "###2#",
-                },
-                SafeZoneStages = new List<SafeZoneStageData> { new SafeZoneStageData { FromFatigueRound = 1, PairCount = 1, Shape = new[] { "@" } } },
+                Rows = rows,
+                SafeZoneStages = new List<SafeZoneStageData> { new SafeZoneStageData { FromFatigueRound = 1, Count = 1 } },
             };
-            GameController game = QuickBattleFactory.Create(rules, map, PrototypeTestPreset.CreateCharacters(),
-                new[] { WarriorPiece.PieceId }, new[] { GardenerPiece.PieceId }, PrototypeTestPreset.CreateSkills());
 
-            BotMatch.PlayTurn(game, new RuleBot(1));
+            for (int attempt = 0; attempt < 1000; attempt++)
+            {
+                GameController game = QuickBattleFactory.Create(rules, map, PrototypeTestPreset.CreateCharacters(),
+                    new[] { WarriorPiece.PieceId }, new[] { GardenerPiece.PieceId }, PrototypeTestPreset.CreateSkills());
+                if (game.State.SafeZones.Single().Center == safeTile)
+                    return game;
+            }
+
+            throw new InvalidOperationException($"안전지대가 {safeTile} 에 생긴 경기를 만들지 못함");
+        }
+
+        public static IEnumerable<object[]> FatigueBots()
+        {
+            yield return new object[] { "규칙", new RuleBot(1) };
+            yield return new object[] { "보통", BotFactory.Create(BotDifficulty.Normal, 1) };
+        }
+
+        // 피로도가 있는 턴에는 안전지대로 들어가 턴을 끝낸다.
+        [Theory]
+        [MemberData(nameof(FatigueBots))]
+        public void Steps_into_the_safe_zone_before_fatigue(string name, BotPlayer bot)
+        {
+            GameController game = CreateWithSafeTile(new[]
+            {
+                "#.###",
+                "#1.##",
+                "###2#",
+            }, new Position(1, 2));
+
+            BotMatch.PlayTurn(game, bot);
 
             Unit warrior = game.State.GetPlayer(Team.Player1).Units[0];
-            Assert.Equal(new Position(1, 2), warrior.Position);
+            Assert.True(warrior.Position == new Position(1, 2), $"{name}: {warrior.Position}");
             Assert.Equal(warrior.Stats.MaxHp, warrior.Stats.CurrentHp);
         }
 
