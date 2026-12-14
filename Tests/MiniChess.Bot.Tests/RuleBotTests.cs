@@ -104,6 +104,34 @@ namespace MiniChess.Bot.Tests
             Assert.True(warrior.Position.Value.Y < 5, $"전사가 다가가지 않음: {warrior.Position}");
         }
 
+        // 피로도가 있는 턴에는 안전지대로 들어가 턴을 끝낸다.
+        // 맵에서 대칭 구역 중심이 될 수 있는 칸은 (1,2)↔(3,0) 한 쌍뿐이다((1,1) 은 대칭 칸이 벽, (2,1) 은 자기 자신과 대칭).
+        [Fact]
+        public void Steps_into_the_safe_zone_before_fatigue()
+        {
+            GameRuleData rules = SmallRules(1);
+            rules.Fatigue = new FatigueRuleData { StartRound = 1, InitialDamage = 10, DamageIncreasePerRound = 0 };
+            var map = new MapData
+            {
+                Name = "BotTest",
+                Rows = new[]
+                {
+                    "#.###",
+                    "#1.##",
+                    "###2#",
+                },
+                SafeZoneStages = new List<SafeZoneStageData> { new SafeZoneStageData { FromFatigueRound = 1, PairCount = 1, Shape = new[] { "@" } } },
+            };
+            GameController game = QuickBattleFactory.Create(rules, map, PrototypeTestPreset.CreateCharacters(),
+                new[] { WarriorPiece.PieceId }, new[] { GardenerPiece.PieceId }, PrototypeTestPreset.CreateSkills());
+
+            BotMatch.PlayTurn(game, new RuleBot(1));
+
+            Unit warrior = game.State.GetPlayer(Team.Player1).Units[0];
+            Assert.Equal(new Position(1, 2), warrior.Position);
+            Assert.Equal(warrior.Stats.MaxHp, warrior.Stats.CurrentHp);
+        }
+
         // 자리 교정(고른 방향으로 밀기)은 도착 칸마다 점수가 갈리고, 내 덫 쪽으로 미는 수가 가장 높다.
         [Fact]
         public void Correction_scores_by_landing_cell_and_prefers_pushing_into_my_trap()

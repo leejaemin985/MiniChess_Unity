@@ -15,6 +15,7 @@ using MiniChess.Core.Snapshots;
 using MiniChess.Core.State;
 using MiniChess.Core.Statuses;
 using MiniChess.Core.Statuses.Library;
+using MiniChess.Core.Turns;
 
 namespace MiniChess.Bot.Rules
 {
@@ -81,7 +82,7 @@ namespace MiniChess.Bot.Rules
         #region Position
 
         /// <summary>
-        /// 유닛이 이 칸에 있을 때의 가치: 이번 턴에 바로 할 수 있는 공격 + 적과의 거리 + 위협도 + 칸 보너스(점령, 회복 장판).
+        /// 유닛이 이 칸에 있을 때의 가치: 이번 턴에 바로 할 수 있는 공격 + 적과의 거리 + 위협도 + 칸 보너스(점령, 회복 장판) - 피로도(안전지대 밖).
         /// </summary>
         private double PositionValue(Unit unit, Position cell, int apAvailable, bool canFight, string spentSkillId = null)
         {
@@ -103,6 +104,11 @@ namespace MiniChess.Bot.Rules
 
             if (_a.State.Board.GetCell(cell).GetEffect(CellEffectLayer.AreaEffect) is HealField heal && heal.Zone.OwnerTeam == _a.Team)
                 value += Math.Min(heal.HealAmount, unit.Stats.MaxHp - unit.Stats.CurrentHp);
+
+            // 피로도는 이번 턴 종료에 이 팀의 안전지대 밖 유닛만 맞는다.
+            int fatigue = FatigueSystem.GetDamage(_a.State.Rules.Fatigue, _a.State.TurnNumber);
+            if (fatigue > 0 && _a.State.CurrentTeam == _a.Team && !FatigueSystem.IsSafe(_a.State, cell))
+                value -= _w.Fatigue * Math.Min(fatigue, effectiveHp);
 
             return value;
         }

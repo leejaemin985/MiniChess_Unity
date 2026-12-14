@@ -63,6 +63,9 @@ namespace MiniChess.Bot.Rules
         /// <summary>점령 진행 중인 적 유닛을 칠 때 더하는 점수.</summary>
         public double CaptureDenial { get; set; } = 3;
 
+        /// <summary>이번 턴 종료에 피로도 안전지대 밖에 있을 때 받을 피로도 피해에 곱하는 비율.</summary>
+        public double Fatigue { get; set; } = 1;
+
         /// <summary>예약 포격이 적에게 맞을 확률 가정(움직일 수 있는 적).</summary>
         public double StrikeHitChance { get; set; } = 0.5;
 
