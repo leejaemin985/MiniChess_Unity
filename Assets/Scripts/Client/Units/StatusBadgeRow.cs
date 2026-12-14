@@ -195,11 +195,13 @@ namespace MiniChess.Client.Units
 
         private static TextMeshPro CreateText(Transform parent, string name, float fontSize, TextAlignmentOptions alignment, int order)
         {
+            // 부모 없이(켜진 채로) 만들어 TMP 가 초기화(Awake)된 뒤 폰트를 넣고 붙인다. 꺼진 부모(관문을 지나는 동안의 유닛 장식) 아래에서
+            // 바로 만들면 TMP 가 렌더러를 모르는 채로 폰트를 넣다가 오류가 나고, 반쯤 만든 배지가 남는다.
             var go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-
             var text = go.AddComponent<TextMeshPro>();
             KoreanFont.Apply(text);
+            go.transform.SetParent(parent, false);
+
             text.fontSize = fontSize;
             text.alignment = alignment;
             text.enableWordWrapping = false;
