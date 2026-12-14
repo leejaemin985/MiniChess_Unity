@@ -29,7 +29,7 @@ namespace MiniChess.Bot.Search
         public int ReplyCandidates { get; set; } = 6;
 
         /// <summary>규칙 봇 점수가 이 값 이하인 후보는 실행해 보지 않는다(쓸모없는 이동 등). 음수면 다소 손해인 준비 행동도 본다.</summary>
-        public double MinCandidateScore { get; set; } = -1;
+        public double MinCandidateScore { get; set; } = -2;
 
         /// <summary>한 번 읽을 때의 시간 제한(ms). 넘으면 그때까지 읽은 것 중에서 고른다. 0 이면 제한 없음(테스트는 결과가 매번 같도록 0).</summary>
         public int TimeLimitMs { get; set; }
