@@ -155,6 +155,25 @@ namespace MiniChess.Bot.Tests
             Assert.Equal(warrior.Stats.MaxHp, warrior.Stats.CurrentHp);
         }
 
+        // 이동 한 번은 한 직선이라 안전지대까지 꺾어 가야 해도(위로 두 칸, 왼쪽으로 한 칸) 두 번 이동해 들어간다.
+        [Theory]
+        [MemberData(nameof(FatigueBots))]
+        public void Takes_two_moves_around_a_corner_into_the_safe_zone(string name, BotPlayer bot)
+        {
+            GameController game = CreateWithSafeTile(new[]
+            {
+                "..##2",
+                "#.###",
+                "#1###",
+            }, new Position(0, 2));
+
+            BotMatch.PlayTurn(game, bot);
+
+            Unit warrior = game.State.GetPlayer(Team.Player1).Units[0];
+            Assert.True(warrior.Position == new Position(0, 2), $"{name}: {warrior.Position}");
+            Assert.Equal(warrior.Stats.MaxHp, warrior.Stats.CurrentHp);
+        }
+
         // 자리 교정(고른 방향으로 밀기)은 도착 칸마다 점수가 갈리고, 내 덫 쪽으로 미는 수가 가장 높다.
         [Fact]
         public void Correction_scores_by_landing_cell_and_prefers_pushing_into_my_trap()

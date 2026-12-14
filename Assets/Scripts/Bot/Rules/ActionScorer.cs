@@ -29,6 +29,9 @@ namespace MiniChess.Bot.Rules
         private readonly BotWeights _w;
         private readonly Dictionary<int, List<SkillInfo>> _usableSkills = new Dictionary<int, List<SkillInfo>>();
 
+        // 지금 점수를 매기는 행동이 옮기는 유닛(Relocation). 옮기는 유닛의 피로도는 옮긴 뒤 AP 로 따로 본다.
+        private readonly HashSet<int> _relocated = new HashSet<int>();
+
         public ActionScorer(BoardAnalysis analysis)
         {
             _a = analysis;
@@ -37,19 +40,26 @@ namespace MiniChess.Bot.Rules
 
         public double Score(BotAction action)
         {
+            _relocated.Clear();
             switch (action.Kind)
             {
                 case BotActionKind.Move:
-                    return ScoreMove(action);
+                    return ScoreMove(action) - FatigueApPressure(MoveCost(action));
                 case BotActionKind.Attack:
-                    return ScoreAttack(action);
+                    return ScoreAttack(action) - FatigueApPressure(_a.AttackCost);
                 case BotActionKind.AttackObstacle:
-                    return _w.Obstacle - ApPenalty(_a.AttackCost, _a.Ap);
+                    return _w.Obstacle - ApPenalty(_a.AttackCost, _a.Ap) - FatigueApPressure(_a.AttackCost);
                 case BotActionKind.UseSkill:
-                    return ScoreSkill(action);
+                    return ScoreSkill(action) - FatigueApPressure(_a.FindSkill(action.SkillId)?.ApCost ?? 0);
                 default:
                     return 0;
             }
+        }
+
+        private int MoveCost(BotAction action)
+        {
+            Unit unit = _a.State.FindUnit(action.UnitId);
+            return Math.Max(1, _a.State.Board.GetStraightPath(unit.Position.Value, action.Cell).Count) * _a.MoveCostPerCell(unit);
         }
 
         /// <summary>이동한 자리에서 이번 턴에 바로 공격할 수 있어 고른 이동인지(이동 후 공격으로 이어 가야 하는지).</summary>
@@ -108,9 +118,90 @@ namespace MiniChess.Bot.Rules
             // 피로도는 이번 턴 종료에 이 팀의 안전지대 밖 유닛만 맞는다.
             int fatigue = FatigueSystem.GetDamage(_a.State.Rules.Fatigue, _a.State.TurnNumber);
             if (fatigue > 0 && _a.State.CurrentTeam == _a.Team && !FatigueSystem.IsSafe(_a.State, cell))
-                value -= _w.Fatigue * Math.Min(fatigue, effectiveHp);
+                value -= FatigueLoss(unit, cell, apAvailable, Math.Min(fatigue, effectiveHp));
 
             return value;
+        }
+
+        /// <summary>
+        /// 이번 턴 종료에 cell 에 있으면 받을 피로도(damage)의 감점. 남은 AP 로 이번 턴에 안전지대까지 갈 수 있으면, 받을 피해 대신
+        /// 가는 데 쓸 AP 의 비용과 남은 이동 횟수만큼의 감점(FatigueMove)을 둔다(받을 피해보다 크지 않게).
+        /// 이동 한 번은 한 직선이라 꺾어 가야 하는 길이 있는데, 이동할 때마다 남은 이동 횟수가 줄어 점수가 오르므로 첫 이동부터 고른다.
+        /// </summary>
+        private double FatigueLoss(Unit unit, Position cell, int apAvailable, int damage)
+        {
+            double full = _w.Fatigue * damage;
+            (int Steps, int Moves)? path = _a.PathToSafeZone(cell);
+            if (path == null || BoardAnalysis.IsRooted(unit) || BoardAnalysis.IsInstalled(unit))
+                return full;
+
+            int cost = path.Value.Steps * _a.MoveCostPerCell(unit);
+            if (cost > apAvailable)
+                return full;
+
+            return Math.Min(full, ApPenalty(cost, apAvailable) + path.Value.Moves * _w.FatigueMove);
+        }
+
+        /// <summary>이번 턴 종료에 이 유닛이 받을 피로도. 피로도가 없거나, 상대 턴이거나, 이미 안전지대 안이면 0.</summary>
+        private int FatigueDamage(Unit unit)
+        {
+            int fatigue = FatigueSystem.GetDamage(_a.State.Rules.Fatigue, _a.State.TurnNumber);
+            if (fatigue <= 0 || _a.State.CurrentTeam != _a.Team || !unit.IsOnBoard || FatigueSystem.IsSafe(_a.State, unit.Position.Value))
+                return 0;
+
+            return Math.Min(fatigue, BoardAnalysis.EffectiveHp(unit));
+        }
+
+        /// <summary>
+        /// AP 를 cost 만큼 쓰면, 이 행동으로 옮기지 않는 아군 중 이번 턴에 안전지대까지 갈 수 있던 유닛이 못 가게 되는 손해.
+        /// AP 는 팀이 같이 쓰므로 다른 유닛의 행동도 본다.
+        /// </summary>
+        private double FatigueApPressure(int cost)
+        {
+            if (cost <= 0)
+                return 0;
+
+            double total = 0;
+            foreach (Unit ally in _a.Allies)
+            {
+                int damage = FatigueDamage(ally);
+                if (damage <= 0 || _relocated.Contains(ally.Id))
+                    continue;
+
+                Position at = ally.Position.Value;
+                total += FatigueLoss(ally, at, _a.Ap - cost, damage) - FatigueLoss(ally, at, _a.Ap, damage);
+            }
+
+            return total;
+        }
+
+        /// <summary>
+        /// 지금 턴을 끝내면 이 유닛이 더 받는 피로도 손해(받을 피해 - FatigueLoss). 점수는 이번 턴에 안전지대로 갈 수 있는 유닛이
+        /// 나중에 간다고 보고 매기므로, 턴을 끝낼지 정할 때 따로 본다.
+        /// </summary>
+        public double FatigueStake(int unitId)
+        {
+            Unit unit = _a.State.FindUnit(unitId);
+            int damage = unit == null ? 0 : FatigueDamage(unit);
+            if (damage <= 0)
+                return 0;
+
+            return _w.Fatigue * damage - FatigueLoss(unit, unit.Position.Value, _a.Ap, damage);
+        }
+
+        /// <summary>안전지대 밖 유닛을 안전지대 쪽으로 옮기는 이동인지: 옮긴 칸이 안전지대이거나, 남은 이동 횟수가 줄고 옮긴 뒤 AP 로도 갈 수 있다.</summary>
+        public bool IsFatigueRescue(BotAction action)
+        {
+            if (action.Kind != BotActionKind.Move || FatigueStake(action.UnitId) <= 0)
+                return false;
+
+            Unit unit = _a.State.FindUnit(action.UnitId);
+            (int Steps, int Moves)? from = _a.PathToSafeZone(unit.Position.Value);
+            (int Steps, int Moves)? to = _a.PathToSafeZone(action.Cell);
+            if (from == null || to == null || to.Value.Moves >= from.Value.Moves)
+                return false;
+
+            return to.Value.Steps * _a.MoveCostPerCell(unit) <= _a.Ap - MoveCost(action);
         }
 
         /// <summary>
@@ -217,6 +308,7 @@ namespace MiniChess.Bot.Rules
         private double Relocation(Unit unit, Position to, int apAfter, bool canFightAfter, string spentSkillId = null)
         {
             Position from = unit.Position.Value;
+            _relocated.Add(unit.Id);
             return PositionValue(unit, to, apAfter, canFightAfter, spentSkillId)
                 - PositionValue(unit, from, _a.Ap, BoardAnalysis.CanStillFight(unit));
         }

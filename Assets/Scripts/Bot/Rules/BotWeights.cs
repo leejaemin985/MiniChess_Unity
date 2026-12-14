@@ -68,6 +68,9 @@ namespace MiniChess.Bot.Rules
         /// <summary>이번 턴 종료에 피로도 안전지대 밖에 있을 때 받을 피로도 피해에 곱하는 비율.</summary>
         public double Fatigue { get; set; } = 1;
 
+        /// <summary>이번 턴에 안전지대까지 갈 수 있을 때, 남은 이동 1번당 감점. 길 중간에서 멈추지 않고 끝까지 가게 한다.</summary>
+        public double FatigueMove { get; set; } = 1;
+
         /// <summary>예약 포격이 적에게 맞을 확률 가정(움직일 수 있는 적).</summary>
         public double StrikeHitChance { get; set; } = 0.5;
 

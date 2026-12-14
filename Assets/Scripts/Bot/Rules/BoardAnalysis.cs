@@ -499,6 +499,79 @@ namespace MiniChess.Bot.Rules
 
         private static bool Walkable(BoardCell cell) => cell.Terrain != TerrainType.Wall && !cell.HasObstacle;
 
+        private int[,] _safeZoneSteps;
+        private int[,] _safeZoneMoves;
+
+        /// <summary>
+        /// 이 칸에서 이번 턴 팀의 피로도 안전지대 칸까지 가는 길(벽/장애물은 돌아감, 유닛은 무시): 상하좌우 칸 수와 이동 횟수(이동 한 번은 한 직선).
+        /// 안에 있으면 (0, 0). 안전지대가 없거나 갈 수 없으면 null.
+        /// </summary>
+        public (int Steps, int Moves)? PathToSafeZone(Position position)
+        {
+            if (_safeZoneSteps == null)
+                ComputeSafeZonePaths();
+
+            int steps = _safeZoneSteps[position.X, position.Y];
+            return steps == int.MaxValue ? ((int, int)?)null : (steps, _safeZoneMoves[position.X, position.Y]);
+        }
+
+        /// <summary>안전지대 칸들에서 시작하는 너비 우선 탐색 두 번: 한 칸씩(칸 수), 한 방향으로 막힐 때까지 몇 칸이든(이동 횟수).</summary>
+        private void ComputeSafeZonePaths()
+        {
+            Board board = State.Board;
+            var steps = new int[board.Width, board.Height];
+            var moves = new int[board.Width, board.Height];
+            var stepQueue = new Queue<Position>();
+            var moveQueue = new Queue<Position>();
+
+            foreach (BoardCell cell in board.AllCells())
+            {
+                Position position = cell.Position;
+                bool safe = Walkable(cell) && FatigueSystem.IsSafe(State, position);
+                steps[position.X, position.Y] = safe ? 0 : int.MaxValue;
+                moves[position.X, position.Y] = safe ? 0 : int.MaxValue;
+                if (safe)
+                {
+                    stepQueue.Enqueue(position);
+                    moveQueue.Enqueue(position);
+                }
+            }
+
+            var directions = new[] { (1, 0), (-1, 0), (0, 1), (0, -1) };
+            while (stepQueue.Count > 0)
+            {
+                Position current = stepQueue.Dequeue();
+                int next = steps[current.X, current.Y] + 1;
+                foreach ((int dx, int dy) in directions)
+                {
+                    Position neighbor = current.Offset(dx, dy);
+                    if (!board.IsInBounds(neighbor) || !Walkable(board.GetCell(neighbor)) || steps[neighbor.X, neighbor.Y] <= next)
+                        continue;
+                    steps[neighbor.X, neighbor.Y] = next;
+                    stepQueue.Enqueue(neighbor);
+                }
+            }
+
+            while (moveQueue.Count > 0)
+            {
+                Position current = moveQueue.Dequeue();
+                int next = moves[current.X, current.Y] + 1;
+                foreach ((int dx, int dy) in directions)
+                {
+                    for (Position cell = current.Offset(dx, dy); board.IsInBounds(cell) && Walkable(board.GetCell(cell)); cell = cell.Offset(dx, dy))
+                    {
+                        if (moves[cell.X, cell.Y] <= next)
+                            continue;
+                        moves[cell.X, cell.Y] = next;
+                        moveQueue.Enqueue(cell);
+                    }
+                }
+            }
+
+            _safeZoneSteps = steps;
+            _safeZoneMoves = moves;
+        }
+
         /// <summary>점령 칸이 아직 유효한지.</summary>
         public bool CaptureOpen => State.Capture.IsActive && State.Capture.Tile.HasValue && !State.Capture.CapturedBy.HasValue;
 
