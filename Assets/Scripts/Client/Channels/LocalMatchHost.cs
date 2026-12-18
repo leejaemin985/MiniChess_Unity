@@ -8,6 +8,7 @@ using MiniChess.Core.Events;
 using MiniChess.Core.Presets;
 using MiniChess.Core.Setup;
 using MiniChess.Protocol;
+using UnityEngine;
 
 namespace MiniChess.Client.Channels
 {
@@ -92,21 +93,41 @@ namespace MiniChess.Client.Channels
         /// <summary>
         /// 명령을 실제 경기에 실행한다. 거부면 Rejected 후 false.
         /// 성공이면 시점 경기와 그 시점에서 보이는 이벤트로 Updated 후 true(숨길 팀이 있으면 온라인과 똑같이 걸러진다).
+        /// 코어가 예외를 던지면 상태가 처리 도중에 멈췄을 수 있으므로 서버처럼 경기를 무효 처리하고(GameController.Abort),
+        /// 그 종료를 Updated 로 알린 뒤 true(상태가 바뀌었으므로 부른 쪽이 거부로 보고 선택을 되돌리지 않게 한다).
         /// </summary>
         public bool Submit(Team team, CommandMessage command)
         {
-            CommandOutcome outcome = CommandExecutor.Execute(Authority, team, command);
+            CommandOutcome outcome;
+            try
+            {
+                outcome = CommandExecutor.Execute(Authority, team, command);
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"[LocalMatchHost] 명령 처리 중 코어 오류로 경기를 무효 처리합니다: {command?.GetType().Name} ({team})");
+                Debug.LogException(e);
+                NotifyUpdated(Authority.Abort());
+                return true;
+            }
+
             if (!outcome.Success)
             {
                 Rejected?.Invoke(command, outcome.Reason);
                 return false;
             }
 
-            IReadOnlyList<GameEvent> events = _hiddenViewer.HasValue
-                ? Authority.GetVisibleEvents(_hiddenViewer.Value, outcome.Events)
-                : outcome.Events;
-            Updated?.Invoke(CreateView(), events);
+            NotifyUpdated(outcome.Events);
             return true;
+        }
+
+        /// <summary>시점 경기와 그 시점에서 보이는 이벤트로 Updated 를 알린다.</summary>
+        private void NotifyUpdated(IReadOnlyList<GameEvent> events)
+        {
+            IReadOnlyList<GameEvent> visible = _hiddenViewer.HasValue
+                ? Authority.GetVisibleEvents(_hiddenViewer.Value, events)
+                : events;
+            Updated?.Invoke(CreateView(), visible);
         }
 
         private static GameController CreateGame(LocalMatchSettings settings)

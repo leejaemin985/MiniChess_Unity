@@ -15,7 +15,8 @@ namespace MiniChess.Client.Channels
     public interface IMatchChannel
     {
         /// <summary>
-        /// 명령을 보낸다. 로컬은 바로 실행해 성공 여부를 돌려준다(성공이면 돌아오기 전에 Updated, 거부면 Rejected).
+        /// 명령을 보낸다. 로컬은 바로 실행해 경기에 반영되었는지 돌려준다(반영되었으면 돌아오기 전에 Updated, 거부면 Rejected).
+        /// 코어 오류로 경기가 무효 처리된 것도 반영으로 본다(LocalMatchHost.Submit).
         /// 온라인은 보냈으면 true 를 돌려주고 결과는 나중에 온다.
         /// </summary>
         bool Submit(Team team, CommandMessage command);
