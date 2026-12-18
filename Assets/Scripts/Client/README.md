@@ -1,0 +1,112 @@
+# MiniChess Client
+
+미니체스의 Unity 클라이언트(`MiniChess.Client` 어셈블리)다. 화면, 입력, 연출, 네트워크를 맡는다.
+경기 규칙은 Core(`Assets/Scripts/Core`, 서브모듈)가 판정하고, 클라이언트는 그 결과를 그리기만 한다. Unity 2022.3, URP.
+
+이 문서는 코드를 처음 읽는 사람(AI 포함)이 어디를 보면 되는지 빠르게 찾게 하는 지도다.
+세부 동작은 각 타입의 요약 주석이 기준이다. 문서와 코드가 다르면 코드가 맞고, 이 문서를 고친다.
+
+## 1. 구성
+
+| 경로 | 내용 |
+|---|---|
+| `Assets/Scripts/Client/` | 런타임 코드(`MiniChess.Client.asmdef`). 이 문서의 대부분 |
+| `Assets/Scripts/Client/Editor/` | 에디터 메뉴와 도구(`MiniChess.Client.Editor.asmdef`): 캐릭터와 상태 표시 데이터 만들기, 몸체 프리팹, 맵 메시와 텍스처 굽기, WebGL 빌드 |
+| `Assets/Scripts/Bot/` | 로컬 대전 봇(`MiniChess.Bot`). Core 만 참조하고, `Players/BotDriver` 가 부른다 |
+| `Assets/Scenes/Battle.unity` | 실행 씬. `GameSession` 하나가 나머지를 만든다 |
+| `Assets/Scenes/RuinsMap.unity` | 맵 씬(판, 섬, 석조물, 하늘, 조명). `MapLoader` 가 additive 로 불러온다. `Scenes/Test/` 는 시험용 |
+| `Assets/Resources/` | 표시 데이터 카탈로그(캐릭터, 스킬 이펙트, 칸 효과, 상태, 스킬 설명), `GameOptions`, UI 프리팹, 토큰 프리팹, 한글 폰트 |
+| `Assets/Art/` | 모델, 애니메이션(`Animations/AC_Unit` 과 캐릭터별 오버라이드), 이펙트(`Effects/{이름}/`), 환경 |
+
+확인:
+- 컴파일: 저장소 루트에서 `dotnet build MiniChess.Client.csproj`(Unity 를 열지 않아도 된다). 이 csproj 는 Unity 가 만든 것이라 소스 목록이 고정돼 있다. .cs 파일을 추가, 삭제, 이름 변경했으면 Unity Editor 에서 새로고침하고 콘솔 에러를 확인한다(unity-mcp, 연결은 `.claude/unity-mcp-setup.md`).
+- 클라이언트 테스트는 아직 없다. 봇은 `dotnet test Tests/MiniChess.Bot.Tests`.
+
+## 2. 깨면 안 되는 규칙
+
+1. **경기 상태는 Core 가 정한다.** 화면은 `GameSession.Game`(시점 경기)의 `State` 와 `Get*` 조회로 그리기만 한다. 상태를 바꾸는 길은 `GameSession.Try*` → 명령 메시지(Protocol) 하나뿐이다. 사거리, 비용, 가능 여부를 클라이언트에서 다시 계산하지 않는다. 필요한 조회가 없으면 Core 의 `GameController` 에 더한다.
+2. **화면의 경기는 조회 전용이다.** 온라인과 로컬(사람 vs 봇)은 스냅샷을 복원한 경기(`GameController.Restore`)라 명령을 실행하면 예외가 난다. 상태가 바뀔 때마다 새 객체가 되므로 유닛은 객체가 아니라 Id 로 붙잡고, 같은 경기인지는 `GameSession.MatchId` 로 본다.
+3. **결과는 연출을 거쳐 반영한다.** `BattlePresenter` 가 이벤트를 먼저 연출하고, 타격 시점에 화면을 새 시점 경기로 바꾼다(`GameSession.ApplyView`). 연출 중(`IsPresenting`)과 서버 결과나 재접속을 기다리는 중(`IsAwaitingServer`)에는 입력을 받지 않는다(`IsBusy`). 연출은 이벤트만 보고 그린다(HP 차이 등으로 추측하지 않는다).
+4. **숨긴 정보는 화면에 없다.** 상대의 덫과 포격 조준 칸은 시점 경기에 들어 있지 않다. 화면이 이를 알 수 없다는 전제로 만든다.
+5. **이펙트는 풀에서 꺼내고 돌려준다.** `EffectPool` 에서 꺼내고 `EffectBase.Release` 로 돌려준다. `Instantiate`/`Destroy` 로 직접 만들지 않는다. 풀은 시전자(`EffectCaster`) 단위이고 새 경기 때 비운다. `EffectBase` 파생이 `Update` 나 `OnDisable` 을 쓰면 base 를 호출한다.
+
+## 3. 폴더 지도 (`Assets/Scripts/Client/`)
+
+| 폴더 | 책임 | 먼저 볼 타입 |
+|---|---|---|
+| `Bootstrap/` | 경기의 진입점. 뷰를 만들어 잇고, 경기 방식(로컬, 온라인)을 시작하고, 명령을 보낸다 | `GameSession` |
+| `Channels/` | 경기를 진행하는 쪽의 공통 창구. 로컬은 실제 경기(`Authority`)를 바로 실행한다 | `IMatchChannel`, `LocalMatchHost` |
+| `Network/` | 서버 연결, 대기방, 재접속, 상태 차이 적용, 방 목록(HTTP) | `OnlineMatchClient`, `ServerConnection`, `RoomListClient` |
+| `Presentation/` | 이벤트 연출과 타격 시점 반영 | `BattlePresenter`, `SkillCastGroup` |
+| `Interaction/` | 입력: 칸 선택, 후보 고르기와 확정, 배치, 카메라 조작 | `SelectionController`, `PlacementController`, `BoardInput`, `BoardCameraInput` |
+| `Players/` | 봇 팀 조작 | `BotDriver` |
+| `Board/` | 맵 씬 불러오기, 칸 표시와 하이라이트, 칸 효과·스킬·상태 이펙트, 토큰 | `MapLoader`, `MapSceneSettings`, `BoardView`, `FieldEffectsView`, `SkillEffectsView`, `TokensView` |
+| `Units/` | 유닛 표시(몸체, HP 바, 상태 배지, 실드 막), 이동 연출, 기본 공격 이펙트, 피해 숫자 | `UnitsView`, `UnitView`, `UnitBody` |
+| `UI/` | HUD, 유닛 정보 패널, 캐릭터 선택, 접속 패널, 실패 문구 | `HudView`, `UnitInfoPanel`, `ConnectPanelView`, `FailReasonText` |
+| `Visuals/` | 캐릭터, 상태, 스킬 설명의 표시 데이터(카탈로그), 무기와 손, 캐릭터 전용 연출 부품 | `CharacterVisualCatalog`, `CharacterVisual`, `StatusVisualCatalog`, `SkillDescriptionCatalog` |
+| `Visuals/Effects/` | 풀링 이펙트와 그 종류, 스킬과 칸 효과의 이펙트 카탈로그 | `EffectBase`, `EffectPool`, `EffectPoolSystem`, `EffectCaster`, `SkillEffectCatalog`, `FieldEffectCatalog` |
+| `Common/` | 좌표 변환, 카메라 리그, 표시 옵션, 한글 폰트, 성능 기록 | `BoardCoordinates`, `BoardCameraRig`, `GameOptions`, `FrameLogger` |
+| `Editor/` | 메뉴 도구(`MiniChess/...`) | `CharacterVisualMenu`, `CharacterBodyPrefabMenu`, `StatusVisualMenu`, `WebGLBuildMenu`, `Environment/` |
+
+## 4. 처리 흐름
+
+### 시작
+`GameSession` 이 `Awake` 에서 뷰를 만들고(인스펙터 참조가 비어 있으면 자식으로 만든다) `Start` 에서 서로 잇는다. 맵 씬은 시작 화면에서부터 미리 불러 둔다.
+접속 패널(`ConnectPanelView`)에서 로컬(`StartLocal`)이나 온라인(`StartOnline`)을 고르면 경기를 만든다. `BeginGame` 은 맵 씬의 칸이 코어 보드와 맞는지 보고(`MapSceneSettings.Validate`) 뷰를 만든다.
+
+### 명령 하나
+1. `SelectionController`: 클릭 → 후보 → 확정 → `GameSession.TryMove` / `TryAttack` / `TryUseSkill` 등
+2. `GameSession.Submit` → `IMatchChannel.Submit`. 로컬은 `LocalMatchHost` 가 `CommandExecutor` 로 바로 실행하고, 온라인은 `OnlineMatchClient` 가 서버로 보낸다.
+3. 반영되면 `Updated(시점 경기, 보이는 이벤트)` → `GameSession.OnMatchUpdated` → `BattlePresenter.Present`
+4. 기본 공격과 타격 이벤트가 있는 스킬은 모션을 먼저 시작하고, 타격 시점까지 나머지 연출과 반영을 미룬다. 그동안 온 갱신은 차례를 기다린다.
+5. `ApplyView` → 뷰 `Sync` → `StateChanged` → 선택, 배치, HUD, 봇이 다시 그린다.
+
+거부되면 `Rejected` → `FailReasonText` → 토스트(`GameSession.ActionFailed`). 행동하기 전에 이유를 보일 때는 Core 조회(`GetBasicAttackFailReason`, `GetAttackObstacleFailReason`, `GetSkillFailReason`, `SkillInfo.Usable`, `MovePreview.FailReason`)를 쓴다.
+
+### 로컬 경기
+`LocalMatchHost` 가 실제 경기(`Authority`)를 갖는다. 사람 한 팀 vs 봇이면 사람 팀 시점 스냅샷과 걸러진 이벤트를 넘겨 온라인과 같은 숨김 규칙을 쓴다. 한 화면 교대와 봇끼리는 실제 경기를 그대로 넘긴다.
+봇(`BotDriver`)은 `Authority` 를 보고 판단하고(별도 스레드, WebGL 은 메인 스레드), 사람과 같은 경로로 요청한다. 명령 처리 중 Core 예외가 나면 서버처럼 경기를 무효 처리한다.
+테스트 모드(AP 무료, 행동 제한 무시, 장판 수 한도 무시)는 로컬 설정 창에서 켜고 사람 팀에만 걸린다.
+
+### 온라인
+`OnlineMatchClient` 가 연결과 메시지를 맡는다(받은 메시지는 메인 스레드 `Tick` 에서 처리한다).
+대기방(빠른 입장, 방 만들기, 방 Id 입장, 방 목록) → 두 사람이 준비 → 인게임 연결 → 받은 스냅샷으로 경기 복원.
+상태 갱신은 차이로 받아 적용하고, 해시가 다르면 전체 상태를 다시 요청한다. 연결이 끊기면 같은 좌석으로 자동 재접속하고, 경기가 끝나면 같은 대기방으로 돌아간다.
+오류와 거부는 코드로 오고 문구는 클라이언트가 정한다(`OnlineMatchClient.ErrorText`, `FailReasonText`). 메시지 규칙은 Core README 4장(온라인), 서버 쪽은 `../MiniChess_server` README.
+
+### 표시 데이터와 이펙트
+- 표시 데이터는 `Resources` 의 카탈로그에서 코어 Id 로 찾는다.
+  - 캐릭터(`CharacterVisual`): 몸체 프리팹, 애니메이터, 무기, 기본 공격 이펙트
+  - 스킬(`SkillEffectCatalog`): 범위 라인, 시전, 손 시전, 이동, 칸별 타격 같은 이펙트 종류
+  - 칸 효과(`FieldEffectCatalog`), 상태(`StatusVisualCatalog`), 스킬 설명과 아이콘(`SkillDescriptionCatalog`)
+- 이펙트는 시전자(`EffectCaster`)의 풀에서 꺼내 재생하고, 끝나면 풀로 돌아간다. 유닛에 붙인 이펙트(`HitEffect.Attach`, `HandCastEffect.Attach`)는 유닛이 꺼지면 풀 시스템이 다음 `LateUpdate` 에 거둔다.
+- 연출 타이밍은 애니메이션 클립의 이벤트(Hit, Release, MoveStart, Land) 시간을 코드가 미리 읽어 정한다(`UnitAnimationEvents` 는 받기만 한다).
+
+## 5. 작업별 체크리스트
+
+### 새 캐릭터의 화면
+1. 모델 `Art/Characters/{이름}/Model/{이름}.fbx` → 메뉴 `MiniChess/Build Character Body Prefabs`(몸체 프리팹)
+2. 메뉴 `MiniChess/Create Missing Character Visuals` → `CharacterVisual` 에셋에 일러스트, 얼굴 영역, 무기, 기본 공격 이펙트를 채운다
+3. 애니메이션: `AC_Unit` 의 오버라이드 컨트롤러(`AOC_{이름}`). 맞는 순간이 있는 클립에는 Hit 이벤트를 둔다
+4. 스킬: `SkillEffectCatalog` 과 `SkillDescriptionCatalog` 에 스킬 Id 로 등록
+5. 새 상태이상이 있으면 메뉴 `MiniChess/Create Missing Status Visuals`
+
+### 새 이펙트
+- 이펙트 시험 프로젝트(`../MiniChess_EffectTest`)에서 만들고, 완성한 것과 필요한 의존성만 `Assets/Art/Effects/{이름}/` 으로 옮긴다.
+- 기준은 모바일이다. 이펙트 메시는 `CharacterToon` 대신 Unlit 이나 파티클 셰이더를 쓰고 그림자를 끈다. 큰 반투명 면이 겹치는 것(overdraw)과 머티리얼, 텍스처 수를 줄인다(모바일 텍스처 1K 안팎). 캐릭터별로 묶어 둔다.
+- 스크립트는 `EffectBase` 파생(`HitEffect`, `ProjectileEffect`, `LineEffect`, `CastEffect`, `FieldEffect` 등)을 붙이고 카탈로그에 등록한다.
+
+### 서버와 주고받는 것을 바꿀 때
+Core 의 Protocol 을 먼저 바꾸고(`ProtocolInfo.Version`, Core README 4장), 서버, 클라이언트 `Network/` 순으로 맞춘다. Core 를 바꾸면 이 저장소와 서버의 서브모듈 포인터를 같은 커밋으로 올린다.
+
+## 6. 디버깅
+- 네트워크 메시지 로그: `GameSession` 인스펙터의 `logNetwork`.
+- 프레임 성능 기록: 에디터는 메뉴 `MiniChess/Debug/Frame Logger` 로 켠다(개발 빌드는 늘 켜짐). F9 로 일시정지, 플레이를 끝내면 요약과 CSV(`Logs/`)를 남긴다.
+- 로컬 경기 설정(선공, 봇 난이도, 테스트 모드)은 시작 화면(로컬 플레이 옆)이나 경기 종료 화면의 설정 버튼으로 바꾼다. 다음 로컬 경기부터 쓰이고 저장하지 않는다.
+
+## 7. 이 문서를 고쳐야 할 때
+- 폴더를 추가, 삭제, 이름 변경했을 때
+- 2장의 규칙이나 4장의 흐름(명령, 연출, 로컬, 온라인)이 바뀌었을 때
+- 5장 체크리스트의 단계가 바뀌었을 때(카탈로그나 메뉴가 바뀌었을 때)
+
+개수, 버전 번호, 줄 번호처럼 자주 바뀌는 값은 적지 않는다.

@@ -7,7 +7,7 @@
 | 위치 | 내용 |
 |---|---|
 | `Assets/Scripts/Core` | 규칙 엔진과 프로토콜. 서브모듈(`MiniChess_Core`). 작업 전에 `Core/README.md` 를 읽는다. 게임 규칙과 기획 결정은 `Core/GAME_DESIGN.md` |
-| `Assets/Scripts/Client` | Unity 클라이언트(`MiniChess.Client` 어셈블리): 화면, 입력, 연출, 네트워크 |
+| `Assets/Scripts/Client` | Unity 클라이언트(`MiniChess.Client` 어셈블리): 화면, 입력, 연출, 네트워크. 작업 전에 `Assets/Scripts/Client/README.md` 를 읽는다 |
 | `Assets/Scripts/Bot` | 로컬 대전 봇(`MiniChess.Bot` 어셈블리, Core 만 참조) |
 | `Tests/MiniChess.Bot.Tests` | 봇 테스트(.NET). `Assets/Scripts/Bot` 소스를 직접 컴파일한다 |
 | `../MiniChess_server` | ASP.NET Core WebSocket 서버. Core 를 `Core/` 서브모듈로 따로 체크아웃한다. 작업 전에 그 저장소의 `README.md` 를 읽는다. 클라이언트 쪽 짝은 `Assets/Scripts/Client/Network` |
@@ -28,6 +28,7 @@
 - 기능 개발과 버그 수정은 근본적 방법, 실용적 방법, 추천을 함께 제시한다. 단순 작업은 생략한다.
 - 애매하면 묻는다.
 - 고칠 모듈에 README.md 가 있으면 먼저 읽는다.
+- 클라이언트 구조(폴더, 규칙, 흐름, 체크리스트)를 바꾸면 `Assets/Scripts/Client/README.md` 7장의 조건에 해당하는지 확인해 고친다.
 - Core 코드를 바꾸면 커밋 전에 `Core/README.md` 6장(이 문서를 고쳐야 할 때)의 조건에 해당하는지 확인해 README 를 고치고, 규칙이나 수치가 바뀌었으면 `Core/GAME_DESIGN.md` 의 해당 절도 고친다. 이름만 맞는지가 아니라 설명이 지금 동작과 맞는지 본다.
 - 커밋은 요청할 때만 하고, 논리적 단위로 나눈다.
 
