@@ -71,8 +71,8 @@ namespace MiniChess.Client.Bootstrap
 
         [Header("Quick Start Lineup (비우면 프리셋 기본 구성)")]
         [Tooltip("코어 캐릭터 Id. 목록은 코어 PieceModules 에서 읽고, 검증(없는 Id, 빈 수치)도 코어 QuickBattleFactory 가 한다.")]
-        [SerializeField, CoreCharacterId] private List<string> player1Lineup = new List<string>();
-        [SerializeField, CoreCharacterId] private List<string> player2Lineup = new List<string>();
+        [SerializeField, CoreId(CoreIdKind.Character)] private List<string> player1Lineup = new List<string>();
+        [SerializeField, CoreId(CoreIdKind.Character)] private List<string> player2Lineup = new List<string>();
 
         [Header("Visuals (비우면 Resources/CharacterVisualCatalog 를 불러옴)")]
         [SerializeField] private CharacterVisualCatalog characterVisuals;

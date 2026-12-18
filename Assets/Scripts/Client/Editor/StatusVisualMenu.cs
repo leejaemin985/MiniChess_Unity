@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
+using MiniChess.Client.Common;
 using MiniChess.Client.Visuals;
 using MiniChess.Core.Statuses.Library;
 using UnityEditor;
@@ -31,16 +31,6 @@ namespace MiniChess.Client.Editor
             { StatusLibrary.StunnedId, ("기절", new Color(1f, 0.95f, 0.4f)) },
         };
 
-        /// <summary>표시할 수 있는 상태 Id: 코어 StatusLibrary 의 "...Id" 문자열 상수.</summary>
-        public static List<string> GetStatusIds()
-        {
-            return typeof(StatusLibrary)
-                .GetFields(BindingFlags.Public | BindingFlags.Static)
-                .Where(field => field.IsLiteral && field.FieldType == typeof(string) && field.Name.EndsWith("Id"))
-                .Select(field => (string)field.GetRawConstantValue())
-                .ToList();
-        }
-
         [MenuItem("MiniChess/Create Missing Status Visuals")]
         public static void CreateMissing()
         {
@@ -58,7 +48,7 @@ namespace MiniChess.Client.Editor
             SerializedProperty list = catalogObject.FindProperty("visuals");
             int created = 0;
 
-            foreach (string id in GetStatusIds())
+            foreach (string id in CoreIds.Get(CoreIdKind.Status))
             {
                 if (catalog.Find(id) != null)
                     continue;

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using MiniChess.Client.Common;
 using UnityEngine;
 
 namespace MiniChess.Client.Visuals.Effects
@@ -31,7 +32,7 @@ namespace MiniChess.Client.Visuals.Effects
         private class Entry
         {
             [Tooltip("코어 스킬 Id(예: SCYTHE_SLASH).")]
-            public string skillId;
+            [CoreId(CoreIdKind.Skill)] public string skillId;
             [Tooltip("범위 양 끝을 잇는 라인 이펙트. 비우면 재생 안 함.")]
             public LineEffect prefab;
             [Tooltip("사용 때 시전자 자리에서 재생하는 이펙트. 비우면 재생 안 함.")]

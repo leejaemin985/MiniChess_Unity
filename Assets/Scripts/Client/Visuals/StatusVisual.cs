@@ -1,3 +1,4 @@
+using MiniChess.Client.Common;
 using MiniChess.Client.Visuals.Effects;
 using UnityEngine;
 
@@ -9,7 +10,7 @@ namespace MiniChess.Client.Visuals
     [CreateAssetMenu(menuName = "MiniChess/Status Visual", fileName = "StatusVisual")]
     public class StatusVisual : ScriptableObject
     {
-        [SerializeField, CoreStatusId] private string statusId;
+        [SerializeField, CoreId(CoreIdKind.Status)] private string statusId;
 
         [Tooltip("화면에 보일 이름(예: 화상).")]
         [SerializeField] private string displayName;

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using MiniChess.Client.Common;
 using UnityEngine;
 
 namespace MiniChess.Client.Visuals.Effects
@@ -19,7 +20,7 @@ namespace MiniChess.Client.Visuals.Effects
         private class Entry
         {
             [Tooltip("코어 CellEffectKinds 값(예: DAMAGE_FIELD, POISON_FIELD, ROOT_TRAP).")]
-            public string kind;
+            [CoreId(CoreIdKind.CellEffect)] public string kind;
             [Tooltip("칸 효과가 있는 동안 깔리는 이펙트. 비우면 칸 색조/표식으로 표시.")]
             public FieldEffect prefab;
             [Tooltip("칸 효과가 발동할 때 한 번 재생하는 이펙트. 비우면 재생 안 함.")]

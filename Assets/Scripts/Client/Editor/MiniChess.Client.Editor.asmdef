@@ -3,6 +3,7 @@
     "rootNamespace": "MiniChess.Client.Editor",
     "references": [
         "MiniChess.Client",
+        "MiniChess.Client.Logic",
         "MiniChess.Core",
         "Unity.RenderPipelines.Core.Runtime",
         "Unity.RenderPipelines.Universal.Runtime"

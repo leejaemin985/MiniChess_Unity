@@ -1,14 +1,14 @@
 using System.Collections.Generic;
+using MiniChess.Client.Common;
 using MiniChess.Client.Visuals;
-using MiniChess.Core.Characters;
 using UnityEditor;
 using UnityEngine;
 
 namespace MiniChess.Client.Editor
 {
-    /// <summary>[CoreCharacterId] 문자열 필드를 코어 캐릭터 목록 드롭다운으로 그린다.</summary>
-    [CustomPropertyDrawer(typeof(CoreCharacterIdAttribute))]
-    public class CoreCharacterIdDrawer : PropertyDrawer
+    /// <summary>[CoreId] 문자열 필드를 그 종류의 코어 Id 드롭다운으로 그린다.</summary>
+    [CustomPropertyDrawer(typeof(CoreIdAttribute))]
+    public class CoreIdDrawer : PropertyDrawer
     {
         public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
         {
@@ -18,13 +18,14 @@ namespace MiniChess.Client.Editor
                 return;
             }
 
+            CoreIdKind kind = ((CoreIdAttribute)attribute).Kind;
             var ids = new List<string> { string.Empty };
             var options = new List<GUIContent> { new GUIContent("(없음)") };
-            foreach (PieceModule piece in PieceModules.All)
+            foreach (string id in CoreIds.Get(kind))
             {
-                ids.Add(piece.Id);
+                ids.Add(id);
                 // 드롭다운은 '/' 를 하위 메뉴로 해석하므로 바꿔 쓴다.
-                options.Add(new GUIContent($"{piece.Id} - {piece.Name.Replace(" / ", ", ")}"));
+                options.Add(new GUIContent(CoreIds.Describe(kind, id).Replace(" / ", ", ").Replace('/', ',')));
             }
 
             string current = property.stringValue ?? string.Empty;

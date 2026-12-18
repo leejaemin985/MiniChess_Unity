@@ -1,4 +1,5 @@
 using System;
+using MiniChess.Client.Common;
 using MiniChess.Client.Visuals.Effects;
 using UnityEngine;
 
@@ -46,7 +47,7 @@ namespace MiniChess.Client.Visuals
     [CreateAssetMenu(menuName = "MiniChess/Character Visual", fileName = "CharacterVisual")]
     public class CharacterVisual : ScriptableObject
     {
-        [SerializeField, CoreCharacterId] private string characterId;
+        [SerializeField, CoreId(CoreIdKind.Character)] private string characterId;
 
         [Tooltip("캐릭터 선택 화면에 보일 짧은 이름(예: 화학자). 비우면 코어 캐릭터 이름.")]
         [SerializeField] private string displayName;
