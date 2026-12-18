@@ -166,8 +166,24 @@ namespace MiniChess.Client.Presentation
             }
 
             _presenting = true;
-            PresentingStarted?.Invoke(); // 입력 잠금을 화면(턴 종료 버튼 등)에 알린다
             StartCoroutine(PresentAfter(hitDelay, playback, apply));
+            NotifyPresentingStarted();
+        }
+
+        /// <summary>
+        /// 입력 잠금을 화면(턴 종료 버튼 등)에 알린다. 받는 쪽이 예외를 던져도 연출(코루틴)은 이미 시작해 두었으므로
+        /// 타격 시점에 상태가 반영되고 잠금이 풀린다. 시작 전에 알리면 예외로 코루틴이 시작되지 않아 입력이 영영 잠긴다.
+        /// </summary>
+        private void NotifyPresentingStarted()
+        {
+            try
+            {
+                PresentingStarted?.Invoke();
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+            }
         }
 
         private IEnumerator PresentAfter(float delay, Playback playback, Action apply)
