@@ -89,6 +89,7 @@ namespace MiniChess.Client.UI
             BuildListView();
 
             _session.StateChanged += Refresh;
+            _session.StatusChanged += Refresh;
             Refresh();
         }
 
@@ -250,8 +251,11 @@ namespace MiniChess.Client.UI
 
         private void OnDestroy()
         {
-            if (_session != null)
-                _session.StateChanged -= Refresh;
+            if (_session == null)
+                return;
+
+            _session.StateChanged -= Refresh;
+            _session.StatusChanged -= Refresh;
         }
 
         /// <summary>

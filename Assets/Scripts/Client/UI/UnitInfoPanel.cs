@@ -130,6 +130,7 @@ namespace MiniChess.Client.UI
             _selection.SelectionChanged += Refresh;
             _selection.PreviewChanged += RefreshGauge;
             _session.StateChanged += Refresh;
+            _session.StatusChanged += Refresh;
             Refresh();
         }
 
@@ -140,7 +141,11 @@ namespace MiniChess.Client.UI
                 _selection.SelectionChanged -= Refresh;
                 _selection.PreviewChanged -= RefreshGauge;
             }
-            if (_session != null) _session.StateChanged -= Refresh;
+            if (_session != null)
+            {
+                _session.StateChanged -= Refresh;
+                _session.StatusChanged -= Refresh;
+            }
         }
 
         private void Refresh()

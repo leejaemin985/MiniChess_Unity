@@ -297,8 +297,17 @@ namespace MiniChess.Client.Bootstrap
             return online ? LocalTeam == team : !IsBot(team);
         }
 
-        /// <summary>새 경기 시작 또는 행동 성공으로 코어 상태가 바뀐 뒤(뷰 동기화 후) 호출된다.</summary>
+        /// <summary>
+        /// 보이는 경기가 바뀌었다: 새 경기, 결과 반영(뷰 동기화 후, 연출이 끝나는 때이기도 하다), 경기 화면 닫기. State 와 MatchId 를 다시 읽는다.
+        /// 선택과 배치처럼 경기 상태로 정한 것을 다시 맞추는 쪽은 이것만 받는다.
+        /// </summary>
         public event Action StateChanged;
+
+        /// <summary>
+        /// 경기 상태 말고 화면이 보여 줄 진행 상태가 바뀌었다: 경기 방식 선택, 서버 연결과 대기방, 서버 결과 대기(IsAwaitingServer), 연출 시작(IsPresenting).
+        /// 버튼을 누를 수 있는지나 접속 화면처럼 이 상태를 보이는 쪽이 StateChanged 와 함께 받는다.
+        /// </summary>
+        public event Action StatusChanged;
 
         /// <summary>행동이 거부되었을 때 화면에 띄울 이유와 함께 호출된다.</summary>
         public event Action<string> ActionFailed;
@@ -306,7 +315,7 @@ namespace MiniChess.Client.Bootstrap
         private void Awake()
         {
             _online = new OnlineMatchClient(() => logNetwork, UnityClientLog.Instance, () => Time.realtimeSinceStartup, () => new ServerConnection());
-            _online.Changed += () => StateChanged?.Invoke();
+            _online.Changed += () => StatusChanged?.Invoke();
             _online.Notice += ReportFailure;
             _online.MatchStarted += OnOnlineMatchStarted;
             _online.Closed += OnOnlineClosed;
@@ -358,14 +367,14 @@ namespace MiniChess.Client.Bootstrap
             presenter.Initialize(
                 unitsView, boardView, fieldEffectsView, skillEffectsView, statusEffectsView, attackEffectsView, damageNumbersView,
                 characterVisuals, () => State);
-            presenter.PresentingStarted += () => StateChanged?.Invoke();
+            presenter.PresentingStarted += () => StatusChanged?.Invoke();
             boardView.HasFieldVisual = fieldEffectsView.HasVisual;
 
             // 맵 씬은 시작 화면에서부터 미리 불러 둔다(배경으로 보이고, 경기 시작을 기다리게 하지 않게).
             StartCoroutine(mapLoader.Load(mapScene, OnMapLoaded));
 
             // 경기는 시작 화면의 접속 패널에서 방식을 고르면 시작한다(StartOnline / StartLocal).
-            StateChanged?.Invoke();
+            StatusChanged?.Invoke();
         }
 
         /// <summary>맵 씬을 불러온 뒤: 맵을 기다리던 경기가 있으면 이제 시작한다.</summary>
@@ -443,7 +452,7 @@ namespace MiniChess.Client.Bootstrap
         public void CancelOnline()
         {
             _online.Reset();
-            StateChanged?.Invoke();
+            StatusChanged?.Invoke();
         }
 
         /// <summary>대기방에서 준비하거나 준비를 푼다. 두 사람이 모두 준비하면 서버가 경기를 시작한다.</summary>
@@ -837,7 +846,7 @@ namespace MiniChess.Client.Bootstrap
         {
             if (message != null)
                 ReportFailure(message);
-            StateChanged?.Invoke();
+            StatusChanged?.Invoke();
         }
 
         #endregion

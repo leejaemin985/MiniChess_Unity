@@ -65,6 +65,8 @@
 4. 기본 공격과 타격 이벤트가 있는 스킬은 모션을 먼저 시작하고, 타격 시점까지 나머지 연출과 반영을 미룬다. 그동안 온 갱신은 차례를 기다린다.
 5. `ApplyView` → 뷰 `Sync` → `StateChanged` → 선택, 배치, HUD, 봇이 다시 그린다.
 
+`StateChanged` 는 보이는 경기가 바뀔 때(새 경기, 결과 반영, 경기 화면 닫기)만 울린다. 연결과 대기방, 서버 결과 대기, 연출 시작 같은 진행 상태는 `StatusChanged` 로 따로 알리고, 버튼과 접속 화면(HUD, 유닛 정보 패널, 접속 패널, 상단 바)만 받는다. 선택은 행동을 보낼 때 후보를 지우고, 경기 상태가 바뀔 때만 다시 맞춘다(안내나 재접속으로 고르던 스킬 대상이 지워지지 않는다).
+
 거부되면 `Rejected` → `FailReasonText` → 토스트(`GameSession.ActionFailed`). 행동하기 전에 이유를 보일 때는 Core 조회(`GetBasicAttackFailReason`, `GetAttackObstacleFailReason`, `GetSkillFailReason`, `SkillInfo.Usable`, `MovePreview.FailReason`)를 쓴다.
 
 ### 로컬 경기

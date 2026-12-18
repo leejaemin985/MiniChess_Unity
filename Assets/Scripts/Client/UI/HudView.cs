@@ -64,6 +64,7 @@ namespace MiniChess.Client.UI
                 Build();
 
             _session.StateChanged += Refresh;
+            _session.StatusChanged += Refresh;
             _session.ActionFailed += ShowToast;
 
             if (_session.State != null)
@@ -93,6 +94,7 @@ namespace MiniChess.Client.UI
                 return;
 
             _session.StateChanged -= Refresh;
+            _session.StatusChanged -= Refresh;
             _session.ActionFailed -= ShowToast;
         }
 

@@ -67,6 +67,7 @@ namespace MiniChess.Client.UI
             infoButton.onClick.AddListener(() => InfoClicked?.Invoke());
             BuildOpponentName();
             _session.StateChanged += Refresh;
+            _session.StatusChanged += Refresh;
             if (_session.State != null)
                 Refresh();
             else
@@ -75,8 +76,11 @@ namespace MiniChess.Client.UI
 
         private void OnDestroy()
         {
-            if (_session != null)
-                _session.StateChanged -= Refresh;
+            if (_session == null)
+                return;
+
+            _session.StateChanged -= Refresh;
+            _session.StatusChanged -= Refresh;
         }
 
         private void Update()

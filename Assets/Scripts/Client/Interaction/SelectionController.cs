@@ -308,32 +308,47 @@ namespace MiniChess.Client.Interaction
             SelectionChanged?.Invoke();
         }
 
-        /// <summary>후보 행동을 실행한다. 실패하면(거부 이유는 GameSession 이 알린다) 이동/공격 후보는 지우고, 스킬은 처음부터 다시 고르게 한다.</summary>
+        /// <summary>
+        /// 후보 행동을 실행한다. 보내면 후보와 지정 모드를 끝낸다(유닛 선택은 결과가 반영될 때 StateChanged 에서 새 상태로 다시 맞춘다).
+        /// 실패하면(거부 이유는 GameSession 이 알린다) 이동/공격 후보는 지우고, 스킬은 처음부터 다시 고르게 한다.
+        /// </summary>
         public void ConfirmCandidate()
         {
             if (!CanConfirm)
                 return;
 
-            switch (Candidate)
+            // 로컬은 보내는 동안 결과가 반영되어(StateChanged) 선택이 바뀔 수 있어, 보낸 후보의 종류를 먼저 잡아 둔다.
+            CandidateKind kind = Candidate;
+            bool sent;
+            switch (kind)
             {
                 case CandidateKind.Move:
-                    // 성공하면 StateChanged 에서 후보가 지워진다.
-                    if (!_session.TryMove(_selected, _candidateCell))
-                        CancelCandidate();
+                    sent = _session.TryMove(_selected, _candidateCell);
                     break;
                 case CandidateKind.Attack:
-                    if (!_session.TryAttack(_selected, _candidateTarget))
-                        CancelCandidate();
+                    sent = _session.TryAttack(_selected, _candidateTarget);
                     break;
                 case CandidateKind.AttackObstacle:
-                    if (!_session.TryAttackObstacle(_selected, _candidateCell))
-                        CancelCandidate();
+                    sent = _session.TryAttackObstacle(_selected, _candidateCell);
                     break;
                 case CandidateKind.Skill:
-                    if (!_session.TryUseSkill(_selected, _pendingSkillId, GetCandidateSkillTargets(), _rotation) && !_confirmSelf)
-                        RestartTargeting();
+                    sent = _session.TryUseSkill(_selected, _pendingSkillId, GetCandidateSkillTargets(), _rotation);
                     break;
+                default:
+                    return;
             }
+
+            if (sent)
+            {
+                ClearActionCandidate();
+                ClearSkillMode();
+                Redraw();
+                SelectionChanged?.Invoke();
+            }
+            else if (kind != CandidateKind.Skill)
+                CancelCandidate();
+            else if (!_confirmSelf)
+                RestartTargeting();
         }
 
         /// <summary>후보 스킬의 범위를 시계 방향 90도 돌린다(회전 버튼, 같은 칸 다시 탭, PC 우클릭). 회전할 수 없으면 무시.</summary>
