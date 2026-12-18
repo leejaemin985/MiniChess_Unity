@@ -259,7 +259,9 @@ namespace MiniChess.Client.Interaction
 
             if (_attackTargets.Count == 0 && _attackObstacles.Count == 0)
             {
-                _session.ReportFailure(FailReasonText.Describe(AttackFailReason.InvalidTarget));
+                // 유닛 쪽 이유(AP, 상태이상, 이번 턴에 이미 침 등)가 먼저고, 없으면 사거리 안에 칠 대상이 없다.
+                AttackFailReason reason = _session.Game.GetBasicAttackFailReason(_selected.Id);
+                _session.ReportFailure(FailReasonText.Describe(reason != AttackFailReason.None ? reason : AttackFailReason.InvalidTarget));
                 return;
             }
 
@@ -475,13 +477,14 @@ namespace MiniChess.Client.Interaction
                 return;
             }
 
-            // 장애물 클릭 → 공격할 수 있으면 공격 후보. 아니면 공격을 요청해 거부 이유를 알린다(실행되지 않으며 선택은 유지).
+            // 장애물 클릭 → 공격할 수 있으면 공격 후보. 아니면 칠 수 없는 이유를 알린다(선택은 유지).
             if (cell.HasObstacle)
             {
-                if (_attackObstacles.Contains(clicked.Value))
+                AttackFailReason reason = _session.Game.GetAttackObstacleFailReason(_selected.Id, clicked.Value);
+                if (reason == AttackFailReason.None)
                     SetActionCandidate(CandidateKind.AttackObstacle, clicked.Value, null, null);
                 else
-                    _session.TryAttackObstacle(_selected, clicked.Value);
+                    _session.ReportFailure(FailReasonText.Describe(reason));
                 return;
             }
 
