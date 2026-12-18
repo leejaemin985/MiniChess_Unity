@@ -35,7 +35,7 @@ namespace MiniChess.Client.Bootstrap
     ///          (GameController.Restore) 화면과 조회에 쓴다. 상대에게 숨겨진 정보(상대 덫, 포격 조준 칸)는 스냅샷에 없으므로 이 클라이언트도 알 수 없다.
     /// 어느 쪽이든 결과(시점 경기 + 이벤트)는 BattlePresenter 가 연출하고, 타격 시점에 화면을 새 시점 경기로 바꾼다(ApplyView).
     /// </summary>
-    public class GameSession : MonoBehaviour
+    public class GameSession : MonoBehaviour, ISelectionHost
     {
         [Header("Players")]
         [SerializeField] private PlayerControl player1Control = PlayerControl.Human;
@@ -161,7 +161,8 @@ namespace MiniChess.Client.Bootstrap
         /// <summary>읽기 전용 경기 상태(Game.State).</summary>
         public GameState State => Game?.State;
         public BoardCoordinates Coordinates { get; private set; }
-        public SelectionController Selection => selection;
+        /// <summary>전투 단계의 선택(선택 유닛, 후보, 스킬 지정). Start 전에는 null.</summary>
+        public BattleSelection Selection => selection.Model;
         public PlacementController Placement => placement;
         /// <summary>캐릭터 얼굴 등 시각 데이터. 없으면 null.</summary>
         public CharacterVisualCatalog CharacterVisuals => characterVisuals;
@@ -589,7 +590,7 @@ namespace MiniChess.Client.Bootstrap
             }
 
             // 이전 경기의 유닛을 계속 붙잡고 있지 않도록 먼저 해제한다. 이전 경기의 남은 연출도 버린다.
-            selection.Deselect();
+            Selection.Deselect();
             presenter.Clear();
 
             MatchId++;
@@ -826,7 +827,7 @@ namespace MiniChess.Client.Bootstrap
         private void ClearMatchView()
         {
             _pendingBegin = null;
-            selection.Deselect();
+            Selection.Deselect();
             // 남은 연출이 끝나며 이전 경기 화면을 다시 걸지 않게(ApplyView) 버린다.
             presenter.Clear();
             MatchId++;

@@ -11,7 +11,7 @@ namespace MiniChess.Client.Interaction
     /// 탭/클릭을 보드 칸 좌표로 바꿔 알린다. 게임 규칙은 모른다.
     /// 칸은 콜라이더가 아니라 레이와 판 평면(칸 윗면 높이)의 교차점으로 정한다. 그래서 비스듬히 볼 때 벽 같은 높은 것에 가려진 칸도 눌린다.
     /// 유닛 몸통(UnitsView.TryPickUnit)도 함께 검사해, 캐릭터 상반신/얼굴을 누르면 그 뒤 칸이 아니라 그 유닛의 칸으로 본다.
-    /// 유닛과 그 뒤 바닥 칸이 함께 걸리면 어느 쪽을 쓸지는 ResolveOverlap(SelectionController)이 지금 할 수 있는 행동을 보고 정한다.
+    /// 유닛과 그 뒤 바닥 칸이 함께 걸리면 어느 쪽을 쓸지는 ResolveOverlap(BattleSelection)이 지금 할 수 있는 행동을 보고 정한다.
     /// 누른 뒤 거의 움직이지 않고 뗐을 때만 탭으로 본다(DragThreshold 이상 끌면 카메라 조작이라 BoardCameraInput 이 처리).
     /// 모바일은 첫 손가락 하나만 탭이 되고, 두 손가락이 닿은 터치는 탭이 아니다.
     /// </summary>

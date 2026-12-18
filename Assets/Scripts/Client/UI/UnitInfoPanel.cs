@@ -23,7 +23,7 @@ namespace MiniChess.Client.UI
     /// 스킬 버튼을 누르면 스킬 지정 모드로 들어가고, 다시 누르면 취소한다(사용 불가면 이유가 토스트로 뜬다).
     /// 스킬 버튼이나 상태 칸에 마우스를 올리면 그 위에 짧은 설명 말풍선을 띄운다(스킬: SkillDescriptionCatalog, 상태: StatusVisual 설명).
     /// 마우스를 올린 것이 없으면 지정 중인 스킬 버튼 위에 띄운다. 누를 수 없는 스킬(상대 유닛, 대상 없음)도 마우스를 올리면 볼 수 있다.
-    /// 스킬 버튼에 마우스를 올리면 보드에 그 스킬의 사거리도 미리 그린다(SelectionController.PreviewSkill).
+    /// 스킬 버튼에 마우스를 올리면 보드에 그 스킬의 사거리도 미리 그린다(BattleSelection.PreviewSkill).
     /// </summary>
     public class UnitInfoPanel : MonoBehaviour
     {
@@ -92,7 +92,7 @@ namespace MiniChess.Client.UI
         [SerializeField, Min(0f)] private float attackButtonWidth;
 
         private GameSession _session;
-        private SelectionController _selection;
+        private BattleSelection _selection;
         private Func<Team, Color> _teamColor;
 
         private readonly List<StatusChipView> _chips = new List<StatusChipView>();
@@ -193,9 +193,9 @@ namespace MiniChess.Client.UI
         /// </summary>
         private void RefreshConfirm()
         {
-            SelectionController.CandidateKind kind = _selection.Candidate;
-            confirmBar.SetActive(kind != SelectionController.CandidateKind.None);
-            if (kind == SelectionController.CandidateKind.None)
+            CandidateKind kind = _selection.Candidate;
+            confirmBar.SetActive(kind != CandidateKind.None);
+            if (kind == CandidateKind.None)
                 return;
 
             confirmText.text = $"{CandidateLabel(kind)} 확정 · {HudPalette.Ap(_selection.CandidateCost)}";
@@ -204,13 +204,13 @@ namespace MiniChess.Client.UI
             rotateButton.interactable = _selection.CanActOnCandidate;
         }
 
-        private string CandidateLabel(SelectionController.CandidateKind kind)
+        private string CandidateLabel(CandidateKind kind)
         {
             switch (kind)
             {
-                case SelectionController.CandidateKind.Move: return "이동";
-                case SelectionController.CandidateKind.Attack:
-                case SelectionController.CandidateKind.AttackObstacle: return "공격";
+                case CandidateKind.Move: return "이동";
+                case CandidateKind.Attack:
+                case CandidateKind.AttackObstacle: return "공격";
                 default:
                     Unit unit = _selection.Selected;
                     string skillId = _selection.PendingSkillId;
