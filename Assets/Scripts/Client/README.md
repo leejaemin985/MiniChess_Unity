@@ -42,11 +42,11 @@
    - 앱 쪽(`Bootstrap`, `UI`, `Interaction`, `Players`, `Network`, `Channels`)은 서로 참조할 수 있고, 경기에는 `GameSession` 으로 접근한다.
    - 화면 쪽은 `Presentation` → `Board`, `Units` → `Visuals`(`Visuals.Effects` 포함) → `Common` 방향으로만 참조한다. `Board` 와 `Units` 는 서로 모르고, 화면 쪽은 앱 쪽을 모른다. 양쪽이 같이 쓰는 그리기 도구는 `Common/` 에 둔다.
    - `Logic/` 은 Core, Protocol, 봇(`MiniChess.Bot`)만 참조한다(asmdef 가 막는다).
-   - 1, 2 는 `Tests/MiniChess.Client.Logic.Tests` 의 `ClientStructureTests` 가 확인한다.
+   - 1, 2 는 `Tests/MiniChess.Client.Logic.Tests` 의 `ClientStructureTests` 가 확인한다(6번 크기도).
 3. **판단과 문구는 `Logic/`** 에 두고 테스트한다(2장 6번).
 4. **공용 코드는 캐릭터를 모른다.** `Characters/` 아래 타입은 같은 캐릭터 폴더와 그 캐릭터의 프리팹에서만 쓴다. 공용 코드(연출, 유닛, 보드, 공용 이펙트 종류)가 캐릭터 전용 동작을 불러야 하면 공용 종류 클래스의 가상 멤버나 인터페이스로 연다.
 5. **캐릭터 전용 코드는 `Characters/{캐릭터}/`** 에 둔다(`Visuals/Characters/` 는 부품, `Visuals/Effects/Characters/` 는 이펙트). 폴더 이름은 `Assets/Art/Characters/{캐릭터}` 와 같다.
-6. **크기.** 파일이 400줄을 넘으면 기능별 partial 파일(`타입.기능.cs`, 예: `UnitBody.Blink.cs`, `BattlePresenter.Events.cs`)이나 별도 클래스로 나눈다. 본 파일의 요약 주석이 부분 파일을 안내하므로, 한 기능을 고칠 때는 그 부분 파일만 읽으면 된다. 메서드는 60줄을 넘지 않게 단계별로 나눈다.
+6. **크기.** 파일이 400줄을 넘으면 기능별 partial 파일(`타입.기능.cs`, 예: `UnitBody.Blink.cs`, `BattlePresenter.Events.cs`)이나 별도 클래스로 나눈다. 본 파일의 요약 주석이 부분 파일을 안내하므로, 한 기능을 고칠 때는 그 부분 파일만 읽으면 된다. 메서드는 60줄을 넘지 않게 단계별로 나눈다. MonoBehaviour 의 직렬화 필드는 인스펙터 순서가 바뀌지 않게 본 파일에 둔다. `ClientStructureTests` 가 런타임 코드(`Editor/` 밖)를 확인한다. 에디터 도구는 한 번 돌려 에셋을 만드는 생성 코드(메시, 텍스처 굽기)가 많아 이 기준에서 뺀다.
 7. **이름 끝말.** `View`(상태를 그리는 MonoBehaviour, 판단 없음), `Controller`(입력을 받아 Logic 에 넘기는 연결), `Catalog`(Resources 의 표시 데이터 목록), `Effect`(풀링 이펙트), `Text`(화면 문구 만들기, Logic), `Menu`/`Builder`/`Baker`(에디터 도구).
 8. **공용 수식은 `Common/` 의 도우미를 쓴다.** 이징, 렌더러 색 적용, 곡선 같은 수식을 파일마다 다시 쓰지 않는다.
 

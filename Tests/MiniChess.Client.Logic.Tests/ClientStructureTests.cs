@@ -5,7 +5,7 @@ using Xunit;
 namespace MiniChess.Client.Tests
 {
     /// <summary>
-    /// 클라이언트 폴더와 참조 규칙(Assets/Scripts/Client/README.md 3장)을 소스 파일로 확인한다. Unity 없이 .cs 텍스트만 읽는다.
+    /// 클라이언트 폴더, 참조, 크기 규칙(Assets/Scripts/Client/README.md 3장)을 소스 파일로 확인한다. Unity 없이 .cs 텍스트만 읽는다.
     /// 규칙을 바꾸면 README 3장과 이 테스트의 표를 같이 고친다.
     /// </summary>
     public class ClientStructureTests
@@ -46,7 +46,17 @@ namespace MiniChess.Client.Tests
             ["Common"] = (0, "Common"),
         };
 
+        /// <summary>런타임 코드(Editor/ 밖) 파일 하나의 최대 줄 수. 넘으면 기능별 partial 파일이나 별도 클래스로 나눈다.</summary>
+        private const int MaxFileLines = 400;
+
+        /// <summary>런타임 코드 메서드 하나의 최대 줄 수(선언부터 닫는 중괄호까지). 넘으면 단계별로 나눈다.</summary>
+        private const int MaxMethodLines = 60;
+
         private static readonly Regex NamespaceLine = new Regex(@"^namespace ([\w.]+)", RegexOptions.Multiline);
+
+        /// <summary>클래스 바로 안(들여쓰기 8칸)의 메서드, 생성자, 속성 선언 줄. 이름을 잡는다.</summary>
+        private static readonly Regex MemberLine = new Regex(
+            @"^        (?:\[[^\]]*\]\s*)*(?:(?:public|private|protected|internal|static|override|virtual|abstract|async|sealed|new|extern|unsafe)\s+)+[\w<>\[\],.?() ]+?\s+(\w+)\s*\(");
 
         [Fact]
         public void Namespace_FollowsAreaFolder()
@@ -88,6 +98,46 @@ namespace MiniChess.Client.Tests
             Assert.True(problems.Count == 0, string.Join("\n", problems));
         }
 
+        [Fact]
+        public void RuntimeFilesAndMethods_StayWithinTheSizeLimits()
+        {
+            var problems = new List<string>();
+            foreach (SourceFile file in SourceFile.All().Where(file => !file.Path.StartsWith("Editor/")))
+            {
+                string[] lines = file.Lines;
+                if (lines.Length > MaxFileLines)
+                    problems.Add($"{file.Path}: {lines.Length}줄(파일은 {MaxFileLines}줄까지)");
+
+                foreach ((string name, int line, int length) in Methods(lines).Where(method => method.Length > MaxMethodLines))
+                    problems.Add($"{file.Path}:{line} {name}: {length}줄(메서드는 {MaxMethodLines}줄까지)");
+            }
+
+            Assert.True(problems.Count == 0, string.Join("\n", problems));
+        }
+
+        /// <summary>본문이 중괄호 블록인 멤버(이름, 선언 줄 번호, 선언부터 닫는 중괄호까지 줄 수). 식 본문(=>)과 선언만 있는 멤버는 빠진다.</summary>
+        private static IEnumerable<(string Name, int Line, int Length)> Methods(string[] lines)
+        {
+            for (int i = 0; i < lines.Length; i++)
+            {
+                Match member = MemberLine.Match(lines[i]);
+                if (!member.Success)
+                    continue;
+
+                int open = i;
+                while (open < lines.Length && lines[open].TrimEnd() != "        {" && !lines[open].TrimEnd().EndsWith(";") && !lines[open].Contains("=>"))
+                    open++;
+                if (open >= lines.Length || lines[open].TrimEnd() != "        {")
+                    continue;
+
+                int close = open + 1;
+                while (close < lines.Length && lines[close].TrimEnd() != "        }")
+                    close++;
+                yield return (member.Groups[1].Value, i + 1, close - i + 1);
+                i = close;
+            }
+        }
+
         /// <summary>폴더(Client 기준, '/' 구분)가 속한 영역. Logic/ 은 떼고 가장 깊게 맞는 영역 폴더를 찾는다.</summary>
         private static string FindArea(string folder)
         {
@@ -118,6 +168,16 @@ namespace MiniChess.Client.Tests
             public string Folder { get; }
 
             public string Text { get; }
+
+            /// <summary>줄(줄 끝 문자 없이). 파일 끝의 마지막 줄바꿈 뒤 빈 줄은 세지 않는다.</summary>
+            public string[] Lines
+            {
+                get
+                {
+                    string[] lines = Text.Replace("\r\n", "\n").Split('\n');
+                    return lines.Length > 0 && lines[lines.Length - 1].Length == 0 ? lines.Take(lines.Length - 1).ToArray() : lines;
+                }
+            }
 
             public string Namespace { get; }
 
