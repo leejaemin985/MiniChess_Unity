@@ -30,7 +30,7 @@ namespace MiniChess.Client.Visuals.Effects
 
         [Tooltip("날아가는 속도(월드 단위/초).")]
         [SerializeField, Min(0.1f)] private float speed = 18f;
-        [Tooltip("0 보다 크면 거리와 상관없이 이 시간(초)에 도착한다(speed 무시). 밀어내는 스킬은 UnitsView.knockbackDelay 와 맞춘다.")]
+        [Tooltip("0 보다 크면 거리와 상관없이 이 시간(초)에 도착한다(speed 무시). 이 스킬로 밀려나는 유닛은 도착할 때 출발한다.")]
         [SerializeField, Min(0f)] private float travelTime;
         [Tooltip("시전자 칸 윗면에서 발사 지점까지 높이.")]
         [SerializeField] private float launchHeight = 0.6f;
@@ -64,6 +64,7 @@ namespace MiniChess.Client.Visuals.Effects
         private Vector3 _from;
         private Vector3 _to;
         private float _duration;
+        private float _launchDelay;
         private float _elapsed;
         private bool _flying;
         private bool _launched;
@@ -92,8 +93,17 @@ namespace MiniChess.Client.Visuals.Effects
         /// <summary>날아가는 중인지(발사 전 대기 포함).</summary>
         protected bool IsFlying => _flying;
 
-        /// <summary>Place 뒤 발사까지 기다리는 시간(초). 0 이면 바로 발사한다.</summary>
+        /// <summary>
+        /// Place 뒤 발사까지 기다리는 시간(초). 0 이면 바로 발사한다. 0 보다 크면 스킬 모션과 함께 먼저 재생하는 조준형 투사체다(SkillEffectsView.HasAimedProjectile).
+        /// LaunchesOnCasterHit 이면 시전자 클립의 Hit 시간을 받았을 때 그것을 대신 쓴다.
+        /// </summary>
         public virtual float LaunchDelay => 0f;
+
+        /// <summary>
+        /// 발사 대기를 시전자 동작 클립의 Hit 이벤트(손을 놓는 순간)로 정하는지. 켜면 Place 에 넘긴 시전자 Hit 시간을 쓰고,
+        /// 넘기지 않았으면(클립에 이벤트가 없음) LaunchDelay 를 쓴다. 이펙트 쪽 프레임 값을 클립과 따로 맞추지 않게 한다.
+        /// </summary>
+        protected virtual bool LaunchesOnCasterHit => false;
 
         /// <summary>Place 뒤 지난 시간(초).</summary>
         protected float Elapsed => _elapsed;
@@ -133,11 +143,17 @@ namespace MiniChess.Client.Visuals.Effects
         protected virtual float ResultDelay => 0f;
 
         /// <summary>from → to 로 Place 했을 때 타격 결과를 보일 때까지 걸리는 시간(초, 발사 전 대기 + 날아가는 시간 + 결과 지연).</summary>
-        public float GetArrivalTime(Vector3 from, Vector3 to) => LaunchDelay + GetFlightTime(from, to) + ResultDelay;
+        /// <param name="casterHitTime">시전자 동작 클립의 Hit 시간(초, Place 와 같은 값). 없으면 null.</param>
+        public float GetArrivalTime(Vector3 from, Vector3 to, float? casterHitTime = null) =>
+            GetLaunchDelay(casterHitTime) + GetFlightTime(from, to) + ResultDelay;
+
+        private float GetLaunchDelay(float? casterHitTime) =>
+            LaunchesOnCasterHit && casterHitTime.HasValue ? casterHitTime.Value : LaunchDelay;
 
         /// <param name="from">시전자 칸 윗면 중심(월드).</param>
         /// <param name="to">대상 칸 윗면 중심(월드).</param>
-        public void Place(Vector3 from, Vector3 to)
+        /// <param name="casterHitTime">시전자 동작 클립의 Hit 시간(초, 모션 시작 기준). 조준형 투사체를 모션과 함께 꺼낼 때 넘긴다. 없으면 null.</param>
+        public void Place(Vector3 from, Vector3 to, float? casterHitTime = null)
         {
             TargetCell = to;
             (_from, _to) = GetFlightPoints(from, to);
@@ -152,12 +168,13 @@ namespace MiniChess.Client.Visuals.Effects
                 impact.transform.SetPositionAndRotation(_to, facing * Quaternion.Euler(0f, 180f, 0f));
 
             _duration = GetFlightTime(from, to);
+            _launchDelay = GetLaunchDelay(casterHitTime);
             PushedTo = null;
             Caster = null;
             _elapsed = 0f;
             _flying = true;
             _launched = false;
-            if (LaunchDelay > 0f)
+            if (_launchDelay > 0f)
             {
                 SetModelVisible(false);
                 StopFlightParts();
@@ -196,7 +213,7 @@ namespace MiniChess.Client.Visuals.Effects
                 _elapsed += Time.deltaTime;
                 if (!_launched)
                 {
-                    if (_elapsed < LaunchDelay)
+                    if (_elapsed < _launchDelay)
                     {
                         base.Update();
                         return;
@@ -204,7 +221,7 @@ namespace MiniChess.Client.Visuals.Effects
                     Launch();
                 }
 
-                float flight = _elapsed - LaunchDelay;
+                float flight = _elapsed - _launchDelay;
                 float t = _duration > 0f ? Mathf.Clamp01(flight / _duration) : 1f;
                 projectile.position = PointAt(t);
                 if (_arc > 0f)

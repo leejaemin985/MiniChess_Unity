@@ -87,7 +87,9 @@
   - 칸 효과(`FieldEffectCatalog`), 상태(`StatusVisualCatalog`), 스킬 설명과 아이콘(`SkillDescriptionCatalog`)
   - 코어 Id 필드는 인스펙터에서 코어 목록 드롭다운(`[CoreId]`, 목록은 Logic 의 `CoreIds`)으로 고른다. 코어에 없는 Id 는 클라이언트 로직 테스트(`VisualCatalogTests`)가 잡는다.
 - 이펙트는 시전자(`EffectCaster`)의 풀에서 꺼내 재생하고, 끝나면 풀로 돌아간다. 유닛에 붙인 이펙트(`HitEffect.Attach`, `HandCastEffect.Attach`)는 유닛이 꺼지면 풀 시스템이 다음 `LateUpdate` 에 거둔다.
-- 연출 타이밍은 애니메이션 클립의 이벤트(Hit, Release, MoveStart, Land) 시간을 코드가 미리 읽어 정한다(`UnitAnimationEvents` 는 받기만 한다).
+- 연출 타이밍은 애니메이션 클립의 이벤트(Hit, Release, MoveStart, Land) 시간을 코드가 미리 읽어 정한다(`UnitAnimationEvents` 는 받기만 한다). 같은 시점을 이펙트에 따로 적지 않는다.
+  - 손을 놓는 순간에 쏘는 조준형 투사체(정화, 압축열탄)는 시전 클립의 Hit 시간을 받아 발사한다(`ProjectileEffect.LaunchesOnCasterHit`, 이펙트의 프레임 값은 클립에 이벤트가 없을 때만 쓴다).
+  - 밀려남/당겨짐은 그 스킬 이펙트가 닿는 시간(투사체 도착, `PushEffect.ImpactDelay`)에 출발하고, 모르면 `UnitsView` 의 기본 지연을 쓴다. 밀기 이펙트의 칸당 시간은 유닛 밀려남 값을 받는다.
 
 ## 5. 작업별 체크리스트
 

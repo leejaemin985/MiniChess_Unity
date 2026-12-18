@@ -56,6 +56,7 @@ namespace MiniChess.Client.Presentation
 
             Warps = warps;
             Pushes = pushes;
+            PushedUnits = pushStarts;
             DirectDamages = damages;
         }
 
@@ -72,6 +73,9 @@ namespace MiniChess.Client.Presentation
 
         /// <summary>밀려나거나 당겨진 유닛의 처음 칸 → 마지막 도착 칸.</summary>
         public IReadOnlyDictionary<Position, Position> Pushes { get; }
+
+        /// <summary>밀려나거나 당겨진 유닛 Id → 처음 칸(스킬 이펙트가 닿는 자리). 밀려나기 시작하는 시점을 이펙트에 맞출 때 쓴다.</summary>
+        public IReadOnlyDictionary<int, Position> PushedUnits { get; }
 
         /// <summary>시전자가 직접 준 피해(기록 순, 호위로 대신 받은 피해와 지속 피해는 빠진다).</summary>
         public IReadOnlyList<UnitDamagedEvent> DirectDamages { get; }

@@ -44283,7 +44283,6 @@ MonoBehaviour:
   - {fileID: 4092042839703546502}
   - {fileID: 8689059034285590622}
   riseTime: 0.15
-  cellTime: 0.1
   pillarLag: 0.04
   pillarRise: 0.09
   hold: 0.35

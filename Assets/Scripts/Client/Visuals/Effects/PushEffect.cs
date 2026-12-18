@@ -16,6 +16,12 @@ namespace MiniChess.Client.Visuals.Effects
         /// <summary>칸 하나의 간격(월드). 도착 칸이 없으면(안 밀림) 1.</summary>
         protected float CellSpacing { get; private set; }
 
+        /// <summary>대상이 칸 하나를 지나는 시간(초). 유닛 밀려남과 같은 값(UnitsView.KnockbackCellDuration)을 SkillEffectsView 가 Place 전에 넣는다.</summary>
+        public float CellTime { get; set; } = 0.1f;
+
+        /// <summary>꺼낸 뒤 대상에 닿기까지의 시간(초). 대상은 이때 밀려나기 시작한다. 모르면 null(유닛 쪽 기본 지연 UnitsView.knockbackDelay).</summary>
+        public virtual float? ImpactDelay => null;
+
         /// <param name="target">대상 칸 윗면 중심(월드).</param>
         /// <param name="direction">미는 방향(월드, 수평).</param>
         /// <param name="landing">대상이 실제로 도착한 칸 윗면 중심(월드). 안 밀렸으면 target 과 같다.</param>

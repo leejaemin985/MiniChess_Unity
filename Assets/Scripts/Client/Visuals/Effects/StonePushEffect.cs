@@ -3,7 +3,7 @@ using UnityEngine;
 namespace MiniChess.Client.Visuals.Effects
 {
     /// <summary>
-    /// 자리 교정(FX_StonePush). 대상 뒤 바닥에서 마법석 가시(spike)가 미는 방향으로 기울어 솟아 대상을 쳐내고(riseTime 에 맞닿음, 유닛 밀려남 지연과 맞춤),
+    /// 자리 교정(FX_StonePush). 대상 뒤 바닥에서 마법석 가시(spike)가 미는 방향으로 기울어 솟아 대상을 쳐내고(riseTime 에 맞닿음, 대상은 이때 밀려나기 시작한다: ImpactDelay),
     /// 대상이 떠난 칸마다 작은 마법석 기둥(pillars)이 차례로 솟아 밀린 칸 수를 보여 준다(usePillars 를 끄면 가시만).
     /// 잠시 뒤 모두 금 가며 부서져 가라앉는다(crumble 파티클). 막혀서 안 밀렸으면 기둥 없이 가시만 솟았다 바로 부서진다.
     /// 조각(가시/기둥)은 피벗이 바닥에 있고, 높이 방향 크기로 솟고 가라앉는다. 파티클은 조각 밖(루트 아래)에 두고 Place 때 조각 자리로 옮긴다.
@@ -25,10 +25,8 @@ namespace MiniChess.Client.Visuals.Effects
         [SerializeField] private ParticleSystem[] pillarCrumble = new ParticleSystem[2];
 
         [Header("Timing")]
-        [Tooltip("가시가 솟아 대상에 닿는 시간(초). 유닛 밀려남 지연(UnitsView.knockbackDelay)과 맞춘다.")]
+        [Tooltip("가시가 솟아 대상에 닿는 시간(초). 대상은 이때 밀려나기 시작한다(ImpactDelay).")]
         [SerializeField, Min(0.01f)] private float riseTime = 0.15f;
-        [Tooltip("대상이 칸 하나를 지나는 시간(초). UnitsView.knockbackCellDuration 과 맞춘다.")]
-        [SerializeField, Min(0.01f)] private float cellTime = 0.1f;
         [Tooltip("대상이 칸을 떠난 뒤 그 칸 기둥이 솟기 시작하기까지(초).")]
         [SerializeField, Min(0f)] private float pillarLag = 0.04f;
         [SerializeField, Min(0.01f)] private float pillarRise = 0.09f;
@@ -45,12 +43,14 @@ namespace MiniChess.Client.Visuals.Effects
         private int _pillarsStarted;
         private int _pillarCount;
 
+        public override float? ImpactDelay => riseTime;
+
         protected override bool PlayParticlesOnSpawn => false;
 
         protected override bool IsFinished => !_playing && !IsAnyParticleAlive();
 
         private float CrumbleStart => PushedCells > 0
-            ? riseTime + PushedCells * cellTime + pillarLag + pillarRise + hold
+            ? riseTime + PushedCells * CellTime + pillarLag + pillarRise + hold
             : riseTime + hold * 0.5f;
 
         private void Awake()
@@ -139,7 +139,7 @@ namespace MiniChess.Client.Visuals.Effects
         }
 
         /// <summary>index 번째 칸(0 = 대상이 있던 칸) 기둥이 솟기 시작하는 시각: 대상이 그 칸을 반쯤 지나 떠날 때.</summary>
-        private float PillarStart(int index) => riseTime + (index + 0.5f) * cellTime + pillarLag;
+        private float PillarStart(int index) => riseTime + (index + 0.5f) * CellTime + pillarLag;
 
         // 솟는 높이(0 → 1, 끝에 살짝 넘쳤다 돌아옴)와 부서짐(높이가 줄며 바닥으로 가라앉음).
         private static void SetHeight(Transform piece, Vector3 scale, float rise, float crumble)

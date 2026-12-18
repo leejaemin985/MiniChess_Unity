@@ -43,6 +43,9 @@ namespace MiniChess.Client.Tests
             Assert.Equal(new Position(0, 2), first.LastCasterMove.To);
             Assert.Equal(Target, Assert.Single(first.DirectDamages).TargetId);
             Assert.Equal(new Position(0, 5), first.Pushes[new Position(0, 3)]);
+            KeyValuePair<int, Position> pushed = Assert.Single(first.PushedUnits);
+            Assert.Equal(Target, pushed.Key);
+            Assert.Equal(new Position(0, 3), pushed.Value); // 밀리기 시작한 칸(이펙트가 닿는 자리)
             Assert.Empty(first.Warps);
             Assert.Null(first.CasterInstalled);
 
@@ -51,6 +54,7 @@ namespace MiniChess.Client.Tests
             Assert.Equal(2, second.Warps.Count);
             Assert.Equal(7, Assert.Single(second.DirectDamages).TargetId);
             Assert.Empty(second.Pushes);
+            Assert.Empty(second.PushedUnits);
         }
 
         [Fact]

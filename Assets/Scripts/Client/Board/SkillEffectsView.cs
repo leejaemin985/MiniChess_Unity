@@ -124,9 +124,11 @@ namespace MiniChess.Client.Board
         /// <summary>
         /// 스킬 사용 때 시전자에서 범위 각 칸으로 날아가는 투사체 연출(장거리 조준 등).
         /// pushedTo 는 범위 칸에 있던 유닛이 이 스킬로 밀려 도착한 칸(밀리지 않았으면 없음)이며, 밀린 자리에 이어 붙이는 연출(충격탄 등)에 넘긴다.
+        /// casterHitTime 은 시전자 스킬 클립의 Hit 시간(조준형 투사체를 모션과 함께 꺼낼 때, 손을 놓는 순간에 쏘는 이펙트가 쓴다).
         /// 이펙트가 없거나 시전자가 보드에 없으면 재생하지 않는다.
         /// </summary>
-        public float PlayProjectile(int casterId, string skillId, IReadOnlyList<Position> cells, IReadOnlyDictionary<Position, Position> pushedTo = null)
+        public float PlayProjectile(int casterId, string skillId, IReadOnlyList<Position> cells,
+            IReadOnlyDictionary<Position, Position> pushedTo = null, float? casterHitTime = null)
         {
             ProjectileEffect prefab = _catalog != null ? _catalog.FindProjectile(skillId) : null;
             if (prefab == null || _casters == null || _coordinates == null || _units == null || cells == null)
@@ -141,11 +143,11 @@ namespace MiniChess.Client.Board
             {
                 Vector3 to = _coordinates.ToWorld(cell);
                 ProjectileEffect effect = pool.Get(from);
-                effect.Place(from, to);
+                effect.Place(from, to, casterHitTime);
                 effect.SetCaster(caster.transform);
                 if (pushedTo != null && pushedTo.TryGetValue(cell, out Position destination))
                     effect.SetPushedTo(_coordinates.ToWorld(destination));
-                arrival = Mathf.Max(arrival, prefab.GetArrivalTime(from, to));
+                arrival = Mathf.Max(arrival, prefab.GetArrivalTime(from, to, casterHitTime));
             }
 
             return arrival;
@@ -276,8 +278,34 @@ namespace MiniChess.Client.Board
             int cells = System.Math.Max(System.Math.Abs(landing.X - target.X), System.Math.Abs(landing.Y - target.Y));
             Vector3 from = _coordinates.ToWorld(target);
 
-            GetCaster(casterId).GetPool(prefab, poolSize).Get(from)
-                .Place(from, _coordinates.ToWorld(targets[1]) - from, _coordinates.ToWorld(landing), cells);
+            PushEffect effect = GetCaster(casterId).GetPool(prefab, poolSize).Get(from);
+            if (_units != null)
+                effect.CellTime = _units.KnockbackCellDuration;
+            effect.Place(from, _coordinates.ToWorld(targets[1]) - from, _coordinates.ToWorld(landing), cells);
+        }
+
+        /// <summary>
+        /// 이 스킬로 target 칸의 유닛이 밀려나거나 당겨질 때, 타격 시점부터 스킬 이펙트가 그 유닛에 닿기까지의 시간(초). 유닛은 이때 밀려나기 시작한다.
+        ///   - 밀기 이펙트(자리 교정의 가시)가 있으면 그것이 닿는 시간(PushEffect.ImpactDelay).
+        ///   - 타격 시점에 쏘는 투사체(충격탄)가 있으면 날아가 닿는 시간. 모션과 함께 먼저 쏜 조준형 투사체는 타격 시점에 이미 닿았으므로 보지 않는다(projectileAtHit = false).
+        /// 알 수 없으면 null(유닛 쪽 기본 지연 UnitsView.knockbackDelay).
+        /// </summary>
+        public float? GetPushReachTime(int casterId, string skillId, Position target, bool projectileAtHit)
+        {
+            if (_catalog == null)
+                return null;
+
+            PushEffect push = _catalog.FindPush(skillId);
+            if (push != null)
+                return push.ImpactDelay;
+
+            ProjectileEffect projectile = projectileAtHit && !_catalog.ThrowsToAreaCenter(skillId) ? _catalog.FindProjectile(skillId) : null;
+            if (projectile == null || _coordinates == null || _units == null)
+                return null;
+            if (!_units.TryGetView(casterId, out UnitView caster) || !caster.Unit.IsPlaced)
+                return null;
+
+            return projectile.GetArrivalTime(_coordinates.ToWorld(caster.Unit.Position.Value), _coordinates.ToWorld(target));
         }
 
         /// <summary>스킬 사용 직후 시전자가 이동한 경로(from 칸 → to 칸)를 따라 재생하는 연출(돌진 등). 이펙트가 없으면 재생하지 않는다.</summary>

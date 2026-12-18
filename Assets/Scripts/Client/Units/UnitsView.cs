@@ -73,9 +73,10 @@ namespace MiniChess.Client.Units
         [SerializeField, Min(0f)] private float moveCellDuration = 0.16f;
         [Tooltip("돌진 전체에 걸리는 시간(초, 칸 수와 무관). 돌진 경로 이펙트(FX_WarriorDashPath)의 travelTime 과 맞춘다.")]
         [SerializeField, Min(0f)] private float dashDuration = 0.25f;
-        [Tooltip("밀려남/당겨짐에서 칸 하나를 지나는 시간(초). 감속하며 미끄러진다.")]
+        [Tooltip("밀려남/당겨짐에서 칸 하나를 지나는 시간(초). 감속하며 미끄러진다. 밀기 이펙트(자리 교정의 기둥)도 이 값을 쓴다.")]
         [SerializeField, Min(0f)] private float knockbackCellDuration = 0.1f;
-        [Tooltip("밀려남/당겨짐이 출발하기 전 기다리는 시간(초). 스킬 타격 연출(심판 둔기 등)이 닿는 시점과 맞춘다.")]
+        [Tooltip("밀려남/당겨짐이 출발하기 전 기다리는 시간(초). 스킬 이펙트가 닿는 시간을 모를 때(타격 이펙트뿐인 심판 등) 쓴다.\n" +
+                 "투사체(충격탄)나 밀기 이펙트(자리 교정)가 있으면 그것이 닿는 시간에 출발한다(BattlePresenter → PlayMove).")]
         [SerializeField, Min(0f)] private float knockbackDelay = 0.15f;
         [Tooltip("일반 이동/돌진에서 대시 자세(AC_Unit 의 Dash 레이어)로 들어가는 속도. 클수록 빨리 대시 자세가 된다.")]
         [SerializeField, Min(0.01f)] private float dashPoseIn = 24f;
@@ -101,14 +102,18 @@ namespace MiniChess.Client.Units
         /// <summary>일반 이동 속도(m/초, 칸 크기 / moveCellDuration). 실 관문을 걷는 속도도 이것을 기준으로 정한다(ThreadPortalEffect.BeginWalk).</summary>
         private float MoveSpeed => _coordinates.CellSize / Mathf.Max(0.01f, moveCellDuration);
 
+        /// <summary>밀려남/당겨짐에서 칸 하나를 지나는 시간(초). 밀기 이펙트가 기둥을 세우는 간격도 이것을 쓴다.</summary>
+        public float KnockbackCellDuration => knockbackCellDuration;
+
         /// <summary>
         /// 유닛을 지금 자리에서 cells(거치는 칸, 마지막이 도착 칸)를 차례로 지나 옮긴다. Sync 전에 호출한다.
-        /// 돌진은 칸 수와 상관없이 dashDuration 동안 감속하고, 밀려남/당겨짐은 knockbackDelay 뒤 칸마다 knockbackCellDuration 으로 감속하며 미끄러진다.
+        /// 돌진은 칸 수와 상관없이 dashDuration 동안 감속하고, 밀려남/당겨짐은 스킬 이펙트가 닿는 시간(reachTime, 없으면 knockbackDelay) 뒤
+        /// 칸마다 knockbackCellDuration 으로 감속하며 미끄러진다.
         /// 그 밖(일반 이동)은 칸마다 moveCellDuration 의 일정한 속도로 지난다.
         /// 일반 이동과 돌진은 가는 방향으로 몸을 틀고 대시 자세로 간다(dashPoseIn/dashPoseOut, 도착한 뒤 방향 유지). 밀려남/당겨짐은 몸 방향과 자세를 그대로 둔다.
         /// 몸 전체가 미끄러지면 무기 끝도 빨라져 무기 궤적(자동)이 생기므로, 어떤 이동이든 옮겨지는 동안과 대시 자세가 풀리는 동안(DashSettleTime)은 무기 궤적을 끈다.
         /// </summary>
-        public void PlayMove(int unitId, IReadOnlyList<Position> cells, UnitMoveStyle style)
+        public void PlayMove(int unitId, IReadOnlyList<Position> cells, UnitMoveStyle style, float? reachTime = null)
         {
             if (_coordinates == null || cells == null || cells.Count == 0 || !TryGetView(unitId, out UnitView view))
                 return;
@@ -125,8 +130,9 @@ namespace MiniChess.Client.Units
                     break;
                 case UnitMoveStyle.Knockback:
                     float knockback = knockbackCellDuration * cells.Count;
-                    view.BeginMove(_movePoints, knockback, easeOut: true, knockbackDelay);
-                    view.SuppressWeaponTrails(knockbackDelay + knockback);
+                    float delay = reachTime ?? knockbackDelay;
+                    view.BeginMove(_movePoints, knockback, easeOut: true, delay);
+                    view.SuppressWeaponTrails(delay + knockback);
                     break;
                 default:
                     float walk = moveCellDuration * cells.Count;

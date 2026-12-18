@@ -288,7 +288,7 @@ namespace MiniChess.Client.Presentation
             if (!trapped)
                 return 0f;
 
-            PlayMoves(playback.Events);
+            PlayMoves(playback);
             playback.MovesStarted = true;
             float arrival = 0f;
             foreach (GameEvent gameEvent in playback.Events)
@@ -325,6 +325,7 @@ namespace MiniChess.Client.Presentation
         /// 타격 시점을 기다려야 하는 스킬이면 모션과 시전 아이콘을 먼저 시작하고 타격 시점(초)을 돌려준다. 아니면 null(PlayEvents 가 바로 시작).
         ///   - 스킬 클립에 Hit 이벤트가 있으면 그 시간.
         ///   - 조준하는 투사체(장거리 조준)가 있으면 모션과 함께 투사체를 먼저 쏘고, 명중까지 걸리는 시간.
+        ///     손을 놓는 순간에 쏘는 투사체(정화, 압축열탄)는 클립의 Hit 시간을 넘겨 그때 발사한다(이펙트가 따로 프레임을 맞추지 않는다).
         ///   - 범위 가운데로 던지는 투사체(독가스 약병)는 Hit 이벤트(손을 놓는 순간)에 던지고, Hit 시간 + 떨어지기까지 걸리는 시간.
         ///   - 연속 베기는 모션과 함께 대상 위들을 거쳐 착지 칸으로 순간이동하는 연출을 시작하고, 착지 시간(PlayChainStrikeTravel).
         /// </summary>
@@ -340,7 +341,7 @@ namespace MiniChess.Client.Presentation
             else if (_skillEffects.HasAimedProjectile(used.SkillId))
             {
                 // 조준하는 투사체(장거리 조준)는 모션과 함께 먼저 쏘고, 타격은 명중할 때 보인다.
-                hitTime = _skillEffects.PlayProjectile(used.CasterId, used.SkillId, used.AffectedCells);
+                hitTime = _skillEffects.PlayProjectile(used.CasterId, used.SkillId, used.AffectedCells, casterHitTime: hitTime);
                 playback.LaunchedProjectiles.Add(used);
             }
             else if (hitTime.HasValue && _skillEffects.ThrowsToAreaCenter(used.SkillId))
@@ -456,7 +457,7 @@ namespace MiniChess.Client.Presentation
             IReadOnlyList<GameEvent> events = playback.Events;
             // 덫에 걸리는 이동은 PlayActionStart 가 이동 연출을 먼저 시작했다(StartTrapMove).
             if (!playback.MovesStarted)
-                PlayMoves(events);
+                PlayMoves(playback);
             for (int i = 0; i < events.Count; i++)
             {
                 switch (events[i])
@@ -712,12 +713,13 @@ namespace MiniChess.Client.Presentation
         /// <summary>
         /// 이번에 일어난 이동을 유닛마다 모아, 순간이동 대신 거친 칸을 차례로 지나가게 한다(일반 이동, 돌진, 밀려남/당겨짐).
         /// 워프/위치 교환이 섞인 유닛은 원래 뜻대로 바로 옮긴다(연출 없음). 돌진만으로 이동한 유닛은 돌진 속도로 지나고,
-        /// 밀려남/당겨짐이 섞인 유닛은 타격 연출이 닿을 때까지 기다렸다가 감속하며 미끄러진다.
+        /// 밀려남/당겨짐이 섞인 유닛은 그 스킬 이펙트(충격탄, 자리 교정의 가시)가 닿을 때까지 기다렸다가 감속하며 미끄러진다(GetPushReachTimes).
         /// </summary>
-        private void PlayMoves(IReadOnlyList<GameEvent> events)
+        private void PlayMoves(Playback playback)
         {
+            Dictionary<int, float> reachTimes = GetPushReachTimes(playback);
             var paths = new Dictionary<int, (List<Position> Cells, bool Dash, bool Knockback, bool Instant)>();
-            foreach (GameEvent gameEvent in events)
+            foreach (GameEvent gameEvent in playback.Events)
             {
                 if (!(gameEvent is UnitMovedEvent moved))
                     continue;
@@ -737,8 +739,31 @@ namespace MiniChess.Client.Presentation
                     continue;
 
                 UnitMoveStyle style = pair.Value.Knockback ? UnitMoveStyle.Knockback : pair.Value.Dash ? UnitMoveStyle.Dash : UnitMoveStyle.Walk;
-                _units.PlayMove(pair.Key, pair.Value.Cells, style);
+                _units.PlayMove(pair.Key, pair.Value.Cells, style, reachTimes.TryGetValue(pair.Key, out float reach) ? reach : (float?)null);
             }
+        }
+
+        /// <summary>
+        /// 스킬로 밀려나거나 당겨진 유닛마다, 타격 시점부터 그 스킬 이펙트가 닿기까지의 시간(초). 이펙트로 알 수 없는 유닛은 빠진다(유닛 쪽 기본 지연).
+        /// 모션과 함께 먼저 쏜 투사체는 타격 시점에 이미 닿았으므로 투사체로 보지 않는다.
+        /// </summary>
+        private Dictionary<int, float> GetPushReachTimes(Playback playback)
+        {
+            var reachTimes = new Dictionary<int, float>();
+            if (_skillEffects == null)
+                return reachTimes;
+
+            foreach (SkillCastGroup cast in playback.Casts.Values)
+            {
+                bool projectileAtHit = !playback.LaunchedProjectiles.Contains(cast.Used);
+                foreach (KeyValuePair<int, Position> pushed in cast.PushedUnits)
+                {
+                    if (_skillEffects.GetPushReachTime(cast.Used.CasterId, cast.Used.SkillId, pushed.Value, projectileAtHit) is float reach)
+                        reachTimes[pushed.Key] = reach;
+                }
+            }
+
+            return reachTimes;
         }
 
         private void ShowActionIcon(int unitId, Sprite icon)
