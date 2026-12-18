@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using MiniChess.Client.Common;
+using MiniChess.Client.Tests.Support;
 using Xunit;
 
 namespace MiniChess.Client.Tests
@@ -45,7 +46,7 @@ namespace MiniChess.Client.Tests
         /// <summary>path(.asset 파일 하나, 또는 폴더 안의 .asset 전부)에서 "field: 값" 줄의 값들.</summary>
         private static List<(string File, string Id)> ReadIds(string path, string field)
         {
-            string full = Path.Combine(RepositoryRoot(), path);
+            string full = Path.Combine(RepositoryPaths.Root, path);
             IEnumerable<string> files = Directory.Exists(full)
                 ? Directory.EnumerateFiles(full, "*.asset")
                 : new[] { full };
@@ -63,17 +64,6 @@ namespace MiniChess.Client.Tests
             }
 
             return ids;
-        }
-
-        private static string RepositoryRoot()
-        {
-            for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
-            {
-                if (Directory.Exists(Path.Combine(directory.FullName, "Assets")) && Directory.Exists(Path.Combine(directory.FullName, "Tests")))
-                    return directory.FullName;
-            }
-
-            throw new DirectoryNotFoundException("저장소 루트(Assets, Tests 폴더)를 찾지 못했다");
         }
     }
 }
