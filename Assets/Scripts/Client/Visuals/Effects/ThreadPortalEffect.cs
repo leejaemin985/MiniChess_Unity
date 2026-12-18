@@ -144,8 +144,9 @@ namespace MiniChess.Client.Visuals.Effects
             Close();
         }
 
-        private void OnDisable()
+        protected override void OnDisable()
         {
+            base.OnDisable();
             Close();
         }
 

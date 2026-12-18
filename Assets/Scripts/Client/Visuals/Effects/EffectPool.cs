@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 namespace MiniChess.Client.Visuals.Effects
 {
@@ -21,13 +23,16 @@ namespace MiniChess.Client.Visuals.Effects
     {
         private readonly T _prefab;
         private readonly Transform _container;
+        private readonly Action<EffectBase> _orphaned;
         private readonly Stack<T> _idle = new Stack<T>();
         private readonly List<T> _all = new List<T>();
 
-        public EffectPool(T prefab, Transform container, int prewarm)
+        /// <param name="orphaned">쓰는 중에 꺼진 인스턴스를 받아 두었다가 ReclaimIfOrphaned 를 부를 쪽(EffectPoolSystem). EffectBase.Bind 참고.</param>
+        public EffectPool(T prefab, Transform container, int prewarm, Action<EffectBase> orphaned)
         {
             _prefab = prefab;
             _container = container;
+            _orphaned = orphaned;
 
             for (int i = 0; i < prewarm; i++)
                 _idle.Push(CreateInstance());
@@ -61,7 +66,7 @@ namespace MiniChess.Client.Visuals.Effects
             T effect = Object.Instantiate(_prefab, _container);
             effect.name = $"{_prefab.name} {_all.Count}";
             effect.gameObject.SetActive(false);
-            effect.Bind(Return);
+            effect.Bind(Return, _orphaned, Forget);
             _all.Add(effect);
             return effect;
         }
@@ -69,6 +74,12 @@ namespace MiniChess.Client.Visuals.Effects
         private void Return(EffectBase effect)
         {
             _idle.Push((T)effect);
+        }
+
+        /// <summary>쓰는 중에 지워진 인스턴스(부모와 함께 지워짐 등)를 목록에서 뺀다. 남겨 두면 InUseCount 가 줄지 않아 풀을 정리하지 못한다.</summary>
+        private void Forget(EffectBase effect)
+        {
+            _all.Remove((T)effect);
         }
     }
 }
