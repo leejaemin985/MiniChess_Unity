@@ -3,6 +3,7 @@ using MiniChess.Client.Bootstrap;
 using MiniChess.Client.Common;
 using MiniChess.Core.Common;
 using MiniChess.Core.State;
+using MiniChess.Core.Turns;
 using MiniChess.Protocol;
 using TMPro;
 using UnityEngine;
@@ -203,8 +204,8 @@ namespace MiniChess.Client.UI
             timeText.color = urgentColor;
         }
 
-        /// <summary>한 라운드 = 양 팀이 한 턴씩. 코어 TurnNumber 는 팀 턴마다 1씩 오른다(1부터).</summary>
-        public static int Round(GameState state) => Math.Max(1, (state.TurnNumber + 1) / 2);
+        /// <summary>표시할 라운드(코어 TurnSystem.RoundOf). 배치 단계에 경기가 끝났으면(라운드 0) 1 라운드로 보인다.</summary>
+        private static int Round(GameState state) => Math.Max(1, TurnSystem.RoundOf(state.TurnNumber));
 
         /// <summary>"내"/"상대" 또는 "PLAYER n"(뒤에 "턴", "배치" 를 붙인다). 온라인이면 상대는 닉네임으로 부른다.</summary>
         private string WhoseName(Team team)
