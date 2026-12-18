@@ -8,19 +8,6 @@ using UnityEngine;
 
 namespace MiniChess.Client.Units
 {
-    /// <summary>유닛 이동 연출 방식.</summary>
-    public enum UnitMoveStyle
-    {
-        /// <summary>일반 이동: 칸마다 일정한 속도.</summary>
-        Walk,
-
-        /// <summary>돌진: 짧게 감속하며 미끄러짐.</summary>
-        Dash,
-
-        /// <summary>밀려남/당겨짐: 타격 시점까지 기다렸다가 감속하며 미끄러짐.</summary>
-        Knockback,
-    }
-
     /// <summary>
     /// 연속 베기 순간이동 연출 타이밍(초). 출발(MoveStart)에 노이즈로 사라지고, 대상마다 그 대상 위로 순간이동해 잠깐 보였다가 다시 사라지고,
     /// 마지막에 착지 칸으로 순간이동해 착지(Land)에 맞춰 나타난다. 대상 위 등장은 사라진 뒤 ~ 착지 등장 전 구간에 고르게 나눈다.

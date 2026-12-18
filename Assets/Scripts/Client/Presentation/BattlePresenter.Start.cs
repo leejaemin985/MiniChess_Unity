@@ -61,16 +61,7 @@ namespace MiniChess.Client.Presentation
         /// </summary>
         private float StartTrapMove(Playback playback)
         {
-            bool trapped = false;
-            foreach (GameEvent gameEvent in playback.Events)
-            {
-                if (gameEvent is UnitAttackedEvent || gameEvent is ObstacleHitEvent || gameEvent is SkillUsedEvent || gameEvent is StrikeLandedEvent)
-                    return 0f;
-                if (gameEvent is CellEffectTriggeredEvent triggered && triggered.OwnerTeam.HasValue)
-                    trapped = true;
-            }
-
-            if (!trapped)
+            if (!ActionEvents.IsTrappedMove(playback.Events))
                 return 0f;
 
             PlayMoves(playback);
@@ -78,7 +69,7 @@ namespace MiniChess.Client.Presentation
             float arrival = 0f;
             foreach (GameEvent gameEvent in playback.Events)
             {
-                if (gameEvent is CellEffectTriggeredEvent triggered && triggered.OwnerTeam.HasValue)
+                if (gameEvent is CellEffectTriggeredEvent triggered && ActionEvents.IsTrapTrigger(triggered))
                     arrival = Mathf.Max(arrival, _units.GetArrivalDelay(triggered.UnitId, triggered.Position) ?? 0f);
             }
 

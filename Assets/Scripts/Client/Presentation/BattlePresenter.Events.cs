@@ -1,6 +1,5 @@
 using System.Collections;
 using System.Collections.Generic;
-using MiniChess.Client.Units;
 using MiniChess.Client.Visuals;
 using MiniChess.Client.Visuals.Effects;
 using MiniChess.Core.Combat;
@@ -76,7 +75,7 @@ namespace MiniChess.Client.Presentation
                     case UnitDamagedEvent damaged:
                         _damageNumbers.Play(damaged);
                         if (damaged.Type == DamageType.Redirected)
-                            PlayGuardReaction(events, i, damaged);
+                            PlayGuardReaction(damaged, ActionEvents.FindGuardedDamage(events, i));
                         break;
                     case UnitSummonedEvent summoned when summoned.Summon.Position.HasValue:
                         _skillEffects.PlaySummon(summoned.OwnerId, summoned.Summon.Position.Value);
@@ -104,17 +103,7 @@ namespace MiniChess.Client.Presentation
         private void PlayTrapTrigger(IReadOnlyList<GameEvent> events, CellEffectTriggeredEvent triggered)
         {
             float delay = _units.GetArrivalDelay(triggered.UnitId, triggered.Position) ?? 0f;
-            bool consumed = false;
-            foreach (GameEvent gameEvent in events)
-            {
-                if (gameEvent is CellEffectRemovedEvent removed && removed.Reason == CellEffectRemoveReason.Consumed
-                    && removed.Position == triggered.Position && removed.Layer == triggered.Layer)
-                {
-                    consumed = true;
-                    break;
-                }
-            }
-
+            bool consumed = ActionEvents.IsConsumed(events, triggered);
             _fieldEffects.PlayTrigger(triggered.Kind, triggered.Position, triggered.Layer, triggered.OwnerTeam, delay, consumed);
             // 발동 이펙트(닫히는 곰덫 등)가 있으면 칸 표식 없이 이펙트만 보인다.
             if (_fieldEffects.HasTriggerVisual(triggered.Kind))
@@ -209,26 +198,20 @@ namespace MiniChess.Client.Presentation
         }
 
         /// <summary>
-        /// 호위자가 피해를 대신 받았으면(Redirected) 보호 대상 → 호위자로 호위 반응 이펙트를 재생한다.
-        /// 보호 대상은 이 뒤에 기록되는 같은 출처의 직접 피해 대상이다(호위 가로채기가 원래 피해 처리 도중에 일어나므로).
-        /// 기본 공격에서도 일어나므로 스킬 사용 묶음이 아니라 목록 끝까지 찾는다.
+        /// 호위자가 피해를 대신 받았으면(Redirected) 보호 대상(원래 피해 original 의 대상, ActionEvents.FindGuardedDamage) → 호위자로 호위 반응 이펙트를 재생한다.
         /// 호위자 캐릭터에 막기 반응(Block) 클립이 있으면, 클립의 Hit 시점(가장 세게 밀어내는 순간)이 반응이 닿는 순간과 겹치게 재생한다.
         /// </summary>
-        private void PlayGuardReaction(IReadOnlyList<GameEvent> events, int redirectIndex, UnitDamagedEvent redirected)
+        private void PlayGuardReaction(UnitDamagedEvent redirected, UnitDamagedEvent original)
         {
-            for (int i = redirectIndex + 1; i < events.Count; i++)
+            if (original == null)
+                return;
+
+            float arrive = _statusEffects.PlayReaction(StatusLibrary.GuardId, original.TargetId, redirected.TargetId);
+            int guardId = redirected.TargetId;
+            if (_units.HasAction(guardId, UnitAction.Block))
             {
-                if (events[i] is UnitDamagedEvent original && original.Type == DamageType.Direct && original.SourceId == redirected.SourceId)
-                {
-                    float arrive = _statusEffects.PlayReaction(StatusLibrary.GuardId, original.TargetId, redirected.TargetId);
-                    int guardId = redirected.TargetId;
-                    if (_units.HasAction(guardId, UnitAction.Block))
-                    {
-                        float delay = Mathf.Max(0f, arrive - (_units.GetHitTime(guardId, UnitAction.Block) ?? 0f));
-                        StartCoroutine(PlayActionAfter(guardId, UnitAction.Block, delay));
-                    }
-                    return;
-                }
+                float delay = Mathf.Max(0f, arrive - (_units.GetHitTime(guardId, UnitAction.Block) ?? 0f));
+                StartCoroutine(PlayActionAfter(guardId, UnitAction.Block, delay));
             }
         }
 
@@ -259,36 +242,15 @@ namespace MiniChess.Client.Presentation
         }
 
         /// <summary>
-        /// 이번에 일어난 이동을 유닛마다 모아, 순간이동 대신 거친 칸을 차례로 지나가게 한다(일반 이동, 돌진, 밀려남/당겨짐).
+        /// 이번에 일어난 이동을 유닛마다 모아(MovePath), 순간이동 대신 거친 칸을 차례로 지나가게 한다(일반 이동, 돌진, 밀려남/당겨짐).
         /// 워프/위치 교환이 섞인 유닛은 원래 뜻대로 바로 옮긴다(연출 없음). 돌진만으로 이동한 유닛은 돌진 속도로 지나고,
         /// 밀려남/당겨짐이 섞인 유닛은 그 스킬 이펙트(충격탄, 자리 교정의 가시)가 닿을 때까지 기다렸다가 감속하며 미끄러진다(GetPushReachTimes).
         /// </summary>
         private void PlayMoves(Playback playback)
         {
             Dictionary<int, float> reachTimes = GetPushReachTimes(playback);
-            var paths = new Dictionary<int, (List<Position> Cells, bool Dash, bool Knockback, bool Instant)>();
-            foreach (GameEvent gameEvent in playback.Events)
-            {
-                if (!(gameEvent is UnitMovedEvent moved))
-                    continue;
-
-                if (!paths.TryGetValue(moved.UnitId, out var path))
-                    path = (new List<Position>(), true, false, false);
-
-                bool instant = moved.Kind == MoveKind.Warp || moved.Kind == MoveKind.Swap;
-                path.Cells.Add(moved.To);
-                bool knockback = moved.Kind == MoveKind.Knockback;
-                paths[moved.UnitId] = (path.Cells, path.Dash && moved.Kind == MoveKind.Dash, path.Knockback || knockback, path.Instant || instant);
-            }
-
-            foreach (KeyValuePair<int, (List<Position> Cells, bool Dash, bool Knockback, bool Instant)> pair in paths)
-            {
-                if (pair.Value.Instant)
-                    continue;
-
-                UnitMoveStyle style = pair.Value.Knockback ? UnitMoveStyle.Knockback : pair.Value.Dash ? UnitMoveStyle.Dash : UnitMoveStyle.Walk;
-                _units.PlayMove(pair.Key, pair.Value.Cells, style, reachTimes.TryGetValue(pair.Key, out float reach) ? reach : (float?)null);
-            }
+            foreach (MovePath path in MovePath.Collect(playback.Events))
+                _units.PlayMove(path.UnitId, path.Cells, path.Style, reachTimes.TryGetValue(path.UnitId, out float reach) ? reach : (float?)null);
         }
 
         /// <summary>
