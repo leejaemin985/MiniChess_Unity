@@ -317,7 +317,10 @@ namespace MiniChess.Client.UI
                 bool usable = own && skill.Usable == SkillFailReason.None;
                 bool active = own && _selection.PendingSkillId == skill.Id;
                 _skillButtons[i].Button.interactable = own;
-                string cost = skill.Definition?.ApCost != null ? HudPalette.Ap(skill.Definition.ApCost.Value) : $"{HudPalette.Diamond} ?";
+                // 실제로 내는 AP(테스트 모드의 AP 무료 포함). AP 게이지 미리보기와 같은 값이다.
+                string cost = skill.Definition?.ApCost != null
+                    ? HudPalette.Ap(_session.State.Rules.GetSkillCost(unit.Team, skill.Definition))
+                    : $"{HudPalette.Diamond} ?";
 
                 _skillButtons[i].Set(DisplayName(unit, skill.Id, skill.Definition), cost, null,
                     active ? activeColor : usable ? usableColor : unusableColor, active ? activeBorderColor : borderColor);

@@ -351,18 +351,19 @@ namespace MiniChess.Client.UI
                 return;
             }
 
+            // 배치하는 팀이 실제로 내는 AP(테스트 모드의 AP 무료 포함).
+            Team team = _placement.PlacingTeam ?? Team.Player1;
             if (skillId == null)
             {
-                int cost = _session.State.Rules.GetBasicAttackCost(_placement.PlacingTeam ?? Team.Player1);
                 skillNameText.text = "평타";
-                skillCostText.text = CostLabel(cost);
+                skillCostText.text = CostLabel(_session.State.Rules.GetBasicAttackCost(team));
                 skillDescriptionText.text = $"공격력 {character.Attack?.ToString() ?? "?"}의 피해 · 사거리 {character.AttackRange?.ToString() ?? "?"}";
                 return;
             }
 
             SkillDefinition definition = _session.State.Skills.Find(skillId);
             skillNameText.text = SkillName(character, skillId);
-            skillCostText.text = CostLabel(definition?.ApCost);
+            skillCostText.text = CostLabel(definition?.ApCost != null ? _session.State.Rules.GetSkillCost(team, definition) : (int?)null);
             skillDescriptionText.text = skillDescriptions != null ? skillDescriptions.Find(skillId) ?? string.Empty : string.Empty;
         }
 
