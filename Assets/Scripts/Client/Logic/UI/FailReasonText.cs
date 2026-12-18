@@ -8,6 +8,9 @@ namespace MiniChess.Client.UI
     /// <summary>코어 실패 이유를 화면에 띄울 문구로 바꾼다.</summary>
     public static class FailReasonText
     {
+        /// <summary>요청 형식이 잘못됨(요청 검사, 각 규칙 실패 enum 의 InvalidRequest 공용).</summary>
+        private const string InvalidRequestText = "잘못된 요청입니다";
+
         /// <summary>
         /// 명령 결과의 실패 사유(코어 실패 enum 이름 또는 서버 사유)를 문구로 바꾼다. 어떤 enum 인지는 명령 종류로 정한다.
         /// </summary>
@@ -16,7 +19,7 @@ namespace MiniChess.Client.UI
             switch (reason)
             {
                 case RequestFailures.StaleTurn: return "이미 지난 턴의 요청입니다";
-                case RequestFailures.InvalidRequest: return "잘못된 요청입니다";
+                case RequestFailures.InvalidRequest: return InvalidRequestText;
                 case RequestFailures.NotReady: return "아직 경기가 시작되지 않았습니다";
                 case RequestFailures.GameOver: return "경기가 끝났습니다";
             }
@@ -52,6 +55,7 @@ namespace MiniChess.Client.UI
                 case MoveFailReason.UnknownUnit: return "Unknown unit";
                 case MoveFailReason.NotYourUnit: return "Not your unit";
                 case MoveFailReason.Unknown: return "This unit can't move now";
+                case MoveFailReason.InvalidRequest: return InvalidRequestText;
                 default: return reason.ToString();
             }
         }
@@ -73,6 +77,7 @@ namespace MiniChess.Client.UI
                 case AttackFailReason.UnknownUnit: return "Unknown unit";
                 case AttackFailReason.NotYourUnit: return "Not your unit";
                 case AttackFailReason.AlreadyUsedThisTurn: return "Already attacked this turn";
+                case AttackFailReason.InvalidRequest: return InvalidRequestText;
                 default: return reason.ToString();
             }
         }
@@ -94,6 +99,7 @@ namespace MiniChess.Client.UI
                 case SkillFailReason.UnknownUnit: return "Unknown unit";
                 case SkillFailReason.NotYourUnit: return "Not your unit";
                 case SkillFailReason.AlreadyUsedThisTurn: return "Skill already used this turn";
+                case SkillFailReason.InvalidRequest: return InvalidRequestText;
                 default: return reason.ToString();
             }
         }
@@ -110,6 +116,7 @@ namespace MiniChess.Client.UI
                 case PlaceFailReason.DuplicateCharacter: return "같은 캐릭터는 한 번만 배치할 수 있습니다";
                 case PlaceFailReason.NotSpawnCell: return "자기 영역(시작 칸)에만 배치할 수 있습니다";
                 case PlaceFailReason.DuplicatePosition: return "한 칸에 하나만 배치할 수 있습니다";
+                case PlaceFailReason.InvalidRequest: return InvalidRequestText;
                 default: return reason.ToString();
             }
         }
@@ -120,6 +127,7 @@ namespace MiniChess.Client.UI
             {
                 case EndTurnFailReason.NotBattlePhase: return "Not in battle";
                 case EndTurnFailReason.NotYourTurn: return "Not your turn";
+                case EndTurnFailReason.InvalidRequest: return InvalidRequestText;
                 default: return reason.ToString();
             }
         }
