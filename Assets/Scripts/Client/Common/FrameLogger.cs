@@ -8,7 +8,9 @@ using UnityEngine;
 namespace MiniChess.Client.Common
 {
     /// <summary>
-    /// 프레임 성능 기록기(에디터, 개발 빌드에서만 자동으로 켜짐). 플레이를 시작하고 warmup 초 뒤부터 기록한다(1초 넘는 로딩 프레임은 따로 셈).
+    /// 프레임 성능 기록기. 개발 빌드에서는 자동으로 켜지고, 에디터에서는 메뉴 MiniChess/Debug/Frame Logger 로 켠 경우에만 켜진다
+    /// (켜 두면 콘솔에 몇 초마다 한 줄씩 남으므로 성능을 잴 때만 켠다. 설정은 EditorPrefs 에 남고, 플레이 중에 바꾸면 바로 켜지거나 꺼진다).
+    /// 플레이를 시작하고 warmup 초 뒤부터 기록한다(1초 넘는 로딩 프레임은 따로 셈).
     ///   - interval 초마다 구간 통계를 콘솔에 한 줄 남긴다: 평균 FPS/ms, 최소·최대 ms, 1% 저점 FPS, 33ms(30fps) 넘은 프레임 수,
     ///     드로우(Batches), SetPass, 삼각형, 정점, 프레임당 GC 할당, 사용 메모리.
     ///   - 플레이를 끝내면(또는 앱 종료) 전체 요약을 남기고, 구간 기록을 CSV 로 저장한다.
@@ -54,6 +56,13 @@ namespace MiniChess.Client.Common
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void AutoCreate()
         {
+            if (IsEnabled)
+                Create();
+        }
+#endif
+
+        private static void Create()
+        {
             if (_instance != null)
                 return;
 
@@ -61,6 +70,35 @@ namespace MiniChess.Client.Common
             DontDestroyOnLoad(go);
             go.AddComponent<FrameLogger>();
         }
+
+#if UNITY_EDITOR
+        private const string EnabledKey = "MiniChess.FrameLogger";
+        private const string MenuPath = "MiniChess/Debug/Frame Logger";
+
+        private static bool IsEnabled => UnityEditor.EditorPrefs.GetBool(EnabledKey, false);
+
+        [UnityEditor.MenuItem(MenuPath)]
+        private static void ToggleFromMenu()
+        {
+            bool enabled = !IsEnabled;
+            UnityEditor.EditorPrefs.SetBool(EnabledKey, enabled);
+            if (!Application.isPlaying)
+                return;
+
+            if (enabled)
+                Create();
+            else if (_instance != null)
+                Destroy(_instance.gameObject);
+        }
+
+        [UnityEditor.MenuItem(MenuPath, true)]
+        private static bool ToggleFromMenuValidate()
+        {
+            UnityEditor.Menu.SetChecked(MenuPath, IsEnabled);
+            return true;
+        }
+#else
+        private static bool IsEnabled => true;
 #endif
 
         /// <summary>지금부터의 구간에 이름을 붙인다(CSV mark 열). 기록기가 없으면 무시.</summary>
