@@ -1,0 +1,43 @@
+# main 에 push 하거나 PR 을 올리면 Unity 없이 도는 코드(클라이언트 로직, 봇)를 빌드하고 테스트한다.
+# 빌드 경고도 실패로 본다. Unity 가 필요한 나머지 클라이언트 코드(MiniChess.Client)의 컴파일은 여기서 확인하지 못한다.
+# 아트 에셋이 커서 스크립트와 테스트 폴더만 받는다(sparse checkout + 필요한 파일만 내려받기). Core 는 서브모듈로 받는다.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Assets/Scripts/**'
+      - 'Tests/**'
+      - '.github/workflows/**'
+  pull_request:
+    paths:
+      - 'Assets/Scripts/**'
+      - 'Tests/**'
+      - '.github/workflows/**'
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          filter: blob:none
+          sparse-checkout: |
+            Assets/Scripts
+            Tests
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build
+        run: |
+          dotnet build Tests/MiniChess.Client.Logic.Tests -warnaserror
+          dotnet build Tests/MiniChess.Bot.Tests -warnaserror
+
+      - name: Test
+        run: |
+          dotnet test Tests/MiniChess.Client.Logic.Tests --no-build
+          dotnet test Tests/MiniChess.Bot.Tests --no-build
