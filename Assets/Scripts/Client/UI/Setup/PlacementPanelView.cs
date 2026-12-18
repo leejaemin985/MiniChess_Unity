@@ -14,7 +14,7 @@ namespace MiniChess.Client.UI
     /// <summary>
     /// 배치 단계 UI(편성을 확정한 뒤). 아래에서부터 [편성 변경 · 배치 확정] → [편성한 캐릭터 얼굴 버튼 한 줄] → [안내] 순으로 쌓는다.
     /// 캐릭터를 고르는 일은 캐릭터 선택 화면(CharacterSelectView)이 맡고, 여기서는 편성한 캐릭터만 골라 칸에 놓는다.
-    /// 입력은 PlacementController 에 넘기고, 배치 단계가 아니거나 편성 전이면 숨는다.
+    /// 입력은 PlacementDraft 에 넘기고, 배치 단계가 아니거나 편성 전이면 숨는다.
     /// </summary>
     public class PlacementPanelView : MonoBehaviour
     {
@@ -32,7 +32,7 @@ namespace MiniChess.Client.UI
         private const float BottomMargin = 140f;
 
         private GameSession _session;
-        private PlacementController _placement;
+        private PlacementDraft _placement;
 
         private RectTransform _root;
         private TextMeshProUGUI _title;
@@ -40,7 +40,7 @@ namespace MiniChess.Client.UI
         private readonly List<(string CharacterId, Button Button, Image Background, Image Face, TextMeshProUGUI Label)> _buttons =
             new List<(string, Button, Image, Image, TextMeshProUGUI)>();
 
-        public static PlacementPanelView Create(Transform canvasRoot, GameSession session, PlacementController placement)
+        public static PlacementPanelView Create(Transform canvasRoot, GameSession session, PlacementDraft placement)
         {
             RectTransform root = UiFactory.CreateRect(canvasRoot, "PlacementPanel");
             UiFactory.Stretch(root);
@@ -66,7 +66,7 @@ namespace MiniChess.Client.UI
             UiFactory.Place((RectTransform)_confirmButton.transform, new Vector2(0.5f, 0f), new Vector2(210f, 30f), new Vector2(360f, 90f));
         }
 
-        private void Bind(GameSession session, PlacementController placement)
+        private void Bind(GameSession session, PlacementDraft placement)
         {
             _session = session;
             _placement = placement;
@@ -91,7 +91,7 @@ namespace MiniChess.Client.UI
             EnsureButtons();
             LayoutCharacterButtons();
 
-            _title.text = $"{TeamNames.Whose(_session, team.Value)} 배치  ({_placement.Pending.Count}/{_placement.RequiredCount})\n"
+            _title.text = $"{TeamText.Whose(team.Value, _session.SoleLocalTeam)} 배치  ({_placement.Pending.Count}/{_placement.RequiredCount})\n"
                 + "<size=75%>캐릭터를 고르고 하이라이트된 자기 시작 칸을 클릭하세요. 놓인 칸을 다시 클릭하면 뺍니다.</size>";
 
             _confirmButton.interactable = _placement.CanConfirm;

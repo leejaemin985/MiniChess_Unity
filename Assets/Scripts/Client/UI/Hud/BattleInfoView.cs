@@ -74,8 +74,8 @@ namespace MiniChess.Client.UI
             GameState state = _session.State;
             foreach ((Team team, TextMeshProUGUI name, TextMeshProUGUI ap, TextMeshProUGUI capture) in _teamRows)
             {
-                string whose = TeamNames.Whose(_session, team);
-                name.text = whose == TeamNames.Name(team) ? whose : $"{whose} 팀";
+                string whose = TeamText.Whose(team, _session.SoleLocalTeam);
+                name.text = whose == TeamText.Name(team) ? whose : $"{whose} 팀";
                 name.color = _teamColor(team);
 
                 if (state == null)

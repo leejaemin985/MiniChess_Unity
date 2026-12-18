@@ -180,7 +180,7 @@ namespace MiniChess.Client.UI
             if (!battle)
                 return;
 
-            Team team = TeamNames.Viewing(_session, state.CurrentTeam);
+            Team team = _session.SoleLocalTeam ?? state.CurrentTeam;
             ApPool ap = state.GetPlayer(team).Ap;
             int preview = _selection.PreviewApTeam == team ? _selection.PreviewApCost : 0;
             apGauge.Show(ap.Current, ap.Max, preview);

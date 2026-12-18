@@ -20,7 +20,7 @@ namespace MiniChess.Client.UI
     ///   - 가운데: 보고 있는 캐릭터의 일러스트(얼굴이 카드 줄 바로 아래에 오게 자름)와 짧은 이름, 한 줄 소개.
     ///   - 스킬: 평타 + 스킬 타일. 누른 타일의 이름/비용/설명을 아래에 보이고, 옆 스킬샷 칸은 비워 둔다.
     ///   - 아래: 편성 칸(팀 인원만큼), 편성에 추가/빼기, 배치 시작(편성이 다 차면).
-    /// 고른 편성은 배치 시작 때 PlacementController.ConfirmLineup 으로 넘기고, 그 뒤 배치 패널이 이어받는다.
+    /// 편성 고르기와 확정은 배치 모델(PlacementDraft: LineupDraft, ToggleLineup, ConfirmLineup)이 하고, 확정 뒤에는 배치 패널이 이어받는다.
     /// 모양은 프리팹에서 자유롭게 바꾸고, 아래 참조만 유지하면 된다.
     /// </summary>
     public class CharacterSelectView : MonoBehaviour
@@ -89,7 +89,7 @@ namespace MiniChess.Client.UI
         [SerializeField] private Color disabledButtonTextColor = new Color(1f, 1f, 1f, 0.35f);
 
         private GameSession _session;
-        private PlacementController _placement;
+        private PlacementDraft _placement;
         private CharacterVisualCatalog _visuals;
 
         private readonly List<(CharacterDefinition Character, CharacterCardView Card)> _cards = new List<(CharacterDefinition, CharacterCardView)>();
@@ -98,8 +98,6 @@ namespace MiniChess.Client.UI
         /// <summary>스킬 타일에 보이는 스킬 Id(평타는 null).</summary>
         private readonly List<string> _tileSkillIds = new List<string>();
 
-        /// <summary>확정 전 편성(고른 순서).</summary>
-        private readonly List<string> _draft = new List<string>();
         private int _tab;
         private string _focusedId;
         private int _skillIndex;
@@ -161,11 +159,11 @@ namespace MiniChess.Client.UI
             _shown = true;
             EnsureCards();
 
-            _draft.Clear();
-            _draft.AddRange(_placement.Lineup.Where(id => _cards.Any(c => c.Character.Id == id)));
+            _placement.StartLineupEdit(_cards.Select(c => c.Character.Id));
+            IReadOnlyList<string> draft = _placement.LineupDraft;
 
             _tab = 0;
-            _focusedId = _draft.Count > 0 ? _draft[0] : VisibleCards().Select(c => c.Character.Id).FirstOrDefault();
+            _focusedId = draft.Count > 0 ? draft[0] : VisibleCards().Select(c => c.Character.Id).FirstOrDefault();
             _skillIndex = DefaultSkillIndex(Find(_focusedId));
             ResetCardScroll();
         }
@@ -237,8 +235,8 @@ namespace MiniChess.Client.UI
                 card.gameObject.SetActive(show);
                 if (show)
                 {
-                    card.Set(FindFace(character.Id), ShortName(character), character.Id == _focusedId, _draft.Contains(character.Id),
-                        PlacementController.IsConfigured(character));
+                    card.Set(FindFace(character.Id), ShortName(character), character.Id == _focusedId, _placement.LineupDraft.Contains(character.Id),
+                        PlacementDraft.IsConfigured(character));
                 }
             }
         }
@@ -396,24 +394,23 @@ namespace MiniChess.Client.UI
                 _slots.Add(slot);
             }
 
+            IReadOnlyList<string> draft = _placement.LineupDraft;
             for (int i = 0; i < _slots.Count; i++)
             {
                 _slots[i].gameObject.SetActive(i < required);
-                if (i < _draft.Count)
-                    _slots[i].Set(FindFace(_draft[i]), null, _draft[i] == _focusedId, false, true);
+                if (i < draft.Count)
+                    _slots[i].Set(FindFace(draft[i]), null, draft[i] == _focusedId, false, true);
                 else
                     _slots[i].SetEmpty();
             }
 
-            string whose = TeamNames.Whose(_session, _placement.PlacingTeam ?? Team.Player1);
-            lineupText.text = $"{whose} 편성  <color=#{ColorUtility.ToHtmlStringRGB(HudPalette.ApFilled)}>{_draft.Count}</color> / {required}";
+            string whose = TeamText.Whose(_placement.PlacingTeam ?? Team.Player1, _session.SoleLocalTeam);
+            lineupText.text = $"{whose} 편성  <color=#{ColorUtility.ToHtmlStringRGB(HudPalette.ApFilled)}>{draft.Count}</color> / {required}";
 
-            CharacterDefinition focused = Find(_focusedId);
-            bool inLineup = _focusedId != null && _draft.Contains(_focusedId);
+            bool inLineup = _focusedId != null && draft.Contains(_focusedId);
             addText.text = inLineup ? "편성에서 빼기" : "편성에 추가";
-            addButton.interactable = focused != null
-                && (inLineup || (_draft.Count < required && PlacementController.IsConfigured(focused)));
-            startButton.interactable = _draft.Count == required;
+            addButton.interactable = _placement.CanToggleLineup(Find(_focusedId));
+            startButton.interactable = _placement.CanConfirmLineup;
             addText.color = addButton.interactable ? buttonTextColor : disabledButtonTextColor;
             if (startText != null)
                 startText.color = startButton.interactable ? buttonTextColor : disabledButtonTextColor;
@@ -422,29 +419,20 @@ namespace MiniChess.Client.UI
         /// <summary>채워진 편성 칸을 누르면 그 캐릭터를 본다(빼기는 편성에서 빼기 버튼으로).</summary>
         private void OnSlotClicked(int index)
         {
-            if (index < _draft.Count)
-                Focus(_draft[index]);
+            if (index < _placement.LineupDraft.Count)
+                Focus(_placement.LineupDraft[index]);
         }
 
+        /// <summary>보고 있는 캐릭터를 편성에 넣거나 뺀다. 바뀌면 Changed → Refresh 로 다시 그린다.</summary>
         private void OnAddClicked()
         {
-            if (_focusedId == null)
-                return;
-
-            if (!_draft.Remove(_focusedId))
-            {
-                if (_draft.Count >= _placement.RequiredCount)
-                    return;
-                _draft.Add(_focusedId);
-            }
-
-            RefreshAll();
+            _placement.ToggleLineup(Find(_focusedId));
         }
 
         private void OnStartClicked()
         {
             // 확정하면 Changed → Refresh 에서 이 화면이 닫히고 배치 패널이 열린다.
-            _placement.ConfirmLineup(_draft.ToList());
+            _placement.ConfirmLineup();
         }
 
         #endregion

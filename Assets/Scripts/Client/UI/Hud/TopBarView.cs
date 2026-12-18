@@ -135,7 +135,7 @@ namespace MiniChess.Client.UI
             if (!_session.IsOnline || !mine.HasValue || _session.State == null)
                 return null;
 
-            return _session.PlayerOf(mine.Value == Team.Player1 ? Team.Player2 : Team.Player1);
+            return _session.PlayerOf(TurnSystem.GetOpponent(mine.Value));
         }
 
         private void Refresh()
@@ -215,7 +215,7 @@ namespace MiniChess.Client.UI
         private string WhoseName(Team team)
         {
             MatchPlayer opponent = OpponentPlayer();
-            return opponent != null && opponent.Team == team ? opponent.Nickname : TeamNames.Whose(_session, team);
+            return opponent != null && opponent.Team == team ? opponent.Nickname : TeamText.Whose(team, _session.SoleLocalTeam);
         }
     }
 }

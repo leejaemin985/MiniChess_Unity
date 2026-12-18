@@ -91,16 +91,21 @@ namespace MiniChess.Client.Tests
         }
 
         [Theory]
-        [InlineData(PlayerControl.Human, PlayerControl.Human, Team.Player1)]
-        [InlineData(PlayerControl.Bot, PlayerControl.Human, Team.Player2)]
-        [InlineData(PlayerControl.Human, PlayerControl.Bot, Team.Player1)]
-        [InlineData(PlayerControl.Bot, PlayerControl.Bot, Team.Player1)]
-        public void ViewTeam_IsTheOnlyHumanTeam_OtherwisePlayer1(PlayerControl player1, PlayerControl player2, Team expected)
+        [InlineData(PlayerControl.Human, PlayerControl.Human, null, Team.Player1, "PLAYER 1", "PLAYER 2")]
+        [InlineData(PlayerControl.Bot, PlayerControl.Human, Team.Player2, Team.Player2, "상대", "내")]
+        [InlineData(PlayerControl.Human, PlayerControl.Bot, Team.Player1, Team.Player1, "내", "상대")]
+        [InlineData(PlayerControl.Bot, PlayerControl.Bot, null, Team.Player1, "PLAYER 1", "PLAYER 2")]
+        public void ViewTeam_IsTheOnlyHumanTeam_OtherwisePlayer1_AndTeamsAreNamedFromIt(
+            PlayerControl player1, PlayerControl player2, Team? sole, Team view, string player1Name, string player2Name)
         {
             _player1 = player1;
             _player2 = player2;
+            MatchSession match = Create();
 
-            Assert.Equal(expected, Create().ViewTeam);
+            Assert.Equal(sole, match.SoleLocalTeam);
+            Assert.Equal(view, match.ViewTeam);
+            Assert.Equal(player1Name, TeamText.Whose(Team.Player1, match.SoleLocalTeam));
+            Assert.Equal(player2Name, TeamText.Whose(Team.Player2, match.SoleLocalTeam));
         }
 
         [Fact]
@@ -160,6 +165,7 @@ namespace MiniChess.Client.Tests
 
             Assert.False(match.IsBot(Team.Player2));
             Assert.False(match.IsLocallyControlled(Team.Player1)); // 아직 팀이 정해지지 않았다
+            Assert.Null(match.SoleLocalTeam);
             Assert.False(match.IsInLobby);
 
             h.JoinRoom();
@@ -176,6 +182,7 @@ namespace MiniChess.Client.Tests
             Assert.False(match.IsEnteringGame);
             Assert.True(match.IsLocallyControlled(Team.Player1));
             Assert.False(match.IsLocallyControlled(Team.Player2));
+            Assert.Equal(Team.Player1, match.SoleLocalTeam);
             Assert.Equal(Team.Player1, match.ViewTeam);
             Assert.Equal("상대", match.PlayerOf(Team.Player2).Nickname);
 

@@ -151,7 +151,7 @@ namespace MiniChess.Client.UI
         /// <summary>"PLAYER 1", 봇 팀이면 "PLAYER 2 (BOT)".</summary>
         private string TeamLabel(Team team)
         {
-            string label = TeamNames.Name(team);
+            string label = TeamText.Name(team);
             return _session.IsBot(team) ? $"{label} (BOT)" : label;
         }
 

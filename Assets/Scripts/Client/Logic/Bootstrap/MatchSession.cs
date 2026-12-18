@@ -114,19 +114,23 @@ namespace MiniChess.Client.Bootstrap
         public float? TurnTimeLeft => Online.TurnTimeLeft;
 
         /// <summary>
-        /// 화면을 어느 팀 진영 쪽에서 볼지. 온라인은 내 팀, 로컬은 사람이 조작하는 팀이 하나뿐일 때 그 팀.
-        /// 한 화면 교대(둘 다 사람)나 봇끼리는 Player1 쪽에서 본다.
+        /// 이 화면이 조작하는 팀이 하나뿐이면 그 팀(온라인: 내 팀, 로컬: 봇을 상대하는 사람 팀).
+        /// 한 화면 교대(둘 다 사람), 봇끼리, 온라인에서 팀이 정해지기 전이면 null.
         /// </summary>
-        public Team ViewTeam
+        public Team? SoleLocalTeam
         {
             get
             {
-                if (IsOnline)
-                    return LocalTeam ?? Team.Player1;
-
-                return IsBot(Team.Player1) && !IsBot(Team.Player2) ? Team.Player2 : Team.Player1;
+                bool player1 = IsLocallyControlled(Team.Player1);
+                bool player2 = IsLocallyControlled(Team.Player2);
+                if (player1 == player2)
+                    return null;
+                return player1 ? Team.Player1 : Team.Player2;
             }
         }
+
+        /// <summary>화면을 어느 팀 진영 쪽에서 볼지. 조작하는 팀이 하나뿐이면 그 팀, 아니면(한 화면 교대, 봇끼리) Player1 쪽에서 본다.</summary>
+        public Team ViewTeam => SoleLocalTeam ?? Team.Player1;
 
         /// <summary>진행 쪽이 명령 결과(시점 경기 + 그 시점에서 보이는 이벤트)를 알렸다.</summary>
         public event Action<GameController, IReadOnlyList<GameEvent>> Updated;

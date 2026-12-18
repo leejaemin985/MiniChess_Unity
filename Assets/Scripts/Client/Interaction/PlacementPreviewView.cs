@@ -8,7 +8,7 @@ using UnityEngine;
 namespace MiniChess.Client.Interaction
 {
     /// <summary>
-    /// 확정 전 배치(PlacementController.Pending)를 몸체 + 발밑 옅은 팀 색 고리 + 이름으로 보여준다.
+    /// 확정 전 배치(PlacementDraft.Pending)를 몸체 + 발밑 옅은 팀 색 고리 + 이름으로 보여준다.
     /// 몸체는 UnitView 와 같이 캐릭터 모델 프리팹(있으면, 상대 진영 쪽을 봄)을, 없으면 옅은 팀 색 캡슐을 쓴다.
     /// 확정되면 코어 유닛이 생겨 UnitsView 가 그리므로 여기서는 지운다.
     /// </summary>
@@ -22,7 +22,7 @@ namespace MiniChess.Client.Interaction
         [SerializeField, Range(0f, 1f)] private float ghostLighten = 0.5f;
 
         private readonly List<GameObject> _ghosts = new List<GameObject>();
-        private PlacementController _placement;
+        private PlacementDraft _placement;
         private Func<BoardCoordinates> _coordinates;
         private Func<Team, Color> _teamColor;
         private Func<string, string> _characterName;
@@ -32,7 +32,7 @@ namespace MiniChess.Client.Interaction
         /// <param name="bodyPrefab">캐릭터 Id → 몸체 모델 프리팹(없으면 null, 캡슐). null 이면 모두 캡슐.</param>
         /// <param name="facingYaw">팀 → 몸체가 바라볼 방향(도). null 이면 +z.</param>
         public void Initialize(
-            PlacementController placement, Func<BoardCoordinates> coordinates, Func<Team, Color> teamColor, Func<string, string> characterName,
+            PlacementDraft placement, Func<BoardCoordinates> coordinates, Func<Team, Color> teamColor, Func<string, string> characterName,
             Func<string, GameObject> bodyPrefab = null, Func<Team, float> facingYaw = null)
         {
             if (_placement != null)

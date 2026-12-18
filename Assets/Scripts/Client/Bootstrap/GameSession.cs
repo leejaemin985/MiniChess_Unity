@@ -20,6 +20,7 @@ using MiniChess.Core.Data;
 using MiniChess.Core.Events;
 using MiniChess.Core.Skills.Areas;
 using MiniChess.Core.State;
+using MiniChess.Core.Turns;
 using MiniChess.Protocol;
 using UnityEngine;
 
@@ -34,7 +35,7 @@ namespace MiniChess.Client.Bootstrap
     /// 상대에게 숨겨진 정보(상대 덫, 포격 조준 칸)는 시점 경기에 없으므로 이 클라이언트도 알 수 없다.
     /// 결과(시점 경기 + 이벤트)는 BattlePresenter 가 연출하고, 타격 시점에 화면을 새 시점 경기로 바꾼다(ApplyView).
     /// </summary>
-    public class GameSession : MonoBehaviour, ISelectionHost
+    public class GameSession : MonoBehaviour, ISelectionHost, IPlacementHost
     {
         [Header("Players")]
         [SerializeField] private PlayerControl player1Control = PlayerControl.Human;
@@ -136,7 +137,8 @@ namespace MiniChess.Client.Bootstrap
         public BoardCoordinates Coordinates { get; private set; }
         /// <summary>전투 단계의 선택(선택 유닛, 후보, 스킬 지정). Start 전에는 null.</summary>
         public BattleSelection Selection => selection.Model;
-        public PlacementController Placement => placement;
+        /// <summary>배치 단계의 편성과 확정 전 배치. Start 전에는 null.</summary>
+        public PlacementDraft Placement => placement.Model;
         /// <summary>캐릭터 얼굴 등 시각 데이터. 없으면 null.</summary>
         public CharacterVisualCatalog CharacterVisuals => characterVisuals;
 
@@ -214,6 +216,9 @@ namespace MiniChess.Client.Bootstrap
         public bool HasConnection => _match != null && _match.HasConnection;
 
         public Team? LocalTeam => _match?.LocalTeam;
+
+        /// <summary>이 화면이 조작하는 팀이 하나뿐이면 그 팀(온라인: 내 팀, 로컬: 봇을 상대하는 사람 팀). 아니면 null.</summary>
+        public Team? SoleLocalTeam => _match?.SoleLocalTeam;
 
         /// <summary>경기가 끝났는지(온라인은 서버 기준이라 화면보다 먼저 바뀐다). 화면 표시는 State.IsGameOver 를 쓴다.</summary>
         public bool IsMatchOver => _match != null && _match.IsMatchOver;
@@ -309,7 +314,7 @@ namespace MiniChess.Client.Bootstrap
             selection.Initialize(this, boardInput, boardView);
             placement.Initialize(this, boardInput, boardView);
             placementPreview.Initialize(
-                placement, () => Coordinates, unitsView.GetTeamColor, id => Game?.State.Characters.Find(id)?.Name ?? id,
+                placement.Model, () => Coordinates, unitsView.GetTeamColor, id => Game?.State.Characters.Find(id)?.Name ?? id,
                 id => characterVisuals?.Find(id)?.BodyPrefab, GetViewYaw);
             hud.Initialize(this, unitsView.GetTeamColor);
             botDriver.Initialize(this);
@@ -674,8 +679,8 @@ namespace MiniChess.Client.Bootstrap
         private void OnOnlineMatchStarted(GameController game, Team team)
         {
             BeginGame(game);
-            string opponent = _match.Online.PlayerOf(team == Team.Player1 ? Team.Player2 : Team.Player1)?.Nickname ?? "상대";
-            ReportFailure($"경기 시작: {opponent} 님과 대전 ({(team == Team.Player1 ? "PLAYER 1" : "PLAYER 2")})");
+            string opponent = _match.Online.PlayerOf(TurnSystem.GetOpponent(team))?.Nickname ?? "상대";
+            ReportFailure($"경기 시작: {opponent} 님과 대전 ({TeamText.Name(team)})");
         }
 
         /// <summary>서버 연결이 끊겼다. 경기가 끝나 닫힌 것이면 안내(message) 없이 화면만 갱신한다.</summary>
