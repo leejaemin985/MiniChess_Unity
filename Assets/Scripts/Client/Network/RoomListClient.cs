@@ -20,23 +20,14 @@ namespace MiniChess.Client.Network
         /// <summary>받는 중인지.</summary>
         public bool IsLoading => _request != null;
 
-        /// <summary>로비 주소(ws, wss)에 대한 방 목록 주소(http, https). 로비 주소가 아니면 null.</summary>
-        public static Uri RoomListUri(string lobbyUrl)
-        {
-            if (!Uri.TryCreate(lobbyUrl, UriKind.Absolute, out Uri lobby) || (lobby.Scheme != "ws" && lobby.Scheme != "wss"))
-                return null;
-
-            return new UriBuilder(new Uri(lobby, ProtocolInfo.RoomsPath)) { Scheme = lobby.Scheme == "wss" ? "https" : "http" }.Uri;
-        }
-
-        /// <summary>lobbyUrl 서버의 방 목록을 받아 done 에 넘긴다(받은 목록, 실패면 null 과 안내 문구). 받던 요청은 버린다.</summary>
+        /// <summary>lobbyUrl 서버의 방 목록(ServerAddress.RoomListUri)을 받아 done 에 넘긴다(받은 목록, 실패면 null 과 안내 문구). 받던 요청은 버린다.</summary>
         public void Fetch(string lobbyUrl, Action<RoomListResponse, string> done)
         {
             Cancel();
-            Uri uri = RoomListUri(lobbyUrl);
+            Uri uri = ServerAddress.RoomListUri(lobbyUrl);
             if (uri == null)
             {
-                done(null, $"서버 주소가 잘못되었습니다: {lobbyUrl}");
+                done(null, ServerAddress.InvalidUrlText(lobbyUrl));
                 return;
             }
 

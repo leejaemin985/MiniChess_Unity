@@ -378,9 +378,9 @@ namespace MiniChess.Client.Bootstrap
         /// </summary>
         public void FetchRoomList(string address, Action<RoomListResponse> done)
         {
-            if (!OnlineMatchClient.TryResolveServerUrl(serverUrl, address, out string url))
+            if (!ServerAddress.TryResolve(serverUrl, address, out string url))
             {
-                ReportFailure(MatchSession.AddressErrorText(address));
+                ReportFailure(ServerAddress.FormatErrorText(address));
                 done(null);
                 return;
             }

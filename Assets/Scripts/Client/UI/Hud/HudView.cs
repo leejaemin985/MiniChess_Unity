@@ -132,20 +132,7 @@ namespace MiniChess.Client.UI
                 return;
 
             _captureAnnouncedFor = _session.MatchId;
-            ShowToast($"{TeamLabel(capture.CapturedBy.Value)} CAPTURED  -  {DescribeReward(capture.Reward)}");
-        }
-
-        private static string DescribeReward(CaptureReward reward)
-        {
-            switch (reward)
-            {
-                case null: return "NO REWARD";
-                case ShieldReward shield: return shield.Regenerates
-                    ? $"SHIELD {shield.Amount} (ALL UNITS, REFILL EVERY TURN)"
-                    : $"SHIELD +{shield.Amount} (ALL UNITS)";
-                case BasicAttackStatusReward status: return $"BASIC ATTACK + {status.Status.Id}";
-                default: return reward.Id;
-            }
+            ShowToast($"{TeamLabel(capture.CapturedBy.Value)} CAPTURED  -  {CaptureText.Reward(capture.Reward)}");
         }
 
         /// <summary>"PLAYER 1", 봇 팀이면 "PLAYER 2 (BOT)".</summary>

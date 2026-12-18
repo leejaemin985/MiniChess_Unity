@@ -182,27 +182,23 @@ namespace MiniChess.Client.Bootstrap
             return state.GetPlayer(second).HasPlaced ? (Team?)null : second;
         }
 
-        /// <summary>주소 형식이 잘못되었을 때의 안내.</summary>
-        public static string AddressErrorText(string address) => $"주소 형식이 잘못되었습니다: {address} (예: 192.168.100.23:5055)";
-
         #region Match
 
         /// <summary>
-        /// 온라인 접속을 준비한다: 입력한 주소(OnlineMatchClient.TryResolveServerUrl, 기준은 baseUrl)와 닉네임(Nicknames 규칙)을 검사하고,
+        /// 온라인 접속을 준비한다: 입력한 주소(ServerAddress.TryResolve, 기준은 baseUrl)와 닉네임(NicknameInput)을 검사하고,
         /// 대기방에 들어갈 방식을 기억한다. 잘못되었으면 안내(error)와 함께 false.
         /// </summary>
         public bool TryPrepareOnline(string baseUrl, string address, string nickname, MatchMode mode, string roomId, out string error)
         {
-            if (!OnlineMatchClient.TryResolveServerUrl(baseUrl, address, out string url))
+            if (!ServerAddress.TryResolve(baseUrl, address, out string url))
             {
-                error = AddressErrorText(address);
+                error = ServerAddress.FormatErrorText(address);
                 return false;
             }
 
-            nickname = Nicknames.Normalize(nickname);
-            if (!Nicknames.IsValid(nickname))
+            if (!NicknameInput.TryNormalize(nickname, out nickname))
             {
-                error = OnlineMatchClient.NicknameRule;
+                error = NicknameInput.Rule;
                 return false;
             }
 

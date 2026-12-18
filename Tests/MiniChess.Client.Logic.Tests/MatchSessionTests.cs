@@ -209,9 +209,9 @@ namespace MiniChess.Client.Tests
             MatchSession match = Create(h.Client);
 
             Assert.False(match.TryPrepareOnline(OnlineHarness.LobbyUrl, "host:port", "테스터", MatchMode.Quick, null, out string error));
-            Assert.Equal(MatchSession.AddressErrorText("host:port"), error);
+            Assert.Equal(ServerAddress.FormatErrorText("host:port"), error);
             Assert.False(match.TryPrepareOnline(OnlineHarness.LobbyUrl, "10.0.0.1:6000", "a", MatchMode.Quick, null, out error));
-            Assert.Equal(OnlineMatchClient.NicknameRule, error);
+            Assert.Equal(NicknameInput.Rule, error);
 
             Assert.True(match.TryPrepareOnline(OnlineHarness.LobbyUrl, "10.0.0.1:6000", "테스터", MatchMode.JoinRoom, "ABC123", out error));
             Assert.Null(error);

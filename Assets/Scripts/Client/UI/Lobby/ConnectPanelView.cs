@@ -25,13 +25,8 @@ namespace MiniChess.Client.UI
     {
         public const string ResourcePath = "UI/ConnectPanel";
 
-        private const string AddressExample = "서버 주소를 입력하세요 (예: 192.168.100.23:5055)";
-
         /// <summary>마지막으로 쓴 닉네임을 기억하는 PlayerPrefs 키.</summary>
         private const string NicknamePrefKey = "MiniChess.Nickname";
-
-        /// <summary>대기방의 자리 수(서버의 Room.Capacity, 경기 하나의 좌석 수).</summary>
-        private const int RoomSeats = 2;
 
         /// <summary>방 목록 화면에 보이는 줄 수. 넘는 방은 보이지 않는다(제목에 전체 수만 보인다).</summary>
         private const int ListRows = 6;
@@ -307,34 +302,7 @@ namespace MiniChess.Client.UI
 
             bool ready = room.Members != null && room.YourIndex < room.Members.Count && room.Members[room.YourIndex].Ready;
             SetLabel(_readyButton, ready ? "준비 취소" : "준비");
-            _waitingText.text = DescribeRoom(room);
-        }
-
-        /// <summary>
-        /// 대기방 문구: 방 Id 와 자리마다 닉네임#태그(나), 준비 여부. 빈 자리와 경기 뒤 아직 돌아오지 않은 자리도 보인다.
-        /// 서버의 경기 수가 다 차 기다리는 중이면 몇 번째인지 보인다(준비를 취소하면 대기열에서 빠진다).
-        /// </summary>
-        private static string DescribeRoom(RoomStateMessage room)
-        {
-            var lines = new List<string> { $"방 Id <b>{room.RoomId}</b>" };
-            List<RoomMember> members = room.Members ?? new List<RoomMember>();
-            for (int i = 0; i < RoomSeats; i++)
-            {
-                if (i >= members.Count)
-                {
-                    lines.Add("(빈 자리)");
-                    continue;
-                }
-
-                RoomMember member = members[i];
-                string state = !member.InRoom ? "돌아오는 중" : member.Ready ? "준비" : "대기";
-                lines.Add($"{member.Nickname}#{PlayerKeys.Tag(member.PlayerId)}{(i == room.YourIndex ? " (나)" : "")}  -  {state}");
-            }
-
-            lines.Add(room.SessionQueuePosition > 0 ? $"서버 자리를 기다리는 중 ({room.SessionQueuePosition}번째)"
-                : members.Count < RoomSeats ? "상대가 들어오면 둘 다 준비해 시작합니다"
-                : "둘 다 준비하면 경기를 시작합니다");
-            return string.Join("\n", lines);
+            _waitingText.text = LobbyText.Room(room);
         }
 
         /// <summary>방 목록 화면: 제목(전체 방 수), 방마다 한 줄(방 Id, 인원, 상태), 받는 중이거나 빈 목록이면 그 문구.</summary>
@@ -356,8 +324,7 @@ namespace MiniChess.Client.UI
                 if (room == null)
                     continue;
 
-                string state = room.Playing ? "경기 중" : room.CanEnter ? "입장 가능" : "가득 참";
-                SetLabel(row, $"{room.RoomId}    {room.MemberCount}/{room.Capacity}    {state}");
+                SetLabel(row, LobbyText.RoomRow(room));
                 row.interactable = room.CanEnter;
             }
         }
@@ -446,10 +413,9 @@ namespace MiniChess.Client.UI
         /// <summary>입력한 닉네임이 규칙에 맞으면 기기에 기억해 두고(다음 실행에 미리 채움) true. 아니면 규칙을 안내한다.</summary>
         private bool TryGetNickname(out string nickname)
         {
-            nickname = Nicknames.Normalize(_nicknameInput.text);
-            if (!Nicknames.IsValid(nickname))
+            if (!NicknameInput.TryNormalize(_nicknameInput.text, out nickname))
             {
-                _session.ReportFailure(OnlineMatchClient.NicknameRule);
+                _session.ReportFailure(NicknameInput.Rule);
                 return false;
             }
 
@@ -464,7 +430,7 @@ namespace MiniChess.Client.UI
             if (address.Length > 0)
                 return true;
 
-            _session.ReportFailure(AddressExample);
+            _session.ReportFailure(ServerAddress.MissingText);
             return false;
         }
 

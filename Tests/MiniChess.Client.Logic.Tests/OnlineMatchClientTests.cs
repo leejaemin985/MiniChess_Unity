@@ -55,7 +55,7 @@ namespace MiniChess.Client.Tests
             h.Client.Connect(OnlineHarness.LobbyUrl, MatchMode.Quick, "a");
 
             Assert.Empty(h.Connections);
-            Assert.Equal(OnlineMatchClient.NicknameRule, h.Notices.Last());
+            Assert.Equal(NicknameInput.Rule, h.Notices.Last());
         }
 
         [Fact]
@@ -267,28 +267,6 @@ namespace MiniChess.Client.Tests
             h.Tick();
 
             Assert.DoesNotContain("알 수 없는 오류", h.Notices.Last());
-        }
-
-        [Theory]
-        [InlineData("192.168.100.23:5055", "ws://192.168.100.23:5055/ws")]
-        [InlineData("192.168.100.23:6000", "ws://192.168.100.23:6000/ws")]
-        [InlineData("192.168.100.23", "ws://192.168.100.23:5055/ws")]
-        [InlineData("wss://abc.trycloudflare.com/ws", "wss://abc.trycloudflare.com/ws")]
-        public void TryResolveServerUrl_UsesBaseSchemeAndPath(string address, string expected)
-        {
-            Assert.True(OnlineMatchClient.TryResolveServerUrl("ws://localhost:5055/ws", address, out string url));
-            Assert.Equal(expected, url);
-        }
-
-        [Theory]
-        [InlineData("a:b:c")]
-        [InlineData(":5055")]
-        [InlineData("host:0")]
-        [InlineData("host:70000")]
-        [InlineData("host:port")]
-        public void TryResolveServerUrl_RejectsMalformedAddresses(string address)
-        {
-            Assert.False(OnlineMatchClient.TryResolveServerUrl("ws://localhost:5055/ws", address, out _));
         }
 
         private static void PlaceRandomly(OnlineHarness h, Team team, long seed)

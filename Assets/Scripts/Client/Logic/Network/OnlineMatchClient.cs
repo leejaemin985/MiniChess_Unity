@@ -41,9 +41,6 @@ namespace MiniChess.Client.Network
         /// </summary>
         private static readonly string PlayerKey = PlayerKeys.NewKey();
 
-        /// <summary>닉네임 규칙 안내(입력이 규칙에 맞지 않을 때, 서버가 InvalidNickname 으로 거절했을 때).</summary>
-        public static readonly string NicknameRule = $"닉네임은 {Nicknames.MinLength}~{Nicknames.MaxLength}자의 한글, 영문, 숫자만 쓸 수 있습니다";
-
         private readonly Func<bool> _logEnabled;
         private readonly IClientLog _log;
         private readonly Func<float> _clock;
@@ -181,43 +178,6 @@ namespace MiniChess.Client.Network
         public event Action<CommandMessage, string> Rejected;
 
         /// <summary>
-        /// 입력한 서버 주소를 접속 주소로 바꾼다. "IP:포트"(예: 192.168.100.23:5055) 또는 "IP"(포트는 baseUrl 의 것).
-        /// 경로(/ws)와 스킴은 baseUrl 을 따른다. "ws://" / "wss://" 로 시작하는 전체 주소(예: 터널 주소)는 그대로 쓴다. 형식이 잘못되었으면 false.
-        /// </summary>
-        public static bool TryResolveServerUrl(string baseUrl, string address, out string url)
-        {
-            url = null;
-            try
-            {
-                if (address.StartsWith("ws://", StringComparison.OrdinalIgnoreCase) || address.StartsWith("wss://", StringComparison.OrdinalIgnoreCase))
-                {
-                    url = new Uri(address).ToString();
-                    return true;
-                }
-
-                var builder = new UriBuilder(baseUrl);
-                string[] parts = address.Split(':');
-                if (parts.Length > 2 || parts[0].Length == 0)
-                    return false;
-
-                builder.Host = parts[0];
-                if (parts.Length == 2)
-                {
-                    if (!int.TryParse(parts[1], out int port) || port <= 0 || port > 65535)
-                        return false;
-                    builder.Port = port;
-                }
-
-                url = builder.Uri.ToString();
-                return true;
-            }
-            catch (UriFormatException)
-            {
-                return false;
-            }
-        }
-
-        /// <summary>
         /// 연결과 들어간 대기방, 들어간 경기(재접속 정보)와 그 경기의 상태(기다리던 명령, 턴 마감, 내 팀, 경기 종료 여부)를 버린다
         /// (새 접속 전, 방에서 나가기). 서버는 연결이 끊긴 것으로 보고 그 자리를 비운다.
         /// </summary>
@@ -260,16 +220,15 @@ namespace MiniChess.Client.Network
         public void Connect(string serverUrl, MatchMode mode, string nickname, string roomId = null)
         {
             Reset();
-            if (!Uri.TryCreate(serverUrl, UriKind.Absolute, out Uri uri) || (uri.Scheme != "ws" && uri.Scheme != "wss"))
+            if (!ServerAddress.TryGetLobbyUri(serverUrl, out Uri uri))
             {
-                Notice?.Invoke($"서버 주소가 잘못되었습니다: {serverUrl}");
+                Notice?.Invoke(ServerAddress.InvalidUrlText(serverUrl));
                 return;
             }
 
-            nickname = Nicknames.Normalize(nickname);
-            if (!Nicknames.IsValid(nickname))
+            if (!NicknameInput.TryNormalize(nickname, out nickname))
             {
-                Notice?.Invoke(NicknameRule);
+                Notice?.Invoke(NicknameInput.Rule);
                 return;
             }
 
@@ -696,7 +655,7 @@ namespace MiniChess.Client.Network
                 case ConnectionErrors.TooManyConnections: return "같은 곳에서 접속한 연결이 너무 많습니다. 잠시 후 다시 시도하세요";
                 case ConnectionErrors.Maintenance:
                     return LocalTeam.HasValue && IsInGame ? "서버 점검으로 경기가 무효 처리되었습니다" : "서버 점검 중입니다. 잠시 후 다시 접속하세요";
-                case ConnectionErrors.InvalidNickname: return NicknameRule;
+                case ConnectionErrors.InvalidNickname: return NicknameInput.Rule;
                 case ConnectionErrors.RoomNotFound:
                     // 방으로 돌아갈 때 거절되면 돌아오는 시간이 지나 자리가 비워졌거나 방이 사라진 것이다.
                     return _returningToRoom ? "대기방이 사라졌습니다. 다시 접속하세요" : "방을 찾을 수 없습니다. 방 Id 를 확인하세요";
