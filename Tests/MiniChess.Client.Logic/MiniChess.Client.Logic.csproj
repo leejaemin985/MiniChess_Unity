@@ -21,6 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\MiniChess.Bot\MiniChess.Bot.csproj" />
     <ProjectReference Include="..\..\Assets\Scripts\Core\src\MiniChess.Core\MiniChess.Core.csproj" />
     <ProjectReference Include="..\..\Assets\Scripts\Core\src\MiniChess.Protocol\MiniChess.Protocol.csproj" />
   </ItemGroup>

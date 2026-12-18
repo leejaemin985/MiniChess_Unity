@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using MiniChess.Bot;
 using MiniChess.Client.Channels;
 using MiniChess.Client.Common;
 using MiniChess.Client.Network;
@@ -335,6 +336,29 @@ namespace MiniChess.Client.Bootstrap
         public bool TryEndTurn()
         {
             return SubmitAsActor(new EndTurnMessage());
+        }
+
+        /// <summary>봇이 고른 행동을 사람 입력과 같은 명령으로 보낸다. 요청 팀은 행동의 팀이다.</summary>
+        public bool TrySubmitBotAction(BotAction action)
+        {
+            switch (action.Kind)
+            {
+                case BotActionKind.Move:
+                    return Submit(action.Team, new MoveMessage { UnitId = action.UnitId, Destination = action.Cell });
+                case BotActionKind.Attack:
+                    return Submit(action.Team, new AttackMessage { UnitId = action.UnitId, TargetUnitId = action.TargetUnitId });
+                case BotActionKind.AttackObstacle:
+                    return Submit(action.Team, new AttackObstacleMessage { UnitId = action.UnitId, Target = action.Cell });
+                case BotActionKind.UseSkill:
+                    return Submit(action.Team, new UseSkillMessage
+                    {
+                        UnitId = action.UnitId, SkillId = action.SkillId, Targets = action.Targets.ToList(), Rotation = action.Rotation,
+                    });
+                case BotActionKind.EndTurn:
+                    return Submit(action.Team, new EndTurnMessage());
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(action), action.Kind, null);
+            }
         }
 
         /// <summary>

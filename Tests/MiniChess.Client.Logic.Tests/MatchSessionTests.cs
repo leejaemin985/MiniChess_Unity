@@ -1,3 +1,4 @@
+using MiniChess.Bot;
 using MiniChess.Client.Bootstrap;
 using MiniChess.Client.Channels;
 using MiniChess.Client.Network;
@@ -122,6 +123,24 @@ namespace MiniChess.Client.Tests
 
             Assert.Equal(GamePhase.Battle, match.Game.State.Phase);
             Assert.Null(match.GetPlacingTeam(match.Game.State));
+        }
+
+        [Fact]
+        public void BotActions_AreSentAsTheBotTeamsCommands()
+        {
+            _player2 = PlayerControl.Bot;
+            MatchSession match = StartLocal(new LocalMatchSettings { QuickStart = true, Player2IsBot = true });
+            Assert.Equal(Team.Player1, match.Authority.State.CurrentTeam);
+
+            // 봇 팀의 차례가 아니면 코어가 거부한다(요청 팀은 행동의 팀).
+            Assert.False(match.TrySubmitBotAction(BotAction.EndTurn(Team.Player2)));
+            Assert.True(match.TrySubmitBotAction(BotAction.EndTurn(Team.Player1)));
+            Assert.Equal(Team.Player2, match.Authority.State.CurrentTeam);
+
+            // 턴 번호는 보이는 경기의 것이므로 결과를 화면에 반영한 뒤 보낸다(GameSession.ApplyView 와 같은 순서).
+            match.ApplyView(_updated.Last());
+            Assert.True(match.TrySubmitBotAction(BotAction.EndTurn(Team.Player2)));
+            Assert.Equal(Team.Player1, match.Authority.State.CurrentTeam);
         }
 
         [Fact]

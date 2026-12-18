@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using MiniChess.Bot;
 using MiniChess.Client.Board;
 using MiniChess.Client.Channels;
@@ -597,27 +596,7 @@ namespace MiniChess.Client.Bootstrap
         public bool TryEndTurn() => _match.TryEndTurn();
 
         /// <summary>봇이 고른 행동을 사람 입력과 같은 경로(뷰 동기화 포함)로 요청한다. 요청 팀은 행동의 팀이다.</summary>
-        public bool TryBotAction(BotAction action)
-        {
-            switch (action.Kind)
-            {
-                case BotActionKind.Move:
-                    return _match.Submit(action.Team, new MoveMessage { UnitId = action.UnitId, Destination = action.Cell });
-                case BotActionKind.Attack:
-                    return _match.Submit(action.Team, new AttackMessage { UnitId = action.UnitId, TargetUnitId = action.TargetUnitId });
-                case BotActionKind.AttackObstacle:
-                    return _match.Submit(action.Team, new AttackObstacleMessage { UnitId = action.UnitId, Target = action.Cell });
-                case BotActionKind.UseSkill:
-                    return _match.Submit(action.Team, new UseSkillMessage
-                    {
-                        UnitId = action.UnitId, SkillId = action.SkillId, Targets = action.Targets.ToList(), Rotation = action.Rotation,
-                    });
-                case BotActionKind.EndTurn:
-                    return _match.Submit(action.Team, new EndTurnMessage());
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(action), action.Kind, null);
-            }
-        }
+        public bool TryBotAction(BotAction action) => _match.TrySubmitBotAction(action);
 
         /// <summary>
         /// 진행 쪽이 명령 결과(시점 경기 + 그 시점에서 보이는 이벤트)를 알렸다. 연출을 먼저 하고, 타격 시점에 화면을 새 시점 경기로 바꾼다.
