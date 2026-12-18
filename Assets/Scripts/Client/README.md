@@ -11,7 +11,7 @@
 | 경로 | 내용 |
 |---|---|
 | `Assets/Scripts/Client/` | 런타임 코드(`MiniChess.Client.asmdef`). 이 문서의 대부분 |
-| `Assets/Scripts/Client/Logic/` | Unity 를 모르는 클라이언트 로직(`MiniChess.Client.Logic.asmdef`, Unity 참조 금지): 경기 진행(진행 창구, 명령, 조작 팀, 대기방 상태), 온라인 연결, 전투 선택(클릭 판단과 하이라이트), 실패 문구, 스킬 이벤트 묶기, 표시 데이터가 쓰는 코어 Id 목록. `MiniChess.Client` 가 참조하고, `Tests/` 에서 Unity 없이 테스트한다 |
+| `Assets/Scripts/Client/Logic/` | Unity 를 모르는 클라이언트 로직(`MiniChess.Client.Logic.asmdef`, Unity 참조 금지): 경기 진행(진행 창구, 명령, 조작 팀, 대기방 상태), 온라인 연결과 서버 주소, 전투 선택과 배치(클릭 판단과 하이라이트), 화면 문구(실패, 팀, 대기방, 점령), 연출이 읽는 이벤트 해석(스킬 이벤트 묶기, 이동 경로), 표시 데이터가 쓰는 코어 Id 목록. `MiniChess.Client` 가 참조하고, `Tests/` 에서 Unity 없이 테스트한다 |
 | `Assets/Scripts/Client/Editor/` | 에디터 메뉴와 도구(`MiniChess.Client.Editor.asmdef`): 캐릭터와 상태 표시 데이터 만들기, 몸체 프리팹, 맵 메시와 텍스처 굽기, WebGL 빌드 |
 | `Assets/Scripts/Bot/` | 로컬 대전 봇(`MiniChess.Bot`). Core 만 참조하고, `Players/BotDriver` 가 부른다 |
 | `Tests/` | .NET 테스트. `MiniChess.Client.Logic`, `MiniChess.Bot` 이 Logic 폴더와 봇 소스를 Unity 와 같은 조건(netstandard2.1, C# 9)으로 컴파일하고, `*.Tests` 가 테스트한다 |
@@ -41,7 +41,7 @@
 2. **참조 방향.**
    - 앱 쪽(`Bootstrap`, `UI`, `Interaction`, `Players`, `Network`, `Channels`)은 서로 참조할 수 있고, 경기에는 `GameSession` 으로 접근한다.
    - 화면 쪽은 `Presentation` → `Board`, `Units` → `Visuals`(`Visuals.Effects` 포함) → `Common` 방향으로만 참조한다. `Board` 와 `Units` 는 서로 모르고, 화면 쪽은 앱 쪽을 모른다. 양쪽이 같이 쓰는 그리기 도구는 `Common/` 에 둔다.
-   - `Logic/` 은 Core 와 Protocol 만 참조한다(asmdef 가 막는다).
+   - `Logic/` 은 Core, Protocol, 봇(`MiniChess.Bot`)만 참조한다(asmdef 가 막는다).
    - 1, 2 는 `Tests/MiniChess.Client.Logic.Tests` 의 `ClientStructureTests` 가 확인한다.
 3. **판단과 문구는 `Logic/`** 에 두고 테스트한다(2장 6번).
 4. **공용 코드는 캐릭터를 모른다.** `Characters/` 아래 타입은 같은 캐릭터 폴더와 그 캐릭터의 프리팹에서만 쓴다. 공용 코드(연출, 유닛, 보드, 공용 이펙트 종류)가 캐릭터 전용 동작을 불러야 하면 공용 종류 클래스의 가상 멤버나 인터페이스로 연다.
@@ -54,15 +54,15 @@
 
 | 폴더 | 책임 | 먼저 볼 타입 |
 |---|---|---|
-| `Bootstrap/`, `Logic/Bootstrap/` | 경기의 진입점. 뷰를 만들어 잇고(`GameSession`: 인스펙터 설정, 뷰, 맵, 연출, 앱 생명주기), 경기 방식(로컬, 온라인)을 시작하고 명령을 보낸다. 진행 창구 고르기, 명령 만들기, 보이는 경기와 경기 번호, 조작 팀과 화면을 볼 팀, 배치 순서, 대기방 상태는 Logic(`MatchSession`) | `GameSession`, `MatchSession` |
+| `Bootstrap/`, `Logic/Bootstrap/` | 경기의 진입점. 뷰를 만들어 잇고(`GameSession`: 인스펙터 설정, 뷰, 맵, 연출, 앱 생명주기), 경기 방식(로컬, 온라인)을 시작하고 명령을 보낸다. 진행 창구 고르기, 명령 만들기(봇 행동 포함), 보이는 경기와 경기 번호, 조작 팀과 화면을 볼 팀, 배치 순서, 대기방 상태는 Logic(`MatchSession`) | `GameSession`, `MatchSession` |
 | `Logic/Channels/` | 경기를 진행하는 쪽의 공통 창구. 로컬은 실제 경기(`Authority`)를 바로 실행한다 | `IMatchChannel`, `LocalMatchHost` |
-| `Logic/Network/`, `Network/` | 서버 연결, 대기방, 재접속, 상태 차이 적용(Logic), 방 목록(HTTP, Unity 웹 요청) | `OnlineMatchClient`, `IServerConnection`, `ServerConnection`, `RoomListClient` |
-| `Interaction/`, `Logic/Interaction/` | 입력: 칸 선택, 후보 고르기와 확정, 배치와 배치 미리보기, 카메라 조작. 전투 선택의 판단과 칠할 칸은 Logic(`BattleSelection`, 경기 쪽은 `ISelectionHost`), Unity 쪽은 입력 연결과 그리기(`SelectionController`) | `BattleSelection`, `SelectionController`, `PlacementController`, `BoardInput`, `BoardCameraInput` |
+| `Logic/Network/`, `Network/` | 서버 연결, 대기방, 재접속, 상태 차이 적용, 서버 주소와 닉네임 검사(Logic), 방 목록(HTTP, Unity 웹 요청) | `OnlineMatchClient`, `IServerConnection`, `ServerConnection`, `ServerAddress`, `RoomListClient` |
+| `Interaction/`, `Logic/Interaction/` | 입력: 칸 선택, 후보 고르기와 확정, 배치와 배치 미리보기, 카메라 조작. 전투 선택과 배치(편성, 확정 전 배치)의 판단과 칠할 칸은 Logic(`BattleSelection`, `PlacementDraft`, 경기 쪽은 `ISelectionHost`, `IPlacementHost`), Unity 쪽은 입력 연결과 그리기(`SelectionController`, `PlacementController`) | `BattleSelection`, `PlacementDraft`, `SelectionController`, `PlacementController`, `BoardInput`, `BoardCameraInput` |
 | `Players/` | 봇 팀 조작 | `BotDriver` |
-| `UI/`, `Logic/UI/` | `Hud/`(전투 중 HUD, 유닛 정보 패널, 상단 바), `Setup/`(캐릭터 선택, 배치 패널), `Lobby/`(접속 패널, 로컬 설정), `Widgets/`(UI 부품, 팔레트). 실패 문구는 Logic | `HudView`, `UnitInfoPanel`, `ConnectPanelView`, `FailReasonText` |
-| `Presentation/`, `Logic/Presentation/` | 이벤트 연출과 타격 시점 반영, 한 번 재생하는 연출(스킬·상태 이펙트, 기본 공격 이펙트, 피해 숫자). 스킬 사용별 이벤트 묶기는 Logic | `BattlePresenter`, `SkillEffectsView`, `StatusEffectsView`, `AttackEffectsView`, `DamageNumbersView`, `SkillCastGroup` |
+| `UI/`, `Logic/UI/` | `Hud/`(전투 중 HUD, 유닛 정보 패널, 상단 바), `Setup/`(캐릭터 선택, 배치 패널), `Lobby/`(접속 패널, 로컬 설정), `Widgets/`(UI 부품, 팔레트). 화면 문구(실패, 팀 이름, 대기방, 점령)는 Logic | `HudView`, `UnitInfoPanel`, `ConnectPanelView`, `FailReasonText`, `TeamText` |
+| `Presentation/`, `Logic/Presentation/` | 이벤트 연출과 타격 시점 반영, 한 번 재생하는 연출(스킬·상태 이펙트, 기본 공격 이펙트, 피해 숫자). 이벤트 해석(스킬 사용별 묶기, 유닛별 이동 경로, 덫과 호위 이벤트 찾기)은 Logic | `BattlePresenter`, `SkillEffectsView`, `StatusEffectsView`, `AttackEffectsView`, `DamageNumbersView`, `SkillCastGroup`, `MovePath` |
 | `Board/`, `Logic/Board/` | 맵 씬 불러오기, 칸 표시와 하이라이트(종류 `CellHighlight` 는 Logic), 경기 상태를 따라 그리는 칸 효과 이펙트, 토큰 | `MapLoader`, `MapSceneSettings`, `BoardView`, `FieldEffectsView`, `TokensView` |
-| `Units/` | 유닛 표시(몸체, 얼굴 배지, 상태 배지, 실드 막), 이동 연출 | `UnitsView`, `UnitView`, `UnitBody` |
+| `Units/`, `Logic/Units/` | 유닛 표시(몸체, 얼굴 배지, 상태 배지, 실드 막), 이동 연출(방식 `UnitMoveStyle` 은 Logic) | `UnitsView`, `UnitView`, `UnitBody` |
 | `Visuals/` | `Data/`(캐릭터, 상태, 스킬 설명의 표시 데이터와 카탈로그), `Animation/`(동작 종류, 클립 이벤트), `Rig/`(무기, 손, 무기 궤적, 설치 자세), `Characters/{캐릭터}/`(캐릭터 전용 부품), `Props/`(맵 소품 동작) | `CharacterVisualCatalog`, `CharacterVisual`, `StatusVisualCatalog`, `SkillDescriptionCatalog` |
 | `Visuals/Effects/` | `Pooling/`(이펙트 기반과 풀, 시전자), `Catalogs/`(스킬과 칸 효과의 이펙트 카탈로그), `Kinds/`(공용 종류: 타격, 시전, 장판, 투사체, 선, 밀기, 워프 등), `Characters/{캐릭터}/`(캐릭터 전용 이펙트) | `EffectBase`, `EffectPool`, `EffectPoolSystem`, `EffectCaster`, `SkillEffectCatalog`, `FieldEffectCatalog` |
 | `Common/`, `Logic/Common/` | 좌표 변환, 카메라 리그, 표시 옵션, 한글 폰트, 성능 기록, 로그(Logic 의 `IClientLog` 와 Unity 구현 `UnityClientLog`), 코어 Id 목록(Logic 의 `CoreIds`), 화면 쪽과 앱 쪽이 같이 쓰는 그리기 도구(`UiFactory`, `RoundedSprite`, `UnitHpBar`) | `BoardCoordinates`, `BoardCameraRig`, `GameOptions`, `FrameLogger`, `IClientLog`, `CoreIds` |
