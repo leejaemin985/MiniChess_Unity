@@ -81,8 +81,13 @@ namespace MiniChess.Client.Units
         private MaterialPropertyBlock _ringBlock;
         private Color _ringColor;
         private Color _ringActedColor;
-        /// <summary>Sync 가 정한 자리. 이동 연출이 끝나면 여기에 맞춘다.</summary>
+        /// <summary>Sync 가 정한 자리. 이동 연출 중에 Sync 가 왔으면 연출이 끝날 때 여기에 맞춘다(_targetSyncedDuringMove).</summary>
         private Vector3 _targetPosition;
+        /// <summary>
+        /// 지금 이동 연출을 시작한 뒤에 Sync 가 자리를 정했는지. 아니면 _targetPosition 은 연출 전 자리일 수 있어
+        /// (덫에 걸리는 이동은 덫 칸에 닿을 때까지 Sync 를 미룬다) 연출이 끝나면 경로 끝에 둔다.
+        /// </summary>
+        private bool _targetSyncedDuringMove;
         /// <summary>이동 연출 경로(지금 자리 → 거치는 칸들). 비어 있으면 이동 중이 아니다(Sync 가 바로 옮긴다).</summary>
         private readonly List<Vector3> _movePath = new List<Vector3>();
         private float _moveStart;
@@ -338,7 +343,9 @@ namespace MiniChess.Client.Units
 
             gameObject.SetActive(true);
             _targetPosition = coordinates.ToWorld(Unit.Position.Value);
-            if (_movePath.Count == 0 && !_portal && !_portalWalk)
+            if (_movePath.Count > 0)
+                _targetSyncedDuringMove = true;
+            else if (!_portal && !_portalWalk)
                 transform.localPosition = _targetPosition;
 
             bool acted = !Unit.HasCombatActionLeft;
@@ -362,7 +369,7 @@ namespace MiniChess.Client.Units
         /// 지금 자리에서 cells(거치는 칸들의 월드 위치, 마지막이 도착 칸)를 차례로 지나 duration 초 동안 옮긴다. Sync 전에 호출한다.
         /// easeOut 이면 경로 전체에 감속을 건다(돌진, 밀려남), 아니면 일정한 속도로 지난다(일반 이동).
         /// delay 초 동안은 제자리에 있다가 출발한다(밀려남을 타격 시점에 맞출 때).
-        /// 끝나면 경로 끝(마지막 칸)에 둔다. 이 연출 없이 Sync 하면 바로 옮겨진다(워프 등).
+        /// 끝나면 그동안 Sync 가 정한 자리에, Sync 가 없었으면 경로 끝(마지막 칸)에 둔다. 이 연출 없이 Sync 하면 바로 옮겨진다(워프 등).
         /// </summary>
         public void BeginMove(IReadOnlyList<Vector3> cells, float duration, bool easeOut, float delay = 0f)
         {
@@ -370,6 +377,7 @@ namespace MiniChess.Client.Units
                 return;
 
             StopMove();
+            _targetSyncedDuringMove = false;
             _movePath.Add(transform.localPosition);
             _movePath.AddRange(cells);
             _moveStart = Time.time + delay;
@@ -516,8 +524,9 @@ namespace MiniChess.Client.Units
 
             if (t >= 1f || Mathf.Approximately(_moveDuration, 0f))
             {
-                // 경로 끝(= 도착 칸)에 둔다. 상태 반영(Sync)이 도착과 같은 프레임이거나 조금 늦어도 출발 칸으로 튀지 않게 한다.
-                transform.localPosition = _movePath[_movePath.Count - 1];
+                // 이동 중에 상태 반영(Sync)이 왔으면 그 자리(이동 중 재동기화로 바뀌었을 수 있다), 아니면 경로 끝(= 도착 칸)에 둔다.
+                // Sync 가 도착과 같은 프레임이거나 조금 늦어도 출발 칸으로 튀지 않게 한다.
+                transform.localPosition = _targetSyncedDuringMove ? _targetPosition : _movePath[_movePath.Count - 1];
                 StopMove();
                 return;
             }
