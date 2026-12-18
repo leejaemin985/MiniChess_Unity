@@ -26,8 +26,6 @@ namespace MiniChess.Client.Board
         /// <summary>불러온 맵 씬의 등록표. 불러오지 않았으면 null.</summary>
         public MapSceneSettings Current { get; private set; }
 
-        public string DefaultMapScene => defaultMapScene;
-
         /// <summary>맵 씬을 불러오는 중인지.</summary>
         public bool IsLoading { get; private set; }
 
@@ -102,12 +100,6 @@ namespace MiniChess.Client.Board
 
             coordinates = new BoardCoordinates(board.Width, board.Height, Current.CellSize);
             return true;
-        }
-
-        /// <summary>불러온 맵 씬을 내린다(코루틴).</summary>
-        public IEnumerator Unload()
-        {
-            yield return UnloadRoutine();
         }
 
         private IEnumerator UnloadRoutine()

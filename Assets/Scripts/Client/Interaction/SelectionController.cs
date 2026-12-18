@@ -76,9 +76,6 @@ namespace MiniChess.Client.Interaction
 
         public Unit Selected => _selected;
 
-        /// <summary>행동 없이 정보만 보는 유닛(상대 유닛 등). 선택한 유닛이 있으면 null.</summary>
-        public Unit Inspected => _inspected;
-
         /// <summary>정보 패널에 보여줄 유닛: 선택한 유닛, 없으면 보는 중인 유닛.</summary>
         public Unit Displayed => _selected ?? _inspected;
 
@@ -90,9 +87,6 @@ namespace MiniChess.Client.Interaction
 
         /// <summary>지정 중인 스킬의 범위를 회전할 수 있는지.</summary>
         public bool CanRotatePending => _pendingSkillId != null && _canRotate;
-
-        /// <summary>지정 중인 스킬의 범위 회전(시계 방향).</summary>
-        public AreaRotation PendingRotation => _rotation;
 
         /// <summary>확정을 기다리는 행동. 없으면 None.</summary>
         public CandidateKind Candidate

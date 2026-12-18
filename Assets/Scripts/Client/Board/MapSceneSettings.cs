@@ -65,21 +65,6 @@ namespace MiniChess.Client.Board
         public Transform Props => props;
         public IReadOnlyList<CellEntry> Cells => cells;
 
-        public bool TryGetCell(Position position, out CellEntry entry)
-        {
-            foreach (CellEntry cell in cells)
-            {
-                if (cell.position.x == position.X && cell.position.y == position.Y)
-                {
-                    entry = cell;
-                    return true;
-                }
-            }
-
-            entry = default;
-            return false;
-        }
-
         /// <summary>코어 보드와 어긋난 점들(판 크기, 빠진/겹친/판 밖 칸, 벽 칸 차이, 칸 위치). 비어 있으면 그대로 연결해도 된다.</summary>
         public List<string> Validate(CoreBoard board)
         {

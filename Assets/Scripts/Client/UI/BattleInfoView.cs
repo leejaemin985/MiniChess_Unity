@@ -36,8 +36,6 @@ namespace MiniChess.Client.UI
         private readonly List<(Team Team, TextMeshProUGUI Name, TextMeshProUGUI Ap, TextMeshProUGUI Capture)> _teamRows =
             new List<(Team, TextMeshProUGUI, TextMeshProUGUI, TextMeshProUGUI)>();
 
-        public bool IsOpen => _panel.activeSelf;
-
         /// <param name="root">HUD 캔버스.</param>
         /// <param name="panelPosition">창의 오른쪽 위 모서리 자리(캔버스 오른쪽 위 기준).</param>
         public static BattleInfoView Create(Transform root, GameSession session, Func<Team, Color> teamColor, StatusVisualCatalog catalog, Vector2 panelPosition)

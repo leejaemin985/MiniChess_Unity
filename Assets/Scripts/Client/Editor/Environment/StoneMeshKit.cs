@@ -41,8 +41,6 @@ namespace MiniChess.Client.Editor.Environment
             public float SideDirt;
         }
 
-        public int VertexCount => _vertices.Count;
-
         public void Add(Piece piece)
         {
             List<Vector2> outline = piece.Outline;

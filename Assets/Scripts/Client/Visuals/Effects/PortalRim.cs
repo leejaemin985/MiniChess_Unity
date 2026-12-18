@@ -33,9 +33,6 @@ namespace MiniChess.Client.Visuals.Effects
         private LineRenderer _line;
         private Vector3[] _points;
 
-        /// <summary>테두리가 가로로 가장 넓게 부푼 반지름(m, 선 굵기 제외). 관문을 칸 안에 세울 때 쓴다.</summary>
-        public float MaxHalfWidth => radiusX * (1f + spread);
-
         private void OnEnable()
         {
             _line = GetComponent<LineRenderer>();
