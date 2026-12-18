@@ -36,6 +36,8 @@
 
 ## 3. 폴더 지도 (`Assets/Scripts/Client/`)
 
+큰 타입은 기능별 partial 파일(`타입.기능.cs`, 예: `UnitBody.Blink.cs`, `BattlePresenter.Events.cs`)로 나뉘어 있고, 본 파일의 요약 주석이 부분 파일을 안내한다. 한 기능을 고칠 때는 그 부분 파일만 읽으면 된다.
+
 | 폴더 | 책임 | 먼저 볼 타입 |
 |---|---|---|
 | `Bootstrap/`, `Logic/Bootstrap/` | 경기의 진입점. 뷰를 만들어 잇고(`GameSession`: 인스펙터 설정, 뷰, 맵, 연출, 앱 생명주기), 경기 방식(로컬, 온라인)을 시작하고 명령을 보낸다. 진행 창구 고르기, 명령 만들기, 보이는 경기와 경기 번호, 조작 팀과 화면을 볼 팀, 배치 순서, 대기방 상태는 Logic(`MatchSession`) | `GameSession`, `MatchSession` |

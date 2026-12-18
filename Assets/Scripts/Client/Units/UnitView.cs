@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Collections.Generic;
 using MiniChess.Client.Common;
 using MiniChess.Client.Visuals;
 using MiniChess.Core.State;
@@ -16,8 +15,9 @@ namespace MiniChess.Client.Units
     /// 얼굴은 시각 데이터가 있을 때만 몸체 위에 띄운다. 코어 Unit 을 읽기만 하며, Sync 로 상태를 그대로 반영한다.
     /// 상태 표시 데이터에 몸체 머티리얼이 있는 상태(봉인 등)에 걸려 있으면 몸체 머티리얼을 그것으로 바꾼다.
     /// 몸체 말고 유닛에 붙는 표시(발밑 고리, 실드 막, 얼굴, HP 바, 상태 아이콘, 행동 아이콘, 분신 오라)는 한 묶음(Decor) 아래에 두어 한꺼번에 숨길 수 있다.
+    /// 이동 연출(칸을 차례로 지나기, 대시 이동)은 UnitView.Move, 관문 이동(가라앉았다 솟기, 실 관문 걷기)은 UnitView.Portal 부분 파일에 있다.
     /// </summary>
-    public class UnitView : MonoBehaviour
+    public partial class UnitView : MonoBehaviour
     {
         private const float BodyHeight = 1f;
         private const float BodyWidth = 0.6f;
@@ -40,9 +40,6 @@ namespace MiniChess.Client.Units
         private const float IconSize = 0.55f;
         private const float IconPopTime = 0.12f;
         private const float IconFadeTime = 0.15f;
-        /// <summary>관문 이동에서 가라앉는 깊이(몸 높이보다 조금 깊게)와 가장 작아지는 크기.</summary>
-        private const float PortalDepth = 1.2f;
-        private const float PortalMinScale = 0.35f;
         /// <summary>몸체가 새 방향으로 도는 시간(초). 짧은 쪽으로 감속하며 돈다.</summary>
         private const float TurnTime = 0.15f;
         /// <summary>발밑 팀 색 고리(Resources, MiniChess/GlowMarker)와 지름(월드).</summary>
@@ -88,15 +85,6 @@ namespace MiniChess.Client.Units
         /// (덫에 걸리는 이동은 덫 칸에 닿을 때까지 Sync 를 미룬다) 연출이 끝나면 경로 끝에 둔다.
         /// </summary>
         private bool _targetSyncedDuringMove;
-        /// <summary>이동 연출 경로(지금 자리 → 거치는 칸들). 비어 있으면 이동 중이 아니다(Sync 가 바로 옮긴다).</summary>
-        private readonly List<Vector3> _movePath = new List<Vector3>();
-        private float _moveStart;
-        private float _moveDuration;
-        /// <summary>경로 전체에 감속을 거는지(돌진). 아니면 일정한 속도로 칸을 지난다.</summary>
-        private bool _moveEaseOut;
-        /// <summary>대시 이동인지(BeginDashMove: 구간마다 그 방향으로 틀고 대시 자세)와 마지막으로 튼 구간(-1 = 아직).</summary>
-        private bool _moveDash;
-        private int _moveSegment;
         /// <summary>몸체 모델의 원래 회전(프리팹). 방향(yaw)은 그 위에 곱한다.</summary>
         private Quaternion _bodyBaseRotation;
         /// <summary>몸체가 보는 방향(도, 0 = +z)과 도는 중인 구간(시작 → 목표, 시작 시각).</summary>
@@ -105,28 +93,6 @@ namespace MiniChess.Client.Units
         private float _turnTo;
         private float _turnStart;
         private bool _turning;
-        /// <summary>관문 이동 중인지(출발 칸으로 가라앉았다가 도착 칸에서 솟아오름). 이동 중이면 Sync 가 자리를 바로 옮기지 않는다.</summary>
-        private bool _portal;
-        private Vector3 _portalFrom;
-        private Vector3 _portalTo;
-        private float _portalStart;
-        private float _portalSink;
-        private float _portalRise;
-        /// <summary>
-        /// 실 관문을 걸어서 지나는 중인지(BeginPortalWalk). 이 뷰는 출구 뒤에서 도착 칸까지 걷고, 출발 쪽에는 몸체 사본(_portalCopy)이 입구로 걸어 들어간다.
-        /// 지나는 중이면 Sync 가 자리를 바로 옮기지 않는다.
-        /// </summary>
-        private bool _portalWalk;
-        private Vector3 _walkFrom;
-        private Vector3 _walkDirection;
-        private float _walkDistance;
-        private float _walkSpeed;
-        private float _walkStart;
-        /// <summary>관문을 걷는 동안 쓰는 대시 자세 속도(들어감/빠짐)와 대시 자세를 켰는지(걷기 시작에 켠다).</summary>
-        private float _walkPoseIn;
-        private float _walkPoseOut;
-        private bool _walkDashing;
-        private UnitBody _portalCopy;
 
         public Unit Unit { get; private set; }
 
@@ -366,72 +332,6 @@ namespace MiniChess.Client.Units
         }
 
         /// <summary>
-        /// 지금 자리에서 cells(거치는 칸들의 월드 위치, 마지막이 도착 칸)를 차례로 지나 duration 초 동안 옮긴다. Sync 전에 호출한다.
-        /// easeOut 이면 경로 전체에 감속을 건다(돌진, 밀려남), 아니면 일정한 속도로 지난다(일반 이동).
-        /// delay 초 동안은 제자리에 있다가 출발한다(밀려남을 타격 시점에 맞출 때).
-        /// 끝나면 그동안 Sync 가 정한 자리에, Sync 가 없었으면 경로 끝(마지막 칸)에 둔다. 이 연출 없이 Sync 하면 바로 옮겨진다(워프 등).
-        /// </summary>
-        public void BeginMove(IReadOnlyList<Vector3> cells, float duration, bool easeOut, float delay = 0f)
-        {
-            if (!gameObject.activeInHierarchy || duration <= 0f || cells == null || cells.Count == 0)
-                return;
-
-            StopMove();
-            _targetSyncedDuringMove = false;
-            _movePath.Add(transform.localPosition);
-            _movePath.AddRange(cells);
-            _moveStart = Time.time + delay;
-            _moveDuration = duration;
-            _moveEaseOut = easeOut;
-        }
-
-        /// <summary>
-        /// BeginMove 처럼 옮기되(지연 없음), 경로 구간마다 그 방향으로 몸을 틀고(TurnTime 감속) 가는 동안 대시 자세(UnitBody.BeginDash)를 poseIn 속도로 켠다.
-        /// 도착하거나 이동이 끊기면 대시 자세를 poseOut 속도로 풀고, 몸 방향은 마지막 구간 방향을 유지한다(일반 이동, 돌진).
-        /// </summary>
-        public void BeginDashMove(IReadOnlyList<Vector3> cells, float duration, bool easeOut, float poseIn, float poseOut)
-        {
-            BeginMove(cells, duration, easeOut);
-            if (_movePath.Count < 2)
-                return;
-
-            _moveDash = true;
-            _moveSegment = -1;
-            _body.BeginDash(poseIn, poseOut);
-        }
-
-        /// <summary>진행 중인 이동 연출을 멈추고(경로 비움) 대시 자세를 푼다. 자리는 그대로 둔다.</summary>
-        private void StopMove()
-        {
-            _movePath.Clear();
-            if (_moveDash)
-                _body.EndDash();
-            _moveDash = false;
-        }
-
-        /// <summary>
-        /// 진행 중인 이동 연출(BeginMove)이 point(BeginMove 에 넘긴 칸 위치)에 닿기까지 남은 시간(초). 이미 지났으면 0.
-        /// 이동 중이 아니거나 경로에 없는 칸이면 null. 칸마다 같은 시간을 나눠 쓰고 감속(easeOut)도 BeginMove 와 같게 계산한다.
-        /// </summary>
-        public float? GetArrivalDelay(Vector3 point)
-        {
-            if (_portal || _portalWalk || _movePath.Count < 2)
-                return null;
-
-            for (int i = 1; i < _movePath.Count; i++)
-            {
-                if ((_movePath[i] - point).sqrMagnitude > 1e-4f)
-                    continue;
-
-                float progress = i / (float)(_movePath.Count - 1);
-                float t = _moveEaseOut ? 1f - Mathf.Sqrt(1f - progress) : progress;
-                return Mathf.Max(0f, _moveStart + t * _moveDuration - Time.time);
-            }
-
-            return null;
-        }
-
-        /// <summary>
         /// 몸체를 worldPoint(대상 칸 중심 등) 쪽으로 돌린다(TurnTime 동안 짧은 쪽으로 감속). 돈 방향은 다음에 돌 때까지 유지한다.
         /// 거의 같은 자리(자기 칸)면 돌지 않는다.
         /// </summary>
@@ -480,25 +380,6 @@ namespace MiniChess.Client.Units
                 trail.Suppress(seconds);
         }
 
-        /// <summary>
-        /// 관문 이동: delay 초 뒤 sinkTime 동안 from 칸 아래로 작아지며 가라앉고, riseTime 동안 to 칸에서 커지며 솟아오른다(실 관문 등). Sync 전에 호출한다.
-        /// 위치는 BeginMove 와 같은 좌표(칸 윗면 중심). 끝나면 Sync 가 정한 자리에 맞춘다.
-        /// </summary>
-        public void BeginPortal(Vector3 from, Vector3 to, float delay, float sinkTime, float riseTime)
-        {
-            if (!gameObject.activeInHierarchy)
-                return;
-
-            StopMove();
-            _portal = true;
-            _portalFrom = from;
-            _portalTo = to;
-            _portalStart = Time.time + delay;
-            _portalSink = Mathf.Max(0.01f, sinkTime);
-            _portalRise = Mathf.Max(0.01f, riseTime);
-            transform.localPosition = from;
-        }
-
         private void Update()
         {
             UpdateTurn();
@@ -515,142 +396,7 @@ namespace MiniChess.Client.Units
                 return;
             }
 
-            if (_movePath.Count == 0)
-                return;
-
-            float t = Mathf.Clamp01((Time.time - _moveStart) / _moveDuration);
-            if (_moveEaseOut)
-                t = 1f - (1f - t) * (1f - t);
-
-            if (t >= 1f || Mathf.Approximately(_moveDuration, 0f))
-            {
-                // 이동 중에 상태 반영(Sync)이 왔으면 그 자리(이동 중 재동기화로 바뀌었을 수 있다), 아니면 경로 끝(= 도착 칸)에 둔다.
-                // Sync 가 도착과 같은 프레임이거나 조금 늦어도 출발 칸으로 튀지 않게 한다.
-                transform.localPosition = _targetSyncedDuringMove ? _targetPosition : _movePath[_movePath.Count - 1];
-                StopMove();
-                return;
-            }
-
-            // 경로 구간마다 같은 시간을 나눠 쓴다(칸 하나 = 구간 하나).
-            float scaled = t * (_movePath.Count - 1);
-            int segment = Mathf.Min((int)scaled, _movePath.Count - 2);
-            if (_moveDash && segment != _moveSegment)
-            {
-                // 새 구간에 들어서면 그 구간 방향으로 튼다(경로는 부모 기준 위치).
-                _moveSegment = segment;
-                Vector3 step = _movePath[segment + 1] - _movePath[segment];
-                if (transform.parent != null)
-                    step = transform.parent.TransformDirection(step);
-                TurnToDirection(transform.InverseTransformDirection(step));
-            }
-            transform.localPosition = Vector3.Lerp(_movePath[segment], _movePath[segment + 1], scaled - segment);
-        }
-
-        private void UpdatePortal()
-        {
-            float elapsed = Time.time - _portalStart;
-            if (elapsed >= _portalSink + _portalRise)
-            {
-                EndPortal();
-                transform.localPosition = _targetPosition;
-                return;
-            }
-
-            // under: 0 = 제자리, 1 = 바닥 아래로 다 들어감.
-            bool rising = elapsed >= _portalSink;
-            float t = rising ? 1f - (elapsed - _portalSink) / _portalRise : Mathf.Clamp01(elapsed / _portalSink);
-            float under = t * t;
-            transform.localPosition = (rising ? _portalTo : _portalFrom) + Vector3.down * (PortalDepth * under);
-            transform.localScale = Vector3.one * Mathf.Lerp(1f, PortalMinScale, under);
-        }
-
-        private void EndPortal()
-        {
-            _portal = false;
-            transform.localScale = Vector3.one;
-        }
-
-        /// <summary>
-        /// 실 관문을 걸어서 지난다(ThreadPortalEffect). from/to 는 출발/도착 칸 윗면 중심, entry/exit 는 입구/출구 문 중심(월드). Sync 전에 호출한다.
-        ///   - 이 뷰(실제 유닛)는 바로 출구 뒤(from + 입구 → 출구)로 옮겨 출구 뒤쪽이 지워진 채 서고, 출발 자리에는 같은 모습의 몸체 사본을 두어 입구 너머가 지워지게 한다.
-        ///     사본은 이 뷰의 자식이라 이 뷰와 같이 움직인다(입구 → 출구만큼 떨어진 자리). 화면에서는 출발 자리의 유닛이 그대로 입구로 걸어 들어가고 출구에서 걸어 나온다.
-        ///   - 몸체는 이동 방향으로 돌고 도착한 뒤에도 그 방향을 유지한다. 몸체 말고 붙는 표시(Decor)는 지나는 동안 숨긴다.
-        ///   - delay 초 뒤 speed(m/초)로 걸어(일반 이동처럼 대시 자세, poseIn/poseOut, 사본도 같이) 도착 칸에 닿으면 사본을 지우고 자르기를 끄고 표시를 다시 보인다.
-        /// 문에 닿는 몸 자리는 glowColor 로 glowWidth 폭만큼 빛난다.
-        /// </summary>
-        public void BeginPortalWalk(Vector3 from, Vector3 to, Vector3 entry, Vector3 exit, float delay, float speed, Color glowColor, float glowWidth, float poseIn, float poseOut)
-        {
-            if (!gameObject.activeInHierarchy)
-                return;
-
-            EndPortal();
-            EndPortalWalk();
-            StopMove();
-
-            Vector3 direction = to - from;
-            direction.y = 0f;
-            if (direction.sqrMagnitude < 1e-6f)
-                return;
-            direction.Normalize();
-
-            Vector3 offset = exit - entry;
-            _walkFrom = from + offset;
-            _walkDirection = direction;
-            _walkDistance = Mathf.Max(0f, Vector3.Dot(to - _walkFrom, direction));
-            _walkSpeed = Mathf.Max(0.01f, speed);
-            _walkStart = Time.time + delay;
-            _walkPoseIn = poseIn;
-            _walkPoseOut = poseOut;
-
-            // 사본은 옮기기 전(출발 자리)에 만들어 실 모양까지 그대로 가져오고, 이 뷰가 출구 뒤로 옮겨진 뒤에도 출발 자리에 남게 되돌린다.
-            // 이 뷰의 실은 월드 좌표라 함께 옮겨야 출발 자리에서 끌려오지 않는다.
-            _portalCopy = _body.CreateCopy(transform);
-            transform.localPosition = _walkFrom;
-            _portalCopy.transform.localPosition = _body.transform.localPosition - transform.InverseTransformVector(offset);
-            _body.ShiftWorldState(offset);
-            _portalCopy.BeginPlaneClip(direction, entry, glowColor, glowWidth);
-            _body.BeginPlaneClip(-direction, exit, glowColor, glowWidth);
-            _decor.gameObject.SetActive(false);
-            TurnToDirection(transform.InverseTransformDirection(direction));
-            _portalWalk = true;
-        }
-
-        private void UpdatePortalWalk()
-        {
-            if (!_walkDashing && Time.time >= _walkStart)
-            {
-                _walkDashing = true;
-                _body.BeginDash(_walkPoseIn, _walkPoseOut);
-                if (_portalCopy != null)
-                    _portalCopy.BeginDash(_walkPoseIn, _walkPoseOut);
-            }
-
-            float walked = Mathf.Max(0f, Time.time - _walkStart) * _walkSpeed;
-            if (walked >= _walkDistance)
-            {
-                EndPortalWalk();
-                transform.localPosition = _targetPosition;
-                return;
-            }
-
-            transform.localPosition = _walkFrom + _walkDirection * walked;
-        }
-
-        /// <summary>관문 지나기를 끝낸다: 사본을 지우고 자르기를 끄고 붙는 표시를 다시 보인다. 지나는 중이 아니면 아무것도 하지 않는다.</summary>
-        private void EndPortalWalk()
-        {
-            if (!_portalWalk)
-                return;
-
-            _portalWalk = false;
-            if (_walkDashing)
-                _body.EndDash();
-            _walkDashing = false;
-            if (_portalCopy != null)
-                Destroy(_portalCopy.gameObject);
-            _portalCopy = null;
-            _body.EndPlaneClip();
-            _decor.gameObject.SetActive(true);
+            UpdateMove();
         }
 
         /// <summary>기본 공격이 맞는 칸(윗면 중심, 월드)을 몸체 부품(바늘 비행 등)에 넘긴다. 공격 모션 전에 호출한다.</summary>
