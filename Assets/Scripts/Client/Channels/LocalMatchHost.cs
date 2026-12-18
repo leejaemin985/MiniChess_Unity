@@ -37,7 +37,7 @@ namespace MiniChess.Client.Channels
     /// <summary>
     /// 로컬 경기의 진행 쪽(서버 역할). 실제 경기(Authority, 판정 전용)를 갖고, 명령을 바로 실행한다.
     /// 사람 한 팀 vs 봇이면 온라인과 같은 경로로 사람 팀 시점 스냅샷과 걸러진 이벤트만 넘긴다(숨김 규칙은 GameProjection 한 곳).
-    /// 한 화면 교대와 봇끼리는 숨길 상대가 없으므로 실제 경기 그대로를 시점 경기로 넘긴다(사용자 확정).
+    /// 한 화면 교대와 봇끼리는 숨길 상대가 없으므로 실제 경기 그대로를 시점 경기로 넘긴다.
     /// </summary>
     public sealed class LocalMatchHost : IMatchChannel
     {
