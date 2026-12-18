@@ -44,11 +44,11 @@
    - `Logic/` 은 Core, Protocol, 봇(`MiniChess.Bot`)만 참조한다(asmdef 가 막는다).
    - 1, 2 는 `Tests/MiniChess.Client.Logic.Tests` 의 `ClientStructureTests` 가 확인한다(6번 크기도).
 3. **판단과 문구는 `Logic/`** 에 두고 테스트한다(2장 6번).
-4. **공용 코드는 캐릭터를 모른다.** `Characters/` 아래 타입은 같은 캐릭터 폴더와 그 캐릭터의 프리팹에서만 쓴다. 공용 코드(연출, 유닛, 보드, 공용 이펙트 종류)가 캐릭터 전용 동작을 불러야 하면 공용 종류 클래스의 가상 멤버나 인터페이스로 연다.
+4. **공용 코드는 캐릭터를 모른다.** `Characters/` 아래 타입은 같은 캐릭터 폴더와 그 캐릭터의 프리팹에서만 쓴다. 공용 코드(연출, 유닛, 보드, 공용 이펙트 종류)가 캐릭터 전용 동작을 불러야 하면 공용 종류 클래스의 가상 멤버나 인터페이스로 연다(예: `WarpEffect.BeginWalk`, `LineEffect.ArriveTime`/`SetTargetFacing`, `IWorldSpacePart`). `ClientStructureTests` 가 확인한다.
 5. **캐릭터 전용 코드는 `Characters/{캐릭터}/`** 에 둔다(`Visuals/Characters/` 는 부품, `Visuals/Effects/Characters/` 는 이펙트). 폴더 이름은 `Assets/Art/Characters/{캐릭터}` 와 같다.
 6. **크기.** 파일이 400줄을 넘으면 기능별 partial 파일(`타입.기능.cs`, 예: `UnitBody.Blink.cs`, `BattlePresenter.Events.cs`)이나 별도 클래스로 나눈다. 본 파일의 요약 주석이 부분 파일을 안내하므로, 한 기능을 고칠 때는 그 부분 파일만 읽으면 된다. 메서드는 60줄을 넘지 않게 단계별로 나눈다. MonoBehaviour 의 직렬화 필드는 인스펙터 순서가 바뀌지 않게 본 파일에 둔다. `ClientStructureTests` 가 런타임 코드(`Editor/` 밖)를 확인한다. 에디터 도구는 한 번 돌려 에셋을 만드는 생성 코드(메시, 텍스처 굽기)가 많아 이 기준에서 뺀다.
 7. **이름 끝말.** `View`(상태를 그리는 MonoBehaviour, 판단 없음), `Controller`(입력을 받아 Logic 에 넘기는 연결), `Catalog`(Resources 의 표시 데이터 목록), `Effect`(풀링 이펙트), `Text`(화면 문구 만들기, Logic), `Menu`/`Builder`/`Baker`(에디터 도구).
-8. **공용 수식은 `Common/` 의 도우미를 쓴다.** 이징, 렌더러 색 적용, 곡선 같은 수식을 파일마다 다시 쓰지 않는다.
+8. **공용 수식은 `Common/` 의 도우미를 쓴다.** 이징(`Ease`), 렌더러 기본 색 적용(`RendererColor`), 곡선(`Spline`), 팀 고리(`TeamRing`) 같은 것을 파일마다 다시 쓰지 않는다. UI 색은 `HudPalette`.
 
 ### 폴더 지도
 
@@ -65,7 +65,7 @@
 | `Units/`, `Logic/Units/` | 유닛 표시(몸체, 얼굴 배지, 상태 배지, 실드 막), 이동 연출(방식 `UnitMoveStyle` 은 Logic) | `UnitsView`, `UnitView`, `UnitBody` |
 | `Visuals/` | `Data/`(캐릭터, 상태, 스킬 설명의 표시 데이터와 카탈로그), `Animation/`(동작 종류, 클립 이벤트), `Rig/`(무기, 손, 무기 궤적, 설치 자세), `Characters/{캐릭터}/`(캐릭터 전용 부품), `Props/`(맵 소품 동작) | `CharacterVisualCatalog`, `CharacterVisual`, `StatusVisualCatalog`, `SkillDescriptionCatalog` |
 | `Visuals/Effects/` | `Pooling/`(이펙트 기반과 풀, 시전자), `Catalogs/`(스킬과 칸 효과의 이펙트 카탈로그), `Kinds/`(공용 종류: 타격, 시전, 장판, 투사체, 선, 밀기, 워프 등), `Characters/{캐릭터}/`(캐릭터 전용 이펙트) | `EffectBase`, `EffectPool`, `EffectPoolSystem`, `EffectCaster`, `SkillEffectCatalog`, `FieldEffectCatalog` |
-| `Common/`, `Logic/Common/` | 좌표 변환, 카메라 리그, 표시 옵션, 한글 폰트, 성능 기록, 로그(Logic 의 `IClientLog` 와 Unity 구현 `UnityClientLog`), 코어 Id 목록(Logic 의 `CoreIds`), 화면 쪽과 앱 쪽이 같이 쓰는 그리기 도구(`UiFactory`, `RoundedSprite`, `UnitHpBar`) | `BoardCoordinates`, `BoardCameraRig`, `GameOptions`, `FrameLogger`, `IClientLog`, `CoreIds` |
+| `Common/`, `Logic/Common/` | 좌표 변환, 카메라 리그, 표시 옵션, 한글 폰트, 성능 기록, 로그(Logic 의 `IClientLog` 와 Unity 구현 `UnityClientLog`), 코어 Id 목록(Logic 의 `CoreIds`), 화면 쪽과 앱 쪽이 같이 쓰는 그리기 도구(`UiFactory`, `RoundedSprite`, `UnitHpBar`, `TeamRing`), 공용 수식(`Ease`, `Spline`, `RendererColor`) | `BoardCoordinates`, `BoardCameraRig`, `GameOptions`, `FrameLogger`, `IClientLog`, `CoreIds` |
 | `Editor/` | 메뉴 도구(`MiniChess/...`): `Characters/`(표시 데이터, 몸체 프리팹), `ModelImport/`(모델 가져오기 후처리), `Data/`(Id 드롭다운, 상태 표시 데이터), `Board/`(토큰 메시), `Build/`(WebGL), `Environment/`(맵 메시와 텍스처) | `CharacterVisualMenu`, `CharacterBodyPrefabMenu`, `StatusVisualMenu`, `WebGLBuildMenu` |
 
 ## 4. 처리 흐름
@@ -106,6 +106,7 @@
 - 연출 타이밍은 애니메이션 클립의 이벤트(Hit, Release, MoveStart, Land) 시간을 코드가 미리 읽어 정한다(`UnitAnimationEvents` 는 받기만 한다). 같은 시점을 이펙트에 따로 적지 않는다.
   - 손을 놓는 순간에 쏘는 조준형 투사체(정화, 압축열탄)는 시전 클립의 Hit 시간을 받아 발사한다(`ProjectileEffect.LaunchesOnCasterHit`, 이펙트의 프레임 값은 클립에 이벤트가 없을 때만 쓴다).
   - 밀려남/당겨짐은 그 스킬 이펙트가 닿는 시간(투사체 도착, `PushEffect.ImpactDelay`)에 출발하고, 모르면 `UnitsView` 의 기본 지연을 쓴다. 밀기 이펙트의 칸당 시간은 유닛 밀려남 값을 받는다.
+  - 돌진 경로 이펙트(`PathEffect`)는 유닛의 돌진 시간(`UnitsView.DashDuration`)을 받고, 소환물 몸체는 소환 이펙트가 소환 칸에 닿는 시간(`LineEffect.ArriveTime`)에 솟아오른다(모르면 캐릭터 데이터의 등장 지연).
 
 ## 5. 작업별 체크리스트
 
