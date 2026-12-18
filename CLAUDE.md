@@ -9,8 +9,8 @@
 | `Assets/Scripts/Core` | 규칙 엔진과 프로토콜. 서브모듈(`MiniChess_Core`). 작업 전에 `Core/README.md` 를 읽는다. 게임 규칙과 기획 결정은 `Core/GAME_DESIGN.md` |
 | `Assets/Scripts/Client` | Unity 클라이언트(`MiniChess.Client` 어셈블리): 화면, 입력, 연출, 네트워크. 작업 전에 `Assets/Scripts/Client/README.md` 를 읽는다 |
 | `Assets/Scripts/Bot` | 로컬 대전 봇(`MiniChess.Bot` 어셈블리, Core 만 참조) |
-| `Tests/MiniChess.Bot.Tests` | 봇 테스트(.NET). `Assets/Scripts/Bot` 소스를 직접 컴파일한다 |
-| `../MiniChess_server` | ASP.NET Core WebSocket 서버. Core 를 `Core/` 서브모듈로 따로 체크아웃한다. 작업 전에 그 저장소의 `README.md` 를 읽는다. 클라이언트 쪽 짝은 `Assets/Scripts/Client/Network` |
+| `Tests/` | .NET 테스트. `MiniChess.Bot.Tests`(봇), `MiniChess.Client.Logic.Tests`(Unity 를 모르는 클라이언트 로직 `Assets/Scripts/Client/Logic`). 소스를 직접 컴파일한다 |
+| `../MiniChess_server` | ASP.NET Core WebSocket 서버. Core 를 `Core/` 서브모듈로 따로 체크아웃한다. 작업 전에 그 저장소의 `README.md` 를 읽는다. 클라이언트 쪽 짝은 `Assets/Scripts/Client/Logic/Network` |
 | `../MiniChess_EffectTest` | 이펙트(VFX) 시험용 Unity 프로젝트. 완성한 것만 이 저장소로 옮긴다 |
 
 - Core 를 바꾸면 이 저장소와 서버의 서브모듈 포인터를 각각 올린다. 온라인 경기는 양쪽의 `ProtocolInfo.Version` 과 `OnlineMatch.ConfigHash()` 가 같아야 붙는다.
@@ -20,6 +20,7 @@
 
 - Core: `Assets/Scripts/Core` 에서 `dotnet test tests/MiniChess.Core.Tests`. Core 저장소는 push 하면 CI 가 빌드(경고도 실패)와 테스트를 돌린다.
 - 봇: `dotnet test Tests/MiniChess.Bot.Tests`
+- 클라이언트 로직: `dotnet test Tests/MiniChess.Client.Logic.Tests`. 이 저장소는 main 에 push 하면 CI 가 클라이언트 로직과 봇을 빌드(경고도 실패)하고 테스트한다
 - 클라이언트 컴파일: `dotnet build MiniChess.Client.csproj`(Unity 를 열지 않아도 된다). 이 프로젝트 파일은 Unity 가 만든 것(git 제외)이라 소스 목록이 고정돼 있다. .cs 파일을 추가, 삭제, 이름 변경했으면 Unity 가 다시 만들기 전까지 반영되지 않으므로, 그때는 Unity Editor 에서 unity-mcp 스킬로 확인한다(연결 설정은 `.claude/unity-mcp-setup.md`).
 
 ## 작업 규칙

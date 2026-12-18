@@ -11,8 +11,11 @@
 | 경로 | 내용 |
 |---|---|
 | `Assets/Scripts/Client/` | 런타임 코드(`MiniChess.Client.asmdef`). 이 문서의 대부분 |
+| `Assets/Scripts/Client/Logic/` | Unity 를 모르는 클라이언트 로직(`MiniChess.Client.Logic.asmdef`, Unity 참조 금지): 경기 진행 창구, 온라인 연결, 실패 문구, 스킬 이벤트 묶기. `MiniChess.Client` 가 참조하고, `Tests/` 에서 Unity 없이 테스트한다 |
 | `Assets/Scripts/Client/Editor/` | 에디터 메뉴와 도구(`MiniChess.Client.Editor.asmdef`): 캐릭터와 상태 표시 데이터 만들기, 몸체 프리팹, 맵 메시와 텍스처 굽기, WebGL 빌드 |
 | `Assets/Scripts/Bot/` | 로컬 대전 봇(`MiniChess.Bot`). Core 만 참조하고, `Players/BotDriver` 가 부른다 |
+| `Tests/` | .NET 테스트. `MiniChess.Client.Logic`, `MiniChess.Bot` 이 Logic 폴더와 봇 소스를 Unity 와 같은 조건(netstandard2.1, C# 9)으로 컴파일하고, `*.Tests` 가 테스트한다 |
+| `.github/workflows/ci.yml` | main 에 push 하면 클라이언트 로직과 봇을 빌드(경고도 실패)하고 테스트한다. Unity 가 필요한 나머지 클라이언트 코드는 확인하지 못한다 |
 | `Assets/Scenes/Battle.unity` | 실행 씬. `GameSession` 하나가 나머지를 만든다 |
 | `Assets/Scenes/RuinsMap.unity` | 맵 씬(판, 섬, 석조물, 하늘, 조명). `MapLoader` 가 additive 로 불러온다. `Scenes/Test/` 는 시험용 |
 | `Assets/Resources/` | 표시 데이터 카탈로그(캐릭터, 스킬 이펙트, 칸 효과, 상태, 스킬 설명), `GameOptions`, UI 프리팹, 토큰 프리팹, 한글 폰트 |
@@ -20,7 +23,7 @@
 
 확인:
 - 컴파일: 저장소 루트에서 `dotnet build MiniChess.Client.csproj`(Unity 를 열지 않아도 된다). 이 csproj 는 Unity 가 만든 것이라 소스 목록이 고정돼 있다. .cs 파일을 추가, 삭제, 이름 변경했으면 Unity Editor 에서 새로고침하고 콘솔 에러를 확인한다(unity-mcp, 연결은 `.claude/unity-mcp-setup.md`).
-- 클라이언트 테스트는 아직 없다. 봇은 `dotnet test Tests/MiniChess.Bot.Tests`.
+- 테스트: `dotnet test Tests/MiniChess.Client.Logic.Tests`(클라이언트 로직), `dotnet test Tests/MiniChess.Bot.Tests`(봇).
 
 ## 2. 깨면 안 되는 규칙
 
@@ -29,23 +32,24 @@
 3. **결과는 연출을 거쳐 반영한다.** `BattlePresenter` 가 이벤트를 먼저 연출하고, 타격 시점에 화면을 새 시점 경기로 바꾼다(`GameSession.ApplyView`). 연출 중(`IsPresenting`)과 서버 결과나 재접속을 기다리는 중(`IsAwaitingServer`)에는 입력을 받지 않는다(`IsBusy`). 연출은 이벤트만 보고 그린다(HP 차이 등으로 추측하지 않는다).
 4. **숨긴 정보는 화면에 없다.** 상대의 덫과 포격 조준 칸은 시점 경기에 들어 있지 않다. 화면이 이를 알 수 없다는 전제로 만든다.
 5. **이펙트는 풀에서 꺼내고 돌려준다.** `EffectPool` 에서 꺼내고 `EffectBase.Release` 로 돌려준다. `Instantiate`/`Destroy` 로 직접 만들지 않는다. 풀은 시전자(`EffectCaster`) 단위이고 새 경기 때 비운다. `EffectBase` 파생이 `Update` 나 `OnDisable` 을 쓰면 base 를 호출한다.
+6. **Unity 없이 테스트할 로직은 `Logic/` 에 둔다.** `Logic/` 은 UnityEngine 을 참조할 수 없다. 시간, 로그, 서버 연결처럼 Unity 가 필요한 것은 바깥에서 받는다(시계 함수, `IClientLog`, `IServerConnection`). 연결 흐름, 규칙 결과 해석처럼 화면과 무관한 판단을 MonoBehaviour 에 넣지 않는다.
 
 ## 3. 폴더 지도 (`Assets/Scripts/Client/`)
 
 | 폴더 | 책임 | 먼저 볼 타입 |
 |---|---|---|
 | `Bootstrap/` | 경기의 진입점. 뷰를 만들어 잇고, 경기 방식(로컬, 온라인)을 시작하고, 명령을 보낸다 | `GameSession` |
-| `Channels/` | 경기를 진행하는 쪽의 공통 창구. 로컬은 실제 경기(`Authority`)를 바로 실행한다 | `IMatchChannel`, `LocalMatchHost` |
-| `Network/` | 서버 연결, 대기방, 재접속, 상태 차이 적용, 방 목록(HTTP) | `OnlineMatchClient`, `ServerConnection`, `RoomListClient` |
-| `Presentation/` | 이벤트 연출과 타격 시점 반영 | `BattlePresenter`, `SkillCastGroup` |
+| `Logic/Channels/` | 경기를 진행하는 쪽의 공통 창구. 로컬은 실제 경기(`Authority`)를 바로 실행한다 | `IMatchChannel`, `LocalMatchHost` |
+| `Logic/Network/`, `Network/` | 서버 연결, 대기방, 재접속, 상태 차이 적용(Logic), 방 목록(HTTP, Unity 웹 요청) | `OnlineMatchClient`, `IServerConnection`, `ServerConnection`, `RoomListClient` |
+| `Presentation/`, `Logic/Presentation/` | 이벤트 연출과 타격 시점 반영. 스킬 사용별 이벤트 묶기는 Logic | `BattlePresenter`, `SkillCastGroup` |
 | `Interaction/` | 입력: 칸 선택, 후보 고르기와 확정, 배치, 카메라 조작 | `SelectionController`, `PlacementController`, `BoardInput`, `BoardCameraInput` |
 | `Players/` | 봇 팀 조작 | `BotDriver` |
 | `Board/` | 맵 씬 불러오기, 칸 표시와 하이라이트, 칸 효과·스킬·상태 이펙트, 토큰 | `MapLoader`, `MapSceneSettings`, `BoardView`, `FieldEffectsView`, `SkillEffectsView`, `TokensView` |
 | `Units/` | 유닛 표시(몸체, HP 바, 상태 배지, 실드 막), 이동 연출, 기본 공격 이펙트, 피해 숫자 | `UnitsView`, `UnitView`, `UnitBody` |
-| `UI/` | HUD, 유닛 정보 패널, 캐릭터 선택, 접속 패널, 실패 문구 | `HudView`, `UnitInfoPanel`, `ConnectPanelView`, `FailReasonText` |
+| `UI/`, `Logic/UI/` | HUD, 유닛 정보 패널, 캐릭터 선택, 접속 패널. 실패 문구는 Logic | `HudView`, `UnitInfoPanel`, `ConnectPanelView`, `FailReasonText` |
 | `Visuals/` | 캐릭터, 상태, 스킬 설명의 표시 데이터(카탈로그), 무기와 손, 캐릭터 전용 연출 부품 | `CharacterVisualCatalog`, `CharacterVisual`, `StatusVisualCatalog`, `SkillDescriptionCatalog` |
 | `Visuals/Effects/` | 풀링 이펙트와 그 종류, 스킬과 칸 효과의 이펙트 카탈로그 | `EffectBase`, `EffectPool`, `EffectPoolSystem`, `EffectCaster`, `SkillEffectCatalog`, `FieldEffectCatalog` |
-| `Common/` | 좌표 변환, 카메라 리그, 표시 옵션, 한글 폰트, 성능 기록 | `BoardCoordinates`, `BoardCameraRig`, `GameOptions`, `FrameLogger` |
+| `Common/`, `Logic/Common/` | 좌표 변환, 카메라 리그, 표시 옵션, 한글 폰트, 성능 기록, 로그(Logic 의 `IClientLog` 와 Unity 구현 `UnityClientLog`) | `BoardCoordinates`, `BoardCameraRig`, `GameOptions`, `FrameLogger`, `IClientLog` |
 | `Editor/` | 메뉴 도구(`MiniChess/...`) | `CharacterVisualMenu`, `CharacterBodyPrefabMenu`, `StatusVisualMenu`, `WebGLBuildMenu`, `Environment/` |
 
 ## 4. 처리 흐름
@@ -97,7 +101,7 @@
 - 스크립트는 `EffectBase` 파생(`HitEffect`, `ProjectileEffect`, `LineEffect`, `CastEffect`, `FieldEffect` 등)을 붙이고 카탈로그에 등록한다.
 
 ### 서버와 주고받는 것을 바꿀 때
-Core 의 Protocol 을 먼저 바꾸고(`ProtocolInfo.Version`, Core README 4장), 서버, 클라이언트 `Network/` 순으로 맞춘다. Core 를 바꾸면 이 저장소와 서버의 서브모듈 포인터를 같은 커밋으로 올린다.
+Core 의 Protocol 을 먼저 바꾸고(`ProtocolInfo.Version`, Core README 4장), 서버, 클라이언트 `Logic/Network/` 순으로 맞추고 `Tests/MiniChess.Client.Logic.Tests` 의 온라인 테스트도 고친다. Core 를 바꾸면 이 저장소와 서버의 서브모듈 포인터를 같은 커밋으로 올린다.
 
 ## 6. 디버깅
 - 네트워크 메시지 로그: `GameSession` 인스펙터의 `logNetwork`.
