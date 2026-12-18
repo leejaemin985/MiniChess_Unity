@@ -1,6 +1,7 @@
 # main 에 push 하거나 PR 을 올리면 Unity 없이 도는 코드(클라이언트 로직, 봇)를 빌드하고 테스트한다.
 # 빌드 경고도 실패로 본다. Unity 가 필요한 나머지 클라이언트 코드(MiniChess.Client)의 컴파일은 여기서 확인하지 못한다.
-# 아트 에셋이 커서 스크립트와 테스트 폴더만 받는다(sparse checkout + 필요한 파일만 내려받기). Core 는 서브모듈로 받는다.
+# 아트 에셋이 커서 스크립트, 테스트, 표시 데이터(카탈로그, 캐릭터와 상태 표시 에셋) 폴더만 받는다(sparse checkout + 필요한 파일만 내려받기).
+# 표시 데이터는 코어 Id 검사(VisualCatalogTests)가 읽는다. Core 는 서브모듈로 받는다.
 name: CI
 
 on:
@@ -8,11 +9,17 @@ on:
     branches: [main]
     paths:
       - 'Assets/Scripts/**'
+      - 'Assets/Resources/*.asset'
+      - 'Assets/Art/CharacterVisuals/**'
+      - 'Assets/Art/StatusVisuals/**'
       - 'Tests/**'
       - '.github/workflows/**'
   pull_request:
     paths:
       - 'Assets/Scripts/**'
+      - 'Assets/Resources/*.asset'
+      - 'Assets/Art/CharacterVisuals/**'
+      - 'Assets/Art/StatusVisuals/**'
       - 'Tests/**'
       - '.github/workflows/**'
 
@@ -26,6 +33,9 @@ jobs:
           filter: blob:none
           sparse-checkout: |
             Assets/Scripts
+            Assets/Resources
+            Assets/Art/CharacterVisuals
+            Assets/Art/StatusVisuals
             Tests
 
       - uses: actions/setup-dotnet@v4
