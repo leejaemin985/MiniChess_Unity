@@ -2,8 +2,11 @@ using UnityEngine;
 
 namespace MiniChess.Client.Visuals.Effects
 {
-    /// <summary>시전자 자리에서 한 번 재생되는 이펙트의 기반(박격포 발사 등). 끝나면 스스로 풀로 돌아간다.</summary>
-    public abstract class CastEffect : EffectBase
+    /// <summary>
+    /// 시전자 자리에서 한 번 재생되는 이펙트(박격포 발사, 소환물 소멸 등). 끝나면 스스로 풀로 돌아간다.
+    /// 파티클만으로 되는 것은 이 컴포넌트를 그대로 붙이고, 따로 하는 일이 있을 때만 파생 클래스를 만든다.
+    /// </summary>
+    public class CastEffect : EffectBase
     {
         protected override bool ReleaseWhenFinished => true;
 

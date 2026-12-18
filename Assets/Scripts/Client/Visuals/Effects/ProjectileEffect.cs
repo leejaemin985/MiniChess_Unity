@@ -7,9 +7,20 @@ namespace MiniChess.Client.Visuals.Effects
     /// projectile(하위 파티클 포함)이 일정 속도로 날아가고, 도착하면 방출을 멈추고 impact 를 대상 자리에서 재생한다.
     /// LaunchDelay 가 있으면 Place 뒤 그만큼 기다렸다가 발사한다(그동안 모델은 숨긴다, 조준 연출 등).
     /// projectile 의 +Z 가 날아가는 방향이 되게 만든다. impact 는 +Z 가 시전자 쪽을 향한다.
+    /// 날아가는 동안만 쓰는 부품(꼬리 tracer, 빛 glow, 도는 부분 spinner)은 넣은 것만 쓴다. 부품으로 되는 투사체는 이 컴포넌트를 그대로 붙이고,
+    /// 따로 하는 일(조준, 기 모으기 등)이 있을 때만 파생 클래스를 만든다.
     /// </summary>
-    public abstract class ProjectileEffect : EffectBase
+    public class ProjectileEffect : EffectBase
     {
+        /// <summary>도는 부분(spinner)의 축.</summary>
+        public enum SpinAxis
+        {
+            /// <summary>월드 위쪽 축으로 수평으로 돈다(볼라).</summary>
+            Up,
+            /// <summary>날아가는 방향의 오른쪽 축으로 앞뒤로 뒤집힌다(약병).</summary>
+            Side,
+        }
+
         [Tooltip("날아가는 부분(머리/꼬리 파티클). 꼬리처럼 남는 파티클은 World 시뮬레이션으로 둔다.")]
         [SerializeField] private Transform projectile;
         [Tooltip("명중 연출의 루트(하위 파티클 포함). 도착할 때 재생한다.")]
@@ -36,7 +47,19 @@ namespace MiniChess.Client.Visuals.Effects
         [Tooltip("0 보다 크면 포물선 높이를 수평 거리에 비례시킨다(높이 = 거리 × 이 값, arcHeight 무시). 거리와 상관없이 같은 각도로 던진다.")]
         [SerializeField, Min(0f)] private float arcPerDistance;
 
+        [Tooltip("날아가는 동안 끄는 꼬리(빛줄기 등). projectile 아래에 둔다. 발사 때 지난 궤적을 지우고 방출을 켜며, 도착하면 방출만 멈춰 남은 꼬리가 흐려지게 둔다. 비우면 없음.")]
+        [SerializeField] private TrailRenderer tracer;
+        [Tooltip("날아가는 동안만 켜는 빛(탄을 따라가는 빛 등). 비우면 없음.")]
+        [SerializeField] private Light glow;
+        [Tooltip("날아가는 동안 도는 부분(볼라의 추와 밧줄, 약병 등). projectile 아래에 둔다. 발사 때 처음 각도로 돌아간다. 비우면 돌지 않는다.")]
+        [SerializeField] private Transform spinner;
+        [Tooltip("도는 속도(도/초).")]
+        [SerializeField] private float spinSpeed = 900f;
+        [Tooltip("도는 축. Up: 월드 위쪽 축으로 수평으로 돈다(볼라). Side: 날아가는 방향의 오른쪽 축으로 앞뒤로 뒤집힌다(약병).")]
+        [SerializeField] private SpinAxis spinAxis = SpinAxis.Up;
+
         private ParticleSystem[] _projectileParticles;
+        private Quaternion? _spinnerRest;
         private float _arc;
         private Vector3 _from;
         private Vector3 _to;
@@ -137,6 +160,10 @@ namespace MiniChess.Client.Visuals.Effects
             if (LaunchDelay > 0f)
             {
                 SetModelVisible(false);
+                StopFlightParts();
+                // 발사 전 대기 동안 이전 궤적의 꼬리가 남아 보이지 않게 한다.
+                if (tracer != null)
+                    tracer.Clear();
                 OnAimStarted();
             }
             else
@@ -152,12 +179,14 @@ namespace MiniChess.Client.Visuals.Effects
             SetModelVisible(true);
             foreach (ParticleSystem particle in ProjectileParticles)
                 particle.Play(false);
+            StartFlightParts();
             OnLaunched();
         }
 
         protected override void OnReleased()
         {
             _flying = false;
+            StopFlightParts();
         }
 
         protected override void Update()
@@ -185,6 +214,7 @@ namespace MiniChess.Client.Visuals.Effects
                     if (tangent.sqrMagnitude > 0.0001f)
                         projectile.rotation = Quaternion.LookRotation(tangent);
                 }
+                Spin();
                 if (t >= 1f)
                     Arrive();
             }
@@ -227,9 +257,46 @@ namespace MiniChess.Client.Visuals.Effects
             SetModelVisible(false);
             foreach (ParticleSystem particle in ProjectileParticles)
                 particle.Stop(false, ParticleSystemStopBehavior.StopEmitting);
+            StopFlightParts();
             if (impact != null)
                 impact.Play(true);
             OnArrived();
+        }
+
+        /// <summary>발사 때 날아가는 동안의 부품을 켠다: 꼬리는 지난 궤적을 지우고 방출, 빛은 켜고, 도는 부분은 처음 각도로.</summary>
+        private void StartFlightParts()
+        {
+            if (tracer != null)
+            {
+                // 풀에서 다시 꺼낼 때 이전 도착 지점에서 이어 그려지지 않게 한다.
+                tracer.Clear();
+                tracer.emitting = true;
+            }
+            if (glow != null)
+                glow.enabled = true;
+            if (spinner != null)
+            {
+                _spinnerRest ??= spinner.localRotation;
+                spinner.localRotation = _spinnerRest.Value;
+            }
+        }
+
+        /// <summary>꼬리는 방출만 멈춰 남은 꼬리가 흐려지게 두고, 빛은 끈다.</summary>
+        private void StopFlightParts()
+        {
+            if (tracer != null)
+                tracer.emitting = false;
+            if (glow != null)
+                glow.enabled = false;
+        }
+
+        private void Spin()
+        {
+            if (spinner == null)
+                return;
+
+            Vector3 axis = spinAxis == SpinAxis.Up ? Vector3.up : projectile.right;
+            spinner.Rotate(axis, spinSpeed * Time.deltaTime, Space.World);
         }
 
         /// <summary>LaunchDelay 가 있을 때 Place 끝에 호출된다(발사 전 대기 시작, 조준 연출 등).</summary>

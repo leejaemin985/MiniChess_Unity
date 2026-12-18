@@ -42,7 +42,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1075970347835538943}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f1f5f202b6eaed04f8340d3ffb52af99, type: 3}
+  m_Script: {fileID: 11500000, guid: 40ab8f896be9b49459a2a32f098c2a03, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   releaseTimeout: 3
@@ -61,6 +61,7 @@ MonoBehaviour:
   arcPerDistance: 0
   spinner: {fileID: 8174916279540060431}
   spinSpeed: 900
+  spinAxis: 1
 --- !u!1 &5184118149823479924
 GameObject:
   m_ObjectHideFlags: 0

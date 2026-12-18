@@ -101,7 +101,7 @@
 ### 새 이펙트
 - 이펙트 시험 프로젝트(`../MiniChess_EffectTest`)에서 만들고, 완성한 것과 필요한 의존성만 `Assets/Art/Effects/{이름}/` 으로 옮긴다.
 - 기준은 모바일이다. 이펙트 메시는 `CharacterToon` 대신 Unlit 이나 파티클 셰이더를 쓰고 그림자를 끈다. 큰 반투명 면이 겹치는 것(overdraw)과 머티리얼, 텍스처 수를 줄인다(모바일 텍스처 1K 안팎). 캐릭터별로 묶어 둔다.
-- 스크립트는 `EffectBase` 파생(`HitEffect`, `ProjectileEffect`, `LineEffect`, `CastEffect`, `FieldEffect` 등)을 붙이고 카탈로그에 등록한다.
+- 스크립트는 종류에 맞는 `EffectBase` 파생을 붙이고 카탈로그에 등록한다. 파티클만으로 되는 타격, 시전, 장판, 투사체는 `HitEffect`, `CastEffect`, `FieldEffect`, `ProjectileEffect` 를 그대로 붙인다(투사체의 꼬리, 빛, 도는 부분은 `ProjectileEffect` 의 선택 필드). 따로 하는 일(조준, 기 모으기 등)이 있을 때만 파생 클래스를 만든다. `LineEffect` 처럼 놓는 방법을 파생이 정하는 종류는 늘 파생 클래스가 필요하다.
 
 ### 서버와 주고받는 것을 바꿀 때
 Core 의 Protocol 을 먼저 바꾸고(`ProtocolInfo.Version`, Core README 4장), 서버, 클라이언트 `Logic/Network/` 순으로 맞추고 `Tests/MiniChess.Client.Logic.Tests` 의 온라인 테스트도 고친다. Core 를 바꾸면 이 저장소와 서버의 서브모듈 포인터를 같은 커밋으로 올린다.

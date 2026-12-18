@@ -6,7 +6,7 @@ namespace MiniChess.Client.Visuals.Effects
     /// 장거리 조준(FX_AimedShot). 시전자 → 대상 칸:
     ///   - 조준(aimTime) + 고정(lockTime): 대상 몸통 앞에 조준 문양(reticle)이 조여들고, 함께 활 → 명중 지점으로 레이저(laser)와 조준점(laserDot)이
     ///     깜빡이다 밝고 가늘게 팽팽해지며 조준점 떨림이 멈춘다. 이 시간이 LaunchDelay 다(그동안 화살은 숨긴다).
-    ///   - 발사: 레이저/조준점이 꺼지고 화살 모델이 빛줄기(tracer 트레일)를 끌며 빠르게 날아간다.
+    ///   - 발사: 레이저/조준점이 꺼지고 화살 모델이 빛줄기(ProjectileEffect 의 tracer)를 끌며 빠르게 날아간다.
     ///   - 명중: impact(불티, 카메라 쪽으로 당겨 놓는다)를 재생하고 조준 문양을 조각내 흩어 깨뜨린다.
     /// 문양/레이저/조준점은 깊이를 무시하는 스프라이트 셰이더(SpriteAdditive)로 캐릭터 위에 그린다.
     /// </summary>
@@ -34,9 +34,7 @@ namespace MiniChess.Client.Visuals.Effects
         [Tooltip("조준점이 떨리는 폭(월드 단위). 발사 직전으로 갈수록 0 이 된다.")]
         [SerializeField, Min(0f)] private float dotJitter = 0.03f;
 
-        [Header("Flight")]
-        [Tooltip("화살이 끄는 빛줄기. projectile 아래에 둔다.")]
-        [SerializeField] private TrailRenderer tracer;
+        [Header("Impact")]
         [Tooltip("명중 연출(불티)을 카메라 쪽으로 당기는 거리. 대상 몸통에 가려지지 않게 한다.")]
         [SerializeField, Min(0f)] private float impactTowardCamera = 0.6f;
 
@@ -79,12 +77,6 @@ namespace MiniChess.Client.Visuals.Effects
                     Impact.transform.position = HitPoint + (view.transform.position - HitPoint).normalized * impactTowardCamera;
             }
 
-            if (tracer != null)
-            {
-                tracer.emitting = false;
-                tracer.Clear();
-            }
-
             _aiming = true;
             SetLaserVisible(true);
             EvaluateLaser(0f);
@@ -94,18 +86,10 @@ namespace MiniChess.Client.Visuals.Effects
         {
             _aiming = false;
             SetLaserVisible(false);
-            if (tracer != null)
-            {
-                // 풀에서 다시 꺼낼 때 이전 궤적에서 이어 그려지지 않게 한다.
-                tracer.Clear();
-                tracer.emitting = true;
-            }
         }
 
         protected override void OnArrived()
         {
-            if (tracer != null)
-                tracer.emitting = false;
             if (reticle != null)
                 reticle.Shatter();
         }
@@ -115,8 +99,6 @@ namespace MiniChess.Client.Visuals.Effects
             base.OnReleased();
             _aiming = false;
             SetLaserVisible(false);
-            if (tracer != null)
-                tracer.emitting = false;
             if (reticle != null)
                 reticle.Hide();
         }
