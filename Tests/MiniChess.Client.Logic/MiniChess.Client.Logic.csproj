@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Assets/Scripts/Client/Logic(Unity 를 모르는 클라이언트 로직)의 소스를 Unity 없이 빌드한다(클라이언트 로직 테스트용).
+    Unity 2022.3 과 같은 조건(netstandard2.1, C# 9)으로 컴파일해 호환성을 함께 확인한다.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <RootNamespace>MiniChess.Client</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\Assets\Scripts\Client\Logic\**\*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MiniChess.Client.Logic.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Assets\Scripts\Core\src\MiniChess.Core\MiniChess.Core.csproj" />
+    <ProjectReference Include="..\..\Assets\Scripts\Core\src\MiniChess.Protocol\MiniChess.Protocol.csproj" />
+  </ItemGroup>
+
+</Project>

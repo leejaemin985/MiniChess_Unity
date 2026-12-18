@@ -1,0 +1,299 @@
+using System.Reflection;
+using MiniChess.Client.Network;
+using MiniChess.Client.Tests.Support;
+using MiniChess.Core.Common;
+using MiniChess.Core.Events;
+using MiniChess.Core.State;
+using MiniChess.Protocol;
+using MiniChess.Protocol.Connection;
+using Xunit;
+
+namespace MiniChess.Client.Tests
+{
+    /// <summary>온라인 창구의 흐름: 대기방 → 경기 → 명령 결과 → 끊김과 재접속 → 경기 뒤 방 복귀. 서버 대신 가짜 연결에 메시지를 넣는다.</summary>
+    public class OnlineMatchClientTests
+    {
+        [Fact]
+        public void Connect_JoinsRoom_ThenEntersAssignedGame_AndStartsMatch()
+        {
+            var h = new OnlineHarness();
+
+            h.JoinRoom();
+            FakeServerConnection lobby = h.Last;
+            var join = Assert.IsType<JoinMatchMessage>(Assert.Single(lobby.Sent));
+            Assert.Equal(new Uri(OnlineHarness.LobbyUrl), lobby.Uri);
+            Assert.Equal(MatchMode.Quick, join.Mode);
+            Assert.Equal(ProtocolInfo.Version, join.ProtocolVersion);
+            Assert.Equal(OnlineMatch.ConfigHash(), join.ConfigHash);
+            Assert.Equal("테스터", join.Nickname);
+            Assert.Equal(OnlineHarness.RoomId, h.Client.Room.RoomId);
+
+            lobby.Receive(new GameAssignedMessage { SessionId = OnlineHarness.SessionId, SessionToken = OnlineHarness.SeatToken });
+            h.Tick();
+
+            Assert.True(lobby.IsDisposed);
+            Assert.Null(h.Client.Room);
+            Assert.True(h.Client.IsInGame);
+            Assert.Equal(new Uri(OnlineHarness.GameUrl), h.Last.Uri);
+            var enter = Assert.IsType<EnterGameMessage>(Assert.Single(h.Last.Sent));
+            Assert.Equal(OnlineHarness.SessionId, enter.SessionId);
+            Assert.Equal(OnlineHarness.SeatToken, enter.SessionToken);
+
+            h.Last.Receive(h.Started());
+            h.Tick();
+
+            Assert.Equal(Team.Player1, Assert.Single(h.Starts).Team);
+            Assert.Equal(Team.Player1, h.Client.LocalTeam);
+            Assert.Equal("상대", h.Client.PlayerOf(Team.Player2).Nickname);
+        }
+
+        [Fact]
+        public void Connect_WithInvalidNickname_DoesNotConnect()
+        {
+            var h = new OnlineHarness();
+
+            h.Client.Connect(OnlineHarness.LobbyUrl, MatchMode.Quick, "a");
+
+            Assert.Empty(h.Connections);
+            Assert.Equal(OnlineMatchClient.NicknameRule, h.Notices.Last());
+        }
+
+        [Fact]
+        public void Command_WaitsForOneResultAtATime_AndGivesUpAfterTimeout()
+        {
+            var h = new OnlineHarness();
+            h.StartMatch();
+
+            Assert.True(h.Client.Submit(h.Team, new EndTurnMessage()));
+            var sent = Assert.IsType<EndTurnMessage>(h.Last.Sent.Last());
+            Assert.Equal(1, sent.RequestId);
+            Assert.True(h.Client.IsAwaitingResult);
+
+            Assert.False(h.Client.Submit(h.Team, new EndTurnMessage()));
+            Assert.Equal("이전 요청을 처리하는 중입니다", h.Notices.Last());
+
+            h.Last.Receive(new CommandResultMessage { RequestId = 1, Success = false, Reason = "NotBattlePhase" });
+            h.Tick();
+            Assert.False(h.Client.IsAwaitingResult);
+            Assert.Equal("NotBattlePhase", Assert.Single(h.Rejections).Reason);
+
+            Assert.True(h.Client.Submit(h.Team, new EndTurnMessage()));
+            h.Advance(10.5f);
+            Assert.False(h.Client.IsAwaitingResult);
+            Assert.Equal("서버 응답이 없습니다", h.Notices.Last());
+
+            // 시간이 지난 뒤에 온 결과는 무시한다
+            h.Last.Receive(new CommandResultMessage { RequestId = 2, Success = false, Reason = "NotBattlePhase" });
+            h.Tick();
+            Assert.Single(h.Rejections);
+        }
+
+        [Fact]
+        public void Disconnect_InMatch_ReconnectsToSameSeat_AndResumesWithoutStartingAgain()
+        {
+            var h = new OnlineHarness();
+            h.StartMatch();
+            int before = h.Connections.Count;
+
+            h.Last.Close("connection reset");
+            h.Tick();
+
+            Assert.True(h.Client.IsReconnecting);
+            Assert.True(h.Client.HasConnection);
+            Assert.Equal("연결이 끊겨 다시 접속하는 중...", h.Notices.Last());
+            Assert.False(h.Client.Submit(h.Team, new EndTurnMessage()));
+            Assert.Empty(h.ClosedNotices);
+
+            h.Tick();
+            Assert.Equal(before + 1, h.Connections.Count);
+            Assert.Equal(new Uri(OnlineHarness.GameUrl), h.Last.Uri);
+            var enter = Assert.IsType<EnterGameMessage>(Assert.Single(h.Last.Sent));
+            Assert.Equal(OnlineHarness.SessionId, enter.SessionId);
+            Assert.Equal(OnlineHarness.SeatToken, enter.SessionToken);
+
+            h.Last.Receive(h.Started());
+            h.Tick();
+
+            Assert.False(h.Client.IsReconnecting);
+            Assert.Single(h.Starts);
+            Assert.Empty(Assert.Single(h.Updates).Events);
+            Assert.Equal("경기에 다시 접속했습니다", h.Notices.Last());
+        }
+
+        [Fact]
+        public void Reconnect_BacksOff_AndGivesUpAfterTheWindow()
+        {
+            var h = new OnlineHarness();
+            h.StartMatch();
+            int firstAttempt = h.Connections.Count;
+
+            h.Last.Close("connection reset");
+            for (int i = 0; i < 2000 && h.ClosedNotices.Count == 0; i++)
+            {
+                h.Advance(0.05f);
+                if (h.Connections.Count > firstAttempt && !h.Last.IsClosed)
+                    h.Last.Close("refused");
+            }
+
+            Assert.Equal("서버에 다시 접속하지 못했습니다", Assert.Single(h.ClosedNotices));
+            Assert.False(h.Client.IsReconnecting);
+            Assert.False(h.Client.HasConnection);
+            Assert.InRange(h.Now, 30f, 40f);
+
+            // 시도 간격: 0, 1, 2, 4, 5, 5 ... 초(실패를 알아채는 데 한 프레임이 더 든다)
+            float[] attempts = h.Connections.Skip(firstAttempt).Select(connection => connection.OpenedAt).ToArray();
+            float[] expected = { 1f, 2f, 4f, 5f, 5f };
+            for (int k = 0; k < expected.Length; k++)
+                Assert.InRange(attempts[k + 1] - attempts[k], expected[k], expected[k] + 0.2f);
+        }
+
+        [Fact]
+        public void ServerClosingError_StopsReconnect_AndMaintenanceDoesNotReturnToRoom()
+        {
+            var h = new OnlineHarness();
+            h.StartMatch();
+            int before = h.Connections.Count;
+
+            h.Last.Receive(new ErrorMessage { Code = ConnectionErrors.Maintenance });
+            h.Tick();
+            h.Last.Close();
+            h.Tick();
+            h.Advance(5f);
+
+            Assert.Equal(before, h.Connections.Count);
+            Assert.False(h.Client.IsReconnecting);
+            Assert.Equal("서버 점검으로 경기가 무효 처리되었습니다", Assert.Single(h.ClosedNotices));
+        }
+
+        [Fact]
+        public void MatchOver_ReturnsToSameRoomWithRoomToken()
+        {
+            var h = new OnlineHarness();
+            h.StartMatch();
+
+            IReadOnlyList<GameEvent> ended = h.Server.Abort();
+            h.Last.Receive(h.Update(ended));
+            h.Tick();
+            Assert.True(h.Client.IsMatchOver);
+            Assert.Contains(h.Updates.Last().Events, gameEvent => gameEvent is GameEndedEvent);
+
+            h.Last.Close();
+            h.Tick();
+
+            Assert.Empty(h.ClosedNotices);
+            Assert.False(h.Client.IsInGame);
+            Assert.Equal(new Uri(OnlineHarness.LobbyUrl), h.Last.Uri);
+            var join = Assert.IsType<JoinMatchMessage>(Assert.Single(h.Last.Sent));
+            Assert.Equal(MatchMode.ReturnToRoom, join.Mode);
+            Assert.Equal(OnlineHarness.RoomId, join.RoomId);
+            Assert.Equal(OnlineHarness.RoomToken, join.RoomToken);
+
+            // 돌아갈 자리가 없어졌으면 그렇게 알린다
+            h.Last.Receive(new ErrorMessage { Code = ConnectionErrors.RoomNotFound });
+            h.Tick();
+            Assert.Equal("대기방이 사라졌습니다. 다시 접속하세요", h.Notices.Last());
+        }
+
+        [Fact]
+        public void StateUpdate_AppliesChanges_AndAsksForFullStateOnceWhenOutOfSync()
+        {
+            var h = new OnlineHarness();
+            h.StartMatch();
+
+            PlaceRandomly(h, Team.Player1, seed: 3);
+            h.Last.Receive(h.Update());
+            h.Tick();
+            Assert.True(h.Updates.Last().Game.State.GetPlayer(Team.Player1).HasPlaced);
+
+            // 해시가 맞지 않는 차이: 전체 상태를 한 번 요청하고, 전체가 올 때까지 차이는 버린다
+            int updates = h.Updates.Count;
+            PlaceRandomly(h, Team.Player2, seed: 4);
+            StateUpdateMessage broken = h.Update();
+            broken.SnapshotHash = "0000000000000000";
+            h.Last.Receive(broken);
+            h.Last.Receive(h.Update());
+            h.Tick();
+            Assert.Equal(updates, h.Updates.Count);
+            Assert.Single(h.Last.Sent.OfType<ResyncMessage>());
+            Assert.Single(h.Log.Warnings);
+
+            h.Last.Receive(new StateUpdateMessage { Snapshot = h.Server.GetSnapshot(h.Team), Events = new List<EventEnvelope>() });
+            h.Tick();
+            Assert.Equal(updates + 1, h.Updates.Count);
+            Assert.Equal(GamePhase.Battle, h.Updates.Last().Game.State.Phase);
+        }
+
+        [Fact]
+        public void OpponentDisconnect_ShowsSecondsLeftRoundedUp()
+        {
+            var h = new OnlineHarness();
+            h.StartMatch();
+
+            h.Last.Receive(new OpponentConnectionMessage { Connected = false, ReconnectTimeLeftMs = 19500 });
+            h.Tick();
+            Assert.Equal("상대의 연결이 끊겼습니다. 20초 동안 기다립니다", h.Notices.Last());
+
+            h.Last.Receive(new OpponentConnectionMessage { Connected = true });
+            h.Tick();
+            Assert.Equal("상대가 다시 접속했습니다", h.Notices.Last());
+        }
+
+        [Fact]
+        public void TurnTimeLeft_CountsDownWithTheClock()
+        {
+            var h = new OnlineHarness();
+            h.StartMatch();
+
+            Assert.Equal(60f, h.Client.TurnTimeLeft.Value, 3);
+            h.Advance(15f);
+            Assert.Equal(45f, h.Client.TurnTimeLeft.Value, 3);
+            h.Advance(100f);
+            Assert.Equal(0f, h.Client.TurnTimeLeft.Value);
+        }
+
+        public static IEnumerable<object[]> ConnectionErrorCodes() =>
+            typeof(ConnectionErrors).GetFields(BindingFlags.Public | BindingFlags.Static)
+                .Where(field => field.IsLiteral && field.FieldType == typeof(string))
+                .Select(field => new object[] { (string)field.GetRawConstantValue() });
+
+        [Theory]
+        [MemberData(nameof(ConnectionErrorCodes))]
+        public void EveryConnectionError_HasItsOwnText(string code)
+        {
+            var h = new OnlineHarness();
+            h.JoinRoom();
+
+            h.Last.Receive(new ErrorMessage { Code = code });
+            h.Tick();
+
+            Assert.DoesNotContain("알 수 없는 오류", h.Notices.Last());
+        }
+
+        [Theory]
+        [InlineData("192.168.100.23:5055", "ws://192.168.100.23:5055/ws")]
+        [InlineData("192.168.100.23:6000", "ws://192.168.100.23:6000/ws")]
+        [InlineData("192.168.100.23", "ws://192.168.100.23:5055/ws")]
+        [InlineData("wss://abc.trycloudflare.com/ws", "wss://abc.trycloudflare.com/ws")]
+        public void TryResolveServerUrl_UsesBaseSchemeAndPath(string address, string expected)
+        {
+            Assert.True(OnlineMatchClient.TryResolveServerUrl("ws://localhost:5055/ws", address, out string url));
+            Assert.Equal(expected, url);
+        }
+
+        [Theory]
+        [InlineData("a:b:c")]
+        [InlineData(":5055")]
+        [InlineData("host:0")]
+        [InlineData("host:70000")]
+        [InlineData("host:port")]
+        public void TryResolveServerUrl_RejectsMalformedAddresses(string address)
+        {
+            Assert.False(OnlineMatchClient.TryResolveServerUrl("ws://localhost:5055/ws", address, out _));
+        }
+
+        private static void PlaceRandomly(OnlineHarness h, Team team, long seed)
+        {
+            Assert.True(h.Server.PlaceUnits(OnlineMatch.RandomPlacement(h.Server, team, new SeededRandomSource(seed))).Success);
+        }
+    }
+}
