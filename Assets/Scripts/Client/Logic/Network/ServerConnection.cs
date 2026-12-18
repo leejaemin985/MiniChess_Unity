@@ -23,7 +23,7 @@ namespace MiniChess.Client.Network
     ///   - 에디터/PC: ClientWebSocket 으로 받기와 Ping 을 백그라운드에서 한다.
     ///   - 웹 빌드: 스레드가 없어 브라우저 WebSocket(Plugins/WebGL/WebSocketBridge.jslib)을 쓰고, Ping 과 시간 초과는 Tick 에서 본다.
     /// </summary>
-    public sealed class ServerConnection : IDisposable
+    public sealed class ServerConnection : IServerConnection
     {
         private const int ConnectTimeoutSeconds = 10;
 

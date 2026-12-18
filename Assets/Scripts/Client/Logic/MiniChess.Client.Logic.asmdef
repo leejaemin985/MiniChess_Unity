@@ -1,0 +1,17 @@
+{
+    "name": "MiniChess.Client.Logic",
+    "rootNamespace": "MiniChess.Client",
+    "references": [
+        "MiniChess.Core",
+        "MiniChess.Protocol"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

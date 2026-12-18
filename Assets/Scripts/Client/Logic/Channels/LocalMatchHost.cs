@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using MiniChess.Client.Common;
 using MiniChess.Core.Common;
 using MiniChess.Core.Controller;
 using MiniChess.Core.Data;
@@ -8,7 +9,6 @@ using MiniChess.Core.Events;
 using MiniChess.Core.Presets;
 using MiniChess.Core.Setup;
 using MiniChess.Protocol;
-using UnityEngine;
 
 namespace MiniChess.Client.Channels
 {
@@ -47,10 +47,14 @@ namespace MiniChess.Client.Channels
         /// <summary>시점 경기를 다시 만들 때 쓰는 설정. 실제 경기 규칙(테스트 규칙 포함)을 그대로 쓴다.</summary>
         private GameConfig _viewConfig;
 
-        private LocalMatchHost(GameController authority, Team? hiddenViewer)
+        /// <summary>코어 오류(경기 무효 처리)를 남길 곳.</summary>
+        private readonly IClientLog _log;
+
+        private LocalMatchHost(GameController authority, Team? hiddenViewer, IClientLog log)
         {
             Authority = authority;
             _hiddenViewer = hiddenViewer;
+            _log = log ?? throw new ArgumentNullException(nameof(log));
         }
 
         /// <summary>실제 경기(판정 전용). 명령은 여기에 실행하고, 봇도 이것을 보고 판단한다. 화면과 사람의 조회는 시점 경기(CreateView)를 쓴다.</summary>
@@ -69,9 +73,10 @@ namespace MiniChess.Client.Channels
         /// 설정대로 경기를 만든다. 배치 단계부터 시작하고, Quick Start 면 라인업을 자동 배치해 바로 Battle 로 시작한다.
         /// 설정 누락이면 GameConfigException, 배치 규칙 위반(같은 캐릭터 중복 등)이면 InvalidOperationException.
         /// </summary>
-        public static LocalMatchHost Create(LocalMatchSettings settings)
+        /// <param name="log">코어 오류(경기 무효 처리)를 남길 곳.</param>
+        public static LocalMatchHost Create(LocalMatchSettings settings, IClientLog log)
         {
-            return new LocalMatchHost(CreateGame(settings), GetHiddenViewer(settings));
+            return new LocalMatchHost(CreateGame(settings), GetHiddenViewer(settings), log);
         }
 
         /// <summary>화면에 보일 시점 경기. 숨길 팀이 있으면 그 팀 시점 스냅샷으로 다시 만들고, 없으면 실제 경기 그대로.</summary>
@@ -105,8 +110,8 @@ namespace MiniChess.Client.Channels
             }
             catch (Exception e)
             {
-                Debug.LogError($"[LocalMatchHost] 명령 처리 중 코어 오류로 경기를 무효 처리합니다: {command?.GetType().Name} ({team})");
-                Debug.LogException(e);
+                _log.Error($"[LocalMatchHost] 명령 처리 중 코어 오류로 경기를 무효 처리합니다: {command?.GetType().Name} ({team})");
+                _log.Exception(e);
                 NotifyUpdated(Authority.Abort());
                 return true;
             }

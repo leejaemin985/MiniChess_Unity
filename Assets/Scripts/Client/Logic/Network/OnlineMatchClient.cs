@@ -2,13 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using MiniChess.Client.Channels;
+using MiniChess.Client.Common;
 using MiniChess.Core.Common;
 using MiniChess.Core.Controller;
 using MiniChess.Core.Events;
 using MiniChess.Core.Snapshots;
 using MiniChess.Protocol;
 using MiniChess.Protocol.Connection;
-using UnityEngine;
 
 namespace MiniChess.Client.Network
 {
@@ -45,7 +45,10 @@ namespace MiniChess.Client.Network
         public static readonly string NicknameRule = $"닉네임은 {Nicknames.MinLength}~{Nicknames.MaxLength}자의 한글, 영문, 숫자만 쓸 수 있습니다";
 
         private readonly Func<bool> _logEnabled;
-        private ServerConnection _connection;
+        private readonly IClientLog _log;
+        private readonly Func<float> _clock;
+        private readonly Func<IServerConnection> _createConnection;
+        private IServerConnection _connection;
         private int _lastRequestId;
 
         /// <summary>접속한 로비 주소. 경기가 배정되면 이 주소 기준의 인게임 경로로 옮겨 가고, 끝나면 이 주소로 방에 돌아온다.</summary>
@@ -73,10 +76,10 @@ namespace MiniChess.Client.Network
         /// <summary>서버 결과를 기다리는 내 명령. 없으면 null.</summary>
         private CommandMessage _pendingCommand;
 
-        /// <summary>_pendingCommand 를 보낸 시각(Time.realtimeSinceStartup).</summary>
+        /// <summary>_pendingCommand 를 보낸 시각(_clock 기준).</summary>
         private float _pendingSince;
 
-        /// <summary>서버가 알려 준 턴 마감 시각(Time.realtimeSinceStartup 기준). 없으면 null.</summary>
+        /// <summary>서버가 알려 준 턴 마감 시각(_clock 기준). 없으면 null.</summary>
         private float? _turnDeadline;
 
         /// <summary>
@@ -92,13 +95,13 @@ namespace MiniChess.Client.Network
         /// <summary>서버가 연결을 닫는 오류(ConnectionErrors.ClosesConnection)를 받았다. 이때는 다시 접속하지 않는다.</summary>
         private bool _closedByServer;
 
-        /// <summary>재접속을 그만두는 시각과 다음 시도 시각(Time.realtimeSinceStartup), 시도 횟수. 재접속 중일 때만 쓴다.</summary>
+        /// <summary>재접속을 그만두는 시각과 다음 시도 시각(_clock 기준), 시도 횟수. 재접속 중일 때만 쓴다.</summary>
         private float _reconnectUntil;
         private float _nextReconnectAt;
         private int _reconnectAttempts;
 
         /// <summary>앱 복귀로 새로 접속하는 동안 남겨 둔 앞 연결. 새 연결이 좌석을 넘겨받으면(경기 상태가 오면) 버린다.</summary>
-        private ServerConnection _staleConnection;
+        private IServerConnection _staleConnection;
 
         /// <summary>경기의 두 플레이어(경기 시작 때 받음). 경기가 시작되기 전이면 비었다.</summary>
         private List<MatchPlayer> _players = new List<MatchPlayer>();
@@ -106,10 +109,16 @@ namespace MiniChess.Client.Network
         /// <summary>마지막으로 받은 경기 상태. 서버는 상태 갱신을 이것과의 차이로 보낸다(경기 시작, 다시 입장 때 전체로 다시 잡는다).</summary>
         private readonly SnapshotReceiver _snapshots = new SnapshotReceiver();
 
-        /// <param name="logEnabled">주고받는 메시지를 콘솔에 남길지(인스펙터 값을 그때그때 읽는다).</param>
-        public OnlineMatchClient(Func<bool> logEnabled)
+        /// <param name="logEnabled">주고받는 메시지를 로그에 남길지(인스펙터 값을 그때그때 읽는다).</param>
+        /// <param name="log">로그를 남길 곳.</param>
+        /// <param name="clock">지금 시각(초). 앱이 멈춰도 흐르는 시계여야 한다(Unity 는 Time.realtimeSinceStartup). 명령 결과 시간 제한, 재접속 간격, 턴 마감에 쓴다.</param>
+        /// <param name="createConnection">새 서버 연결을 만든다(Unity 는 ServerConnection, 테스트는 가짜 연결).</param>
+        public OnlineMatchClient(Func<bool> logEnabled, IClientLog log, Func<float> clock, Func<IServerConnection> createConnection)
         {
             _logEnabled = logEnabled;
+            _log = log ?? throw new ArgumentNullException(nameof(log));
+            _clock = clock ?? throw new ArgumentNullException(nameof(clock));
+            _createConnection = createConnection ?? throw new ArgumentNullException(nameof(createConnection));
         }
 
         /// <summary>서버 연결이 있는지(접속 시도와 재접속 중 포함).</summary>
@@ -151,7 +160,7 @@ namespace MiniChess.Client.Network
         /// <summary>
         /// 현재 턴(배치 단계면 배치)의 남은 시간(초). 시간이 다 되면 서버가 턴을 끝낸다(배치 단계면 무작위 배치). 제한이 없으면 null.
         /// </summary>
-        public float? TurnTimeLeft => _turnDeadline.HasValue ? Mathf.Max(0f, _turnDeadline.Value - Time.realtimeSinceStartup) : (float?)null;
+        public float? TurnTimeLeft => _turnDeadline.HasValue ? Math.Max(0f, _turnDeadline.Value - _clock()) : (float?)null;
 
         /// <summary>접속/결과 대기 여부가 바뀌었다(화면 갱신용).</summary>
         public event Action Changed;
@@ -370,7 +379,7 @@ namespace MiniChess.Client.Network
         /// <summary>다음 재접속 시도를 잡는다. 재접속 중이 아니었으면 시작하고 notice 를 띄운다.</summary>
         private void ScheduleReconnect(string notice)
         {
-            float now = Time.realtimeSinceStartup;
+            float now = _clock();
             if (!IsReconnecting)
             {
                 IsReconnecting = true;
@@ -379,17 +388,17 @@ namespace MiniChess.Client.Network
                 Notice?.Invoke(notice);
             }
 
-            _nextReconnectAt = now + ReconnectDelays[Mathf.Min(_reconnectAttempts, ReconnectDelays.Length - 1)];
+            _nextReconnectAt = now + ReconnectDelays[Math.Min(_reconnectAttempts, ReconnectDelays.Length - 1)];
             Changed?.Invoke();
         }
 
         /// <summary>재접속 중이면 때가 된 시도를 한다(연결이 없을 때 매 프레임). 그만둘 시간이 지났으면 연결이 끊긴 것으로 끝낸다.</summary>
         private void TickReconnect()
         {
-            if (!IsReconnecting || Time.realtimeSinceStartup < _nextReconnectAt)
+            if (!IsReconnecting || _clock() < _nextReconnectAt)
                 return;
 
-            if (Time.realtimeSinceStartup > _reconnectUntil)
+            if (_clock() > _reconnectUntil)
             {
                 Log("giving up reconnecting");
                 IsReconnecting = false;
@@ -410,7 +419,7 @@ namespace MiniChess.Client.Network
         /// </summary>
         private async void Open(Uri uri, ClientMessage first, string sentNotice)
         {
-            var connection = new ServerConnection();
+            IServerConnection connection = _createConnection();
             _connection = connection;
             Changed?.Invoke();
             Log($"connecting to {uri}");
@@ -428,7 +437,7 @@ namespace MiniChess.Client.Network
             catch (Exception e)
             {
                 // async void 라 여기서 잡지 않으면 예외가 Unity 로 그대로 빠져나간다.
-                Debug.LogException(e);
+                _log.Exception(e);
                 if (connection == _connection)
                     DropConnection("서버에 접속하지 못했습니다");
             }
@@ -455,7 +464,7 @@ namespace MiniChess.Client.Network
 
             command.RequestId = ++_lastRequestId;
             _pendingCommand = command;
-            _pendingSince = Time.realtimeSinceStartup;
+            _pendingSince = _clock();
             Log($"=> {MessageTypes.NameOf(command.GetType())} #{command.RequestId} ({team}, turn {command.TurnNumber})");
             _ = _connection.SendAsync(command);
             Changed?.Invoke();
@@ -465,7 +474,7 @@ namespace MiniChess.Client.Network
         /// <summary>받은 서버 메시지를 메인 스레드에서 처리한다(매 프레임). 연결이 없으면 재접속 중일 때 다음 시도만 본다.</summary>
         public void Tick()
         {
-            ServerConnection connection = _connection;
+            IServerConnection connection = _connection;
             if (connection == null)
             {
                 TickReconnect();
@@ -500,7 +509,7 @@ namespace MiniChess.Client.Network
                     case OpponentConnectionMessage opponent:
                         Notice?.Invoke(opponent.Connected
                             ? "상대가 다시 접속했습니다"
-                            : $"상대의 연결이 끊겼습니다. {Mathf.CeilToInt((opponent.ReconnectTimeLeftMs ?? 0) / 1000f)}초 동안 기다립니다");
+                            : $"상대의 연결이 끊겼습니다. {(int)Math.Ceiling((opponent.ReconnectTimeLeftMs ?? 0) / 1000.0)}초 동안 기다립니다");
                         break;
                     case ErrorMessage error:
                         // 서버는 해석할 수 없거나 받을 수 없는 명령에 결과 대신 오류를 보낸다. 기다리던 명령이 있으면 풀어 준다.
@@ -512,7 +521,7 @@ namespace MiniChess.Client.Network
                         Changed?.Invoke();
                         break;
                     case null:
-                        Debug.LogError("[OnlineMatchClient] 해석할 수 없는 서버 메시지");
+                        _log.Error("[OnlineMatchClient] 해석할 수 없는 서버 메시지");
                         break;
                 }
             }
@@ -520,7 +529,7 @@ namespace MiniChess.Client.Network
             if (connection != _connection)
                 return;
 
-            if (_pendingCommand != null && Time.realtimeSinceStartup - _pendingSince > CommandResultTimeoutSeconds)
+            if (_pendingCommand != null && _clock() - _pendingSince > CommandResultTimeoutSeconds)
             {
                 Log($"no result for #{_pendingCommand.RequestId} in {CommandResultTimeoutSeconds}s");
                 _pendingCommand = null;
@@ -560,7 +569,7 @@ namespace MiniChess.Client.Network
         /// 연결이 닫혔을 때 띄울 안내. 끝난 경기의 인게임 연결을 서버가 닫은 것이면 null.
         /// 닫히기 전에 받은 서버 오류(거절, 무효 처리의 이유)가 있으면 그것을 띄운다(안내 칸은 하나라 "끊겼습니다"를 띄우면 이유가 덮인다).
         /// </summary>
-        private string CloseNotice(ServerConnection connection)
+        private string CloseNotice(IServerConnection connection)
         {
             if (IsMatchOver && _entry != null)
                 return null;
@@ -646,7 +655,7 @@ namespace MiniChess.Client.Network
             {
                 if (resync)
                 {
-                    Debug.LogWarning("[OnlineMatchClient] 받은 상태가 서버와 어긋나 전체 상태를 다시 요청합니다");
+                    _log.Warning("[OnlineMatchClient] 받은 상태가 서버와 어긋나 전체 상태를 다시 요청합니다");
                     _ = _connection?.SendAsync(new ResyncMessage());
                 }
 
@@ -704,7 +713,7 @@ namespace MiniChess.Client.Network
 
         private void SetTurnDeadline(int? turnTimeLeftMs)
         {
-            _turnDeadline = turnTimeLeftMs.HasValue ? Time.realtimeSinceStartup + turnTimeLeftMs.Value / 1000f : (float?)null;
+            _turnDeadline = turnTimeLeftMs.HasValue ? _clock() + turnTimeLeftMs.Value / 1000f : (float?)null;
         }
 
         /// <summary>
@@ -720,7 +729,7 @@ namespace MiniChess.Client.Network
             }
             catch (Exception e)
             {
-                Debug.LogError($"[OnlineMatchClient] 서버 상태를 복원할 수 없음: {e}");
+                _log.Error($"[OnlineMatchClient] 서버 상태를 복원할 수 없음: {e}");
                 DropConnection("서버 상태를 화면에 옮기지 못했습니다. 다시 접속하세요");
                 return null;
             }
@@ -729,7 +738,7 @@ namespace MiniChess.Client.Network
         private void Log(string text)
         {
             if (_logEnabled == null || _logEnabled())
-                Debug.Log($"[Net] {text}");
+                _log.Info($"[Net] {text}");
         }
 
         /// <summary>로그용 한 줄 요약.</summary>

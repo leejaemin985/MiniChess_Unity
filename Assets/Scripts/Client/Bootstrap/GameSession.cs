@@ -305,7 +305,7 @@ namespace MiniChess.Client.Bootstrap
 
         private void Awake()
         {
-            _online = new OnlineMatchClient(() => logNetwork);
+            _online = new OnlineMatchClient(() => logNetwork, UnityClientLog.Instance, () => Time.realtimeSinceStartup, () => new ServerConnection());
             _online.Changed += () => StateChanged?.Invoke();
             _online.Notice += ReportFailure;
             _online.MatchStarted += OnOnlineMatchStarted;
@@ -515,7 +515,7 @@ namespace MiniChess.Client.Bootstrap
             LocalMatchHost host;
             try
             {
-                host = LocalMatchHost.Create(CreateLocalSettings());
+                host = LocalMatchHost.Create(CreateLocalSettings(), UnityClientLog.Instance);
             }
             catch (Exception e) when (e is GameConfigException || e is InvalidOperationException)
             {
