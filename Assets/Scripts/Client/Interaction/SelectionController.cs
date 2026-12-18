@@ -9,7 +9,6 @@ using MiniChess.Core.Common;
 using MiniChess.Core.Controller;
 using MiniChess.Core.Skills;
 using MiniChess.Core.Skills.Areas;
-using MiniChess.Core.Skills.Targeting;
 using MiniChess.Core.State;
 using UnityEngine;
 
@@ -69,7 +68,6 @@ namespace MiniChess.Client.Interaction
         private readonly List<Position> _skillTargets = new List<Position>();
         private readonly List<Position> _chosenTargets = new List<Position>();
         private int _targetCount;
-        private SkillTargeting _pendingTargeting;
         private bool _confirmSelf;
         private bool _canRotate;
         private AreaRotation _rotation;
@@ -234,7 +232,6 @@ namespace MiniChess.Client.Interaction
             _skillTargets.Clear();
             _skillTargets.AddRange(targets);
             _targetCount = skill.Definition.Targeting.TargetCount;
-            _pendingTargeting = skill.Definition.Targeting;
             _confirmSelf = skill.Definition.Targeting.IsSelfOnly;
             _canRotate = skill.CanRotate;
             _rotation = AreaRotation.R0;
@@ -832,7 +829,6 @@ namespace MiniChess.Client.Interaction
             _skillTargets.Clear();
             _chosenTargets.Clear();
             _targetCount = 0;
-            _pendingTargeting = null;
             _confirmSelf = false;
             _canRotate = false;
             _rotation = AreaRotation.R0;
@@ -913,13 +909,10 @@ namespace MiniChess.Client.Interaction
         {
             if (!IsSkillComplete || _confirmSelf)
             {
-                // 착지 칸(연속 베기)과 물러날 칸(수리검)은 대상 칸과 구분해 이동 칸 색으로 보인다.
-                bool showLanding = _pendingTargeting is ChainStrikeTargeting || _pendingTargeting is UnitThenStepTargeting;
+                // 시전자가 옮겨 갈 칸(연속 베기의 착지 칸, 수리검의 물러날 칸)은 대상 칸과 구분해 이동 칸 색으로 보인다.
+                List<Position> landings = _session.Game.GetSkillLandingCells(_selected.Id, _pendingSkillId, _chosenTargets);
                 foreach (Position target in _skillTargets)
-                {
-                    bool landing = showLanding && !TargetFilter.Enemy.Matches(_selected, _session.State.Board.GetLivingUnit(target));
-                    _boardView.Highlight(target, landing ? CellHighlight.Move : CellHighlight.SkillTarget);
-                }
+                    _boardView.Highlight(target, landings.Contains(target) ? CellHighlight.Move : CellHighlight.SkillTarget);
             }
 
             if (_confirmSelf)
