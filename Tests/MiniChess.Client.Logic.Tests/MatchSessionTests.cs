@@ -1,0 +1,227 @@
+using MiniChess.Client.Bootstrap;
+using MiniChess.Client.Channels;
+using MiniChess.Client.Network;
+using MiniChess.Client.Tests.Support;
+using MiniChess.Client.UI;
+using MiniChess.Core.Actions;
+using MiniChess.Core.Common;
+using MiniChess.Core.Controller;
+using MiniChess.Core.State;
+using MiniChess.Core.Turns;
+using MiniChess.Protocol;
+using Xunit;
+
+namespace MiniChess.Client.Tests
+{
+    /// <summary>
+    /// 경기 진행: 누가 조작하는 팀인지, 화면을 볼 팀, 배치할 팀, 명령을 누구 이름으로 어디에 보내는지, 경기 번호, 온라인 접속 준비.
+    /// 경기 방식과 팀 조작은 GameSession 처럼 함수로 넘긴다(_online, _player1, _player2).
+    /// </summary>
+    public class MatchSessionTests
+    {
+        private bool _online;
+        private PlayerControl _player1 = PlayerControl.Human;
+        private PlayerControl _player2 = PlayerControl.Human;
+        private readonly List<string> _rejected = new List<string>();
+        private readonly List<GameController> _updated = new List<GameController>();
+
+        private MatchSession Create(OnlineMatchClient online = null)
+        {
+            online ??= new OnlineMatchClient(() => false, new TestLog(), () => 0f, () => new FakeServerConnection(0f));
+            var match = new MatchSession(online, () => _online, team => team == Team.Player1 ? _player1 : _player2, new TestLog());
+            match.Rejected += _rejected.Add;
+            match.Updated += (game, events) => _updated.Add(game);
+            return match;
+        }
+
+        private MatchSession StartLocal(LocalMatchSettings settings)
+        {
+            MatchSession match = Create();
+            GameController view = match.StartLocal(settings);
+            Assert.NotNull(view);
+            match.Begin(view);
+            return match;
+        }
+
+        private static IReadOnlyList<UnitPlacement> RandomPlacement(GameController game, Team team) =>
+            OnlineMatch.RandomPlacement(game, team, new SeededRandomSource(5)).Placements;
+
+        [Fact]
+        public void HotSeat_SendsForTheTeamWhoseTurnItIs_WithTheVisibleTurnNumber()
+        {
+            MatchSession match = StartLocal(new LocalMatchSettings { QuickStart = true });
+            Team first = match.Game.State.CurrentTeam;
+
+            Assert.Equal(1, match.MatchId);
+            Assert.Same(match.Authority, match.Game); // 한 화면 교대는 실제 경기 그대로
+            Assert.True(match.IsLocallyControlled(Team.Player1));
+            Assert.True(match.IsLocallyControlled(Team.Player2));
+
+            Assert.True(match.TryEndTurn());
+            Assert.Equal(TurnSystem.GetOpponent(first), match.Game.State.CurrentTeam);
+            Assert.True(match.TryEndTurn());
+            Assert.Equal(first, match.Game.State.CurrentTeam);
+
+            Assert.Equal(2, _updated.Count);
+            Assert.Empty(_rejected);
+        }
+
+        [Fact]
+        public void HumanVsBot_ShowsTheHumanTeamsView_AndAppliesNewViews()
+        {
+            _player2 = PlayerControl.Bot;
+            MatchSession match = StartLocal(new LocalMatchSettings { QuickStart = true, Player2IsBot = true });
+
+            Assert.True(match.IsBot(Team.Player2));
+            Assert.False(match.IsLocallyControlled(Team.Player2));
+            Assert.True(match.IsLocallyControlled(Team.Player1));
+            Assert.Equal(Team.Player1, match.ViewTeam);
+            Assert.NotSame(match.Authority, match.Game);
+
+            int turn = match.Game.State.TurnNumber;
+            Assert.True(match.TryEndTurn());
+
+            // 결과는 새 시점 경기로 온다. 보이는 경기는 ApplyView 로 바꾼다
+            GameController view = Assert.Single(_updated);
+            Assert.Equal(turn, match.Game.State.TurnNumber);
+            Assert.True(match.ApplyView(view));
+            Assert.Same(view, match.Game);
+            Assert.Equal(turn + 1, match.Game.State.TurnNumber);
+            Assert.False(match.ApplyView(view));
+        }
+
+        [Theory]
+        [InlineData(PlayerControl.Human, PlayerControl.Human, Team.Player1)]
+        [InlineData(PlayerControl.Bot, PlayerControl.Human, Team.Player2)]
+        [InlineData(PlayerControl.Human, PlayerControl.Bot, Team.Player1)]
+        [InlineData(PlayerControl.Bot, PlayerControl.Bot, Team.Player1)]
+        public void ViewTeam_IsTheOnlyHumanTeam_OtherwisePlayer1(PlayerControl player1, PlayerControl player2, Team expected)
+        {
+            _player1 = player1;
+            _player2 = player2;
+
+            Assert.Equal(expected, Create().ViewTeam);
+        }
+
+        [Fact]
+        public void LocalPlacement_GoesFirstTeamThenTheOther()
+        {
+            MatchSession match = StartLocal(new LocalMatchSettings());
+            Team first = match.Game.State.Rules.Match.FirstTeam;
+            Team second = TurnSystem.GetOpponent(first);
+
+            Assert.Equal(first, match.GetPlacingTeam(match.Game.State));
+            Assert.True(match.TryPlaceUnits(first, RandomPlacement(match.Authority, first)));
+            Assert.Equal(second, match.GetPlacingTeam(match.Game.State));
+            Assert.True(match.TryPlaceUnits(second, RandomPlacement(match.Authority, second)));
+
+            Assert.Equal(GamePhase.Battle, match.Game.State.Phase);
+            Assert.Null(match.GetPlacingTeam(match.Game.State));
+        }
+
+        [Fact]
+        public void Rejection_IsReportedAsScreenText()
+        {
+            MatchSession match = StartLocal(new LocalMatchSettings());
+
+            Assert.False(match.TryEndTurn()); // 배치 단계
+
+            Assert.Equal(FailReasonText.Describe(EndTurnFailReason.NotBattlePhase), Assert.Single(_rejected));
+            Assert.Empty(_updated);
+        }
+
+        [Fact]
+        public void Commands_NeedAVisibleGame_AndClearDropsTheLocalMatch()
+        {
+            MatchSession match = Create();
+            Assert.False(match.TryEndTurn());
+
+            GameController view = match.StartLocal(new LocalMatchSettings { QuickStart = true });
+            Assert.False(match.TryEndTurn()); // 경기 화면을 열기 전
+            match.Begin(view);
+            Assert.True(match.TryEndTurn());
+
+            match.Clear();
+
+            Assert.Null(match.Game);
+            Assert.Null(match.Authority);
+            Assert.Equal(2, match.MatchId);
+            Assert.False(match.TryEndTurn());
+        }
+
+        [Fact]
+        public void Online_HasNoBots_ControlsAndViewsOnlyMyTeam_AndPlacesOnlyMyTeam()
+        {
+            _online = true;
+            _player2 = PlayerControl.Bot;
+            var h = new OnlineHarness();
+            MatchSession match = Create(h.Client);
+            h.Client.MatchStarted += (game, team) => match.Begin(game);
+
+            Assert.False(match.IsBot(Team.Player2));
+            Assert.False(match.IsLocallyControlled(Team.Player1)); // 아직 팀이 정해지지 않았다
+            Assert.False(match.IsInLobby);
+
+            h.JoinRoom();
+            Assert.True(match.IsInLobby);
+            Assert.Equal(OnlineHarness.RoomId, match.Room.RoomId);
+
+            h.Last.Receive(new GameAssignedMessage { SessionId = OnlineHarness.SessionId, SessionToken = OnlineHarness.SeatToken });
+            h.Tick();
+            Assert.True(match.IsEnteringGame);
+
+            h.Last.Receive(h.Started());
+            h.Tick();
+            Assert.False(match.IsInLobby);
+            Assert.False(match.IsEnteringGame);
+            Assert.True(match.IsLocallyControlled(Team.Player1));
+            Assert.False(match.IsLocallyControlled(Team.Player2));
+            Assert.Equal(Team.Player1, match.ViewTeam);
+            Assert.Equal("상대", match.PlayerOf(Team.Player2).Nickname);
+
+            // 온라인은 두 팀이 동시에 배치한다: 배치할 팀은 아직 배치하지 않은 내 팀뿐
+            Assert.Equal(Team.Player1, match.GetPlacingTeam(match.Game.State));
+            Assert.True(match.TryPlaceUnits(Team.Player1, RandomPlacement(h.Server, Team.Player1)));
+            var sent = Assert.IsType<PlaceUnitsMessage>(h.Last.Sent.Last());
+            Assert.Equal(match.Game.State.TurnNumber, sent.TurnNumber);
+            Assert.True(match.IsAwaitingServer);
+
+            Assert.True(h.Server.PlaceUnits(OnlineMatch.RandomPlacement(h.Server, Team.Player1, new SeededRandomSource(5))).Success);
+            h.Last.Receive(h.Update());
+            h.Tick();
+            match.ApplyView(Assert.Single(_updated));
+            Assert.False(match.Game.State.GetPlayer(Team.Player2).HasPlaced);
+            Assert.Null(match.GetPlacingTeam(match.Game.State));
+        }
+
+        [Fact]
+        public void PrepareOnline_ChecksAddressAndNickname_ThenConnectsOnceWithTheChosenRoom()
+        {
+            _online = true;
+            var h = new OnlineHarness();
+            MatchSession match = Create(h.Client);
+
+            Assert.False(match.TryPrepareOnline(OnlineHarness.LobbyUrl, "host:port", "테스터", MatchMode.Quick, null, out string error));
+            Assert.Equal(MatchSession.AddressErrorText("host:port"), error);
+            Assert.False(match.TryPrepareOnline(OnlineHarness.LobbyUrl, "10.0.0.1:6000", "a", MatchMode.Quick, null, out error));
+            Assert.Equal(OnlineMatchClient.NicknameRule, error);
+
+            Assert.True(match.TryPrepareOnline(OnlineHarness.LobbyUrl, "10.0.0.1:6000", "테스터", MatchMode.JoinRoom, "ABC123", out error));
+            Assert.Null(error);
+            Assert.Equal(MatchMode.JoinRoom, match.OnlineMatchMode);
+
+            match.ConnectLobby(OnlineHarness.LobbyUrl);
+
+            Assert.Equal(new Uri("ws://10.0.0.1:6000/ws"), h.Last.Uri);
+            var join = Assert.IsType<JoinMatchMessage>(Assert.Single(h.Last.Sent));
+            Assert.Equal(MatchMode.JoinRoom, join.Mode);
+            Assert.Equal("ABC123", join.RoomId);
+            Assert.Equal("테스터", join.Nickname);
+
+            // 방 Id 는 한 번만 쓴다: 다시 접속하려 하면 들어갈 방이 없어 접속하지 않는다
+            int connections = h.Connections.Count;
+            match.ConnectLobby(OnlineHarness.LobbyUrl);
+            Assert.Equal(connections, h.Connections.Count);
+        }
+    }
+}
