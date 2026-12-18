@@ -156,21 +156,28 @@ namespace MiniChess.Client.Visuals.Effects
         private void Tick(float frame)
         {
             Vector3 handPoint = HandPoint;
-
-            // 1) 날아간다: 쐐기 → 손.
             if (!_hit)
-            {
-                float t = Mathf.InverseLerp(launchFrame, hitFrame, frame);
-                Vector3 head = Vector3.Lerp(handPoint, HitPoint, t);
-                Vector3 flight = HitPoint - handPoint;
-                Projectile.SetPositionAndRotation(head, flight.sqrMagnitude > 1e-8f ? Quaternion.LookRotation(flight) : Projectile.rotation);
-                _points.Clear();
-                _coilPointCount = 0;
-                AddSpan(head, handPoint, flightSag * t);
-                LayLinks(1f);
-                return;
-            }
+                TickFlight(frame, handPoint);
+            else
+                TickBound(frame, handPoint);
+        }
 
+        /// <summary>1) 날아간다: 쐐기 → 손.</summary>
+        private void TickFlight(float frame, Vector3 handPoint)
+        {
+            float t = Mathf.InverseLerp(launchFrame, hitFrame, frame);
+            Vector3 head = Vector3.Lerp(handPoint, HitPoint, t);
+            Vector3 flight = HitPoint - handPoint;
+            Projectile.SetPositionAndRotation(head, flight.sqrMagnitude > 1e-8f ? Quaternion.LookRotation(flight) : Projectile.rotation);
+            _points.Clear();
+            _coilPointCount = 0;
+            AddSpan(head, handPoint, flightSag * t);
+            LayLinks(1f);
+        }
+
+        /// <summary>명중 뒤: 감기고(2), 당기고(3), 풀린다(4). 다 풀리면 끝난다.</summary>
+        private void TickBound(float frame, Vector3 handPoint)
+        {
             // 2) 감긴다: 쐐기가 나선을 따라 돌고, 사슬 길이에 여유가 생겨 처진다.
             float wrap = Mathf.Clamp01(Mathf.InverseLerp(hitFrame, wrapEndFrame, frame));
             float wrapEased = 1f - (1f - wrap) * (1f - wrap);
@@ -187,40 +194,16 @@ namespace MiniChess.Client.Visuals.Effects
             }
             else
             {
-                float pull = Mathf.Clamp01((frame - pullFrame) / pullFrames);
-                float pullEased = 1f - (1f - pull) * (1f - pull) * (1f - pull);
-                float snap = Mathf.Sin(Mathf.Clamp01((frame - pullFrame) / (pullFrames * 2f)) * Mathf.PI);
-                radius = Mathf.Lerp(coilRadius.y, pullRadius, pullEased) - pullSnap * snap;
+                radius = GetPullRadius(frame, out float pullEased);
                 coilStart = CoilPoint(0f, radius);
                 distance = Vector3.Distance(handPoint, coilStart);
                 rope = Mathf.Lerp(_slackRope, distance, pullEased);
-                if (!_pulled)
-                {
-                    _pulled = true;
-                    if (tighten != null)
-                    {
-                        tighten.transform.position = TargetCell + Vector3.up * Mathf.Lerp(coilHeight.x, coilHeight.y, 0.5f);
-                        tighten.Play(true);
-                    }
-                }
             }
 
             // 4) 풀린다.
             float fade = Mathf.Clamp01((frame - releaseFrame) / fadeFrames);
             float scale = 1f - fade * fade;
-
-            // 쐐기(감긴 끝) → 감긴 사슬 → 손 순서로 한 줄.
-            _points.Clear();
-            for (int s = 0; s <= CoilSamples; s++)
-                _points.Add(CoilPoint(wrapEased * (1f - s / (float)CoilSamples), radius));
-            _coilPointCount = _points.Count;
-            AddSpan(coilStart, handPoint, SagFor(distance, rope));
-            LayLinks(scale);
-
-            Vector3 tip = _points[0];
-            Vector3 tangent = _points[0] - _points[1];
-            Projectile.SetPositionAndRotation(tip, tangent.sqrMagnitude > 1e-8f ? Quaternion.LookRotation(tangent) : Projectile.rotation);
-            Projectile.localScale = Vector3.one * scale;
+            Vector3 tip = LayBoundChain(wrapEased, radius, coilStart, handPoint, SagFor(distance, rope), scale);
 
             if (!_wrapped && wrap >= 1f)
             {
@@ -234,6 +217,45 @@ namespace MiniChess.Client.Visuals.Effects
 
             if (fade >= 1f)
                 Stop();
+        }
+
+        /// <summary>
+        /// 3) 당기는 동안 감긴 사슬의 반지름: pullFrames 동안 pullRadius 로 조이며 한 번 튕긴다(pullSnap). pullEased 는 사슬 길이를 감아 들이는 비율.
+        /// 당기기 시작하는 순간 조임 파티클(tighten)을 한 번 재생한다.
+        /// </summary>
+        private float GetPullRadius(float frame, out float pullEased)
+        {
+            float pull = Mathf.Clamp01((frame - pullFrame) / pullFrames);
+            pullEased = 1f - (1f - pull) * (1f - pull) * (1f - pull);
+            float snap = Mathf.Sin(Mathf.Clamp01((frame - pullFrame) / (pullFrames * 2f)) * Mathf.PI);
+            if (!_pulled)
+            {
+                _pulled = true;
+                if (tighten != null)
+                {
+                    tighten.transform.position = TargetCell + Vector3.up * Mathf.Lerp(coilHeight.x, coilHeight.y, 0.5f);
+                    tighten.Play(true);
+                }
+            }
+
+            return Mathf.Lerp(coilRadius.y, pullRadius, pullEased) - pullSnap * snap;
+        }
+
+        /// <summary>쐐기(감긴 끝) → 감긴 사슬 → 손 순서로 한 줄을 깔고, 쐐기를 감긴 끝에 놓는다. 쐐기 위치를 돌려준다.</summary>
+        private Vector3 LayBoundChain(float wrapEased, float radius, Vector3 coilStart, Vector3 handPoint, float sag, float scale)
+        {
+            _points.Clear();
+            for (int s = 0; s <= CoilSamples; s++)
+                _points.Add(CoilPoint(wrapEased * (1f - s / (float)CoilSamples), radius));
+            _coilPointCount = _points.Count;
+            AddSpan(coilStart, handPoint, sag);
+            LayLinks(scale);
+
+            Vector3 tip = _points[0];
+            Vector3 tangent = _points[0] - _points[1];
+            Projectile.SetPositionAndRotation(tip, tangent.sqrMagnitude > 1e-8f ? Quaternion.LookRotation(tangent) : Projectile.rotation);
+            Projectile.localScale = Vector3.one * scale;
+            return tip;
         }
 
         /// <summary>쐐기와 고리를 숨기고 손 사슬을 다시 보인다(끝까지 재생했거나 중간에 반납될 때).</summary>

@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using MiniChess.Bot;
 using MiniChess.Client.Board;
-using MiniChess.Client.Channels;
 using MiniChess.Client.Common;
 using MiniChess.Client.Interaction;
 using MiniChess.Client.Network;
@@ -15,11 +14,8 @@ using MiniChess.Client.Visuals.Effects;
 using MiniChess.Core.Actions;
 using MiniChess.Core.Common;
 using MiniChess.Core.Controller;
-using MiniChess.Core.Data;
-using MiniChess.Core.Events;
 using MiniChess.Core.Skills.Areas;
 using MiniChess.Core.State;
-using MiniChess.Core.Turns;
 using MiniChess.Protocol;
 using UnityEngine;
 
@@ -33,8 +29,10 @@ namespace MiniChess.Client.Bootstrap
     /// Unity 를 모르는 MatchSession 이 맡는다. 여기서는 인스펙터 설정, 뷰, 맵, 연출, 앱 생명주기를 잇는다.
     /// 상대에게 숨겨진 정보(상대 덫, 포격 조준 칸)는 시점 경기에 없으므로 이 클라이언트도 알 수 없다.
     /// 결과(시점 경기 + 이벤트)는 BattlePresenter 가 연출하고, 타격 시점에 화면을 새 시점 경기로 바꾼다(ApplyView).
+    /// 부분 파일: 로컬 경기 설정 접근자는 GameSession.LocalSettings, 온라인 접속과 대기방은 GameSession.Online,
+    /// 경기 화면 열기와 결과 반영(연출 → ApplyView)은 GameSession.MatchView.
     /// </summary>
-    public class GameSession : MonoBehaviour, ISelectionHost, IPlacementHost
+    public partial class GameSession : MonoBehaviour, ISelectionHost, IPlacementHost
     {
         [Header("Players")]
         [SerializeField] private PlayerControl player1Control = PlayerControl.Human;
@@ -140,69 +138,6 @@ namespace MiniChess.Client.Bootstrap
         public PlacementDraft Placement => placement.Model;
         /// <summary>캐릭터 얼굴 등 시각 데이터. 없으면 null.</summary>
         public CharacterVisualCatalog CharacterVisuals => characterVisuals;
-
-        public float BotActionDelay => botActionDelay;
-        public int BotSeed => botSeed;
-
-        public BotDifficulty GetBotDifficulty(Team team)
-        {
-            return team == Team.Player1 ? player1BotDifficulty : player2BotDifficulty;
-        }
-
-        #region Local Match Settings
-
-        // 인게임 설정 창(LocalSettingsPanelView)이 Inspector 값을 바꾼다. 저장하지 않으므로 앱을 다시 켜면 Inspector 값으로 돌아간다.
-        // 설정 창은 경기가 없을 때(시작 화면, 경기 종료)만 열리고, 바꾼 값은 다음 로컬 경기 시작(StartLocal/StartNewGame)부터 쓰인다.
-
-        public PlayerControl GetControl(Team team)
-        {
-            return team == Team.Player1 ? player1Control : player2Control;
-        }
-
-        public void SetControl(Team team, PlayerControl control)
-        {
-            if (team == Team.Player1)
-                player1Control = control;
-            else
-                player2Control = control;
-        }
-
-        public void SetBotDifficulty(Team team, BotDifficulty difficulty)
-        {
-            if (team == Team.Player1)
-                player1BotDifficulty = difficulty;
-            else
-                player2BotDifficulty = difficulty;
-        }
-
-        /// <summary>Test Mode: 사람 팀의 이동/기본 공격/스킬이 AP 를 쓰지 않는다.</summary>
-        public bool TestFreeAp
-        {
-            get => testFreeAp;
-            set => testFreeAp = value;
-        }
-
-        /// <summary>Test Mode: 사람 팀의 기본 공격/스킬 턴당 1회 제한과 행동 종료를 무시한다.</summary>
-        public bool TestUnlimitedActions
-        {
-            get => testUnlimitedActions;
-            set => testUnlimitedActions = value;
-        }
-
-        /// <summary>Test Mode: 사람 팀의 장판 동시 설치 수 한도를 무시한다.</summary>
-        public bool TestUnlimitedZones
-        {
-            get => testUnlimitedZones;
-            set => testUnlimitedZones = value;
-        }
-
-        #endregion
-
-        /// <summary>난이도가 Custom 일 때 쓰는 팀의 탐색 설정.</summary>
-        public BotSearchConfig GetBotSearch(Team team)
-        {
-            return team == Team.Player1 ? player1BotSearch : player2BotSearch;
-        }
 
         /// <summary>서버에 접속해 대전하는 중인지.</summary>
         public bool IsOnline => online;
@@ -337,90 +272,6 @@ namespace MiniChess.Client.Bootstrap
             StatusChanged?.Invoke();
         }
 
-        /// <summary>맵 씬을 불러온 뒤: 맵을 기다리던 경기가 있으면 이제 시작한다.</summary>
-        private void OnMapLoaded(MapSceneSettings map)
-        {
-            if (map == null)
-            {
-                ReportFailure("맵을 불러오지 못했습니다");
-                return;
-            }
-
-            GameController pending = _pendingBegin;
-            _pendingBegin = null;
-            if (pending != null)
-                BeginGame(pending);
-        }
-
-        /// <summary>
-        /// 입력한 서버 주소로 접속해 온라인 경기를 시작한다. "IP:포트"(예: 192.168.100.23:5055) 또는 "IP"(포트는 serverUrl 의 것).
-        /// 경로(/ws)와 스킴은 serverUrl 을 따른다. "ws://" / "wss://" 로 시작하는 전체 주소(예: 터널 주소)는 그대로 쓴다.
-        /// mode: 빠른 입장, 방 만들기, 방 입장(roomId 의 방). nickname: 이번 접속에서 쓸 이름(Nicknames 규칙).
-        /// </summary>
-        public void StartOnline(string address, string nickname, MatchMode mode, string roomId = null)
-        {
-            // serverUrl 은 주소를 만드는 기준이라 바꾸지 않는다(바꾸면 다음 "IP:포트" 입력이 앞서 입력한 전체 주소의 스킴과 경로를 물려받는다).
-            if (!_match.TryPrepareOnline(serverUrl, address, nickname, mode, roomId, out string error))
-            {
-                ReportFailure(error);
-                return;
-            }
-
-            online = true;
-            IsModeChosen = true;
-            StartNewGame();
-        }
-
-        /// <summary>
-        /// 입력한 서버 주소(StartOnline 과 같은 형식)의 방 목록을 받아 done 에 넘긴다. 실패하면 이유를 안내하고 null 을 넘긴다.
-        /// 앞서 받던 목록은 버린다(그 done 은 불리지 않는다). 고른 방에는 StartOnline 의 방 입장으로 들어간다.
-        /// </summary>
-        public void FetchRoomList(string address, Action<RoomListResponse> done)
-        {
-            if (!ServerAddress.TryResolve(serverUrl, address, out string url))
-            {
-                ReportFailure(ServerAddress.FormatErrorText(address));
-                done(null);
-                return;
-            }
-
-            _roomList.Fetch(url, (list, error) =>
-            {
-                if (error != null)
-                    ReportFailure(error);
-                done(list);
-            });
-        }
-
-        /// <summary>받던 방 목록을 그만둔다(그 done 은 불리지 않는다).</summary>
-        public void CancelRoomList()
-        {
-            _roomList.Cancel();
-        }
-
-        /// <summary>대기방에서 나가(또는 들어가기를 그만두고) 접속 화면으로 돌아간다. 연결을 끊으면 서버가 그 자리를 비운다.</summary>
-        public void CancelOnline()
-        {
-            _match.Online.Reset();
-            StatusChanged?.Invoke();
-        }
-
-        /// <summary>대기방에서 준비하거나 준비를 푼다. 두 사람이 모두 준비하면 서버가 경기를 시작한다.</summary>
-        public void SetReady(bool ready)
-        {
-            _match.Online.SetReady(ready);
-        }
-
-        /// <summary>
-        /// 끝난 온라인 경기의 결과 화면을 닫고 대기방 화면으로 간다. 대기방 연결은 경기가 끝날 때 이미 다시 이었다(OnlineMatchClient).
-        /// 방으로 돌아가지 못했으면 접속 화면이 보인다.
-        /// </summary>
-        public void ShowRoom()
-        {
-            ClearMatchView();
-            StateChanged?.Invoke();
-        }
-
         /// <summary>서버 없이 이 화면에서 경기를 시작한다(봇/한 화면 교대).</summary>
         public void StartLocal()
         {
@@ -476,95 +327,6 @@ namespace MiniChess.Client.Bootstrap
                 BeginGame(view);
         }
 
-        /// <summary>로컬 경기 설정: 인스펙터(인게임 설정 창이 바꾼 값 포함)의 Quick Start, 조작, 테스트 모드.</summary>
-        private LocalMatchSettings CreateLocalSettings()
-        {
-            return new LocalMatchSettings
-            {
-                QuickStart = quickStart,
-                Player1Lineup = player1Lineup,
-                Player2Lineup = player2Lineup,
-                Player1IsBot = IsBot(Team.Player1),
-                Player2IsBot = IsBot(Team.Player2),
-                TestFreeAp = testFreeAp,
-                TestUnlimitedActions = testUnlimitedActions,
-                TestUnlimitedZones = testUnlimitedZones,
-            };
-        }
-
-        /// <summary>
-        /// 경기 화면을 연다. 판은 맵 씬의 칸을 쓰므로 맵이 아직 올라오지 않았으면 기다렸다가(OnMapLoaded) 시작한다.
-        /// 맵 씬이 코어 보드와 맞지 않으면(칸/벽 위치 등) 보이는 판과 판정이 어긋나므로 시작하지 않는다.
-        /// </summary>
-        private void BeginGame(GameController game)
-        {
-            if (mapLoader.Current == null)
-            {
-                _pendingBegin = game;
-                return;
-            }
-
-            if (!mapLoader.TryPrepare(game.State.Board, out BoardCoordinates coordinates))
-            {
-                ReportFailure("맵이 경기 판과 맞지 않아 시작할 수 없습니다");
-                return;
-            }
-
-            // 이전 경기의 유닛을 계속 붙잡고 있지 않도록 먼저 해제한다. 이전 경기의 남은 연출도 버린다.
-            Selection.Deselect();
-            presenter.Clear();
-
-            _match.Begin(game);
-            Coordinates = coordinates;
-
-            boardView.Build(State.Board, Coordinates, mapLoader.Current);
-            boardView.SyncEffects(State.Board);
-            boardView.SyncStrikes(State);
-            _effectCasters.Clear();
-            fieldEffectsView.Build(Coordinates);
-            fieldEffectsView.Sync(State);
-            tokensView.Build(Coordinates);
-            tokensView.Sync(State);
-            // 몸체는 자기 시작 구역에서 상대 쪽(보드 중심 방향)을 본다 = 그 팀 화면의 카메라 방향.
-            unitsView.Build(State, Coordinates, characterVisuals, GetViewYaw);
-            attackEffectsView.Build(Coordinates);
-            skillEffectsView.Build(Coordinates);
-            presenter.Build(Coordinates);
-            CameraSettings cameraSettings = gameOptions.Camera;
-            cameraRig.Frame(Coordinates, cameraSettings, cameraSettings.FaceLocalTeam ? GetViewYaw(_match.ViewTeam) : 0f);
-            cameraInput.Initialize(cameraRig, cameraSettings, boardInput);
-            boardInput.Initialize(cameraRig.Camera, Coordinates, unitsView);
-
-            StateChanged?.Invoke();
-        }
-
-        /// <summary>
-        /// team 의 시작 구역 쪽에서 보드 중심을 바라보는 카메라 yaw(도, 90 단위). 내 진영이 화면 아래쪽에 오게 한다.
-        /// 시작 구역이 없거나 보드 중심에 있으면 Player1 0, Player2 180.
-        /// </summary>
-        private float GetViewYaw(Team team)
-        {
-            float fallback = team == Team.Player1 ? 0f : 180f;
-
-            IReadOnlyList<Position> spawns = Game.GetPlacementCells(team);
-            if (spawns == null || spawns.Count == 0)
-                return fallback;
-
-            Vector3 spawnCenter = Vector3.zero;
-            foreach (Position position in spawns)
-                spawnCenter += Coordinates.ToWorld(position);
-            spawnCenter /= spawns.Count;
-
-            // 카메라는 시작 구역 쪽에 서서 보드 중심을 본다 → 바라보는 방향은 (중심 - 시작 구역).
-            Vector3 forward = Coordinates.Center - spawnCenter;
-            forward.y = 0f;
-            if (forward.sqrMagnitude < 0.0001f)
-                return fallback;
-
-            float yaw = Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;
-            return Mathf.Round(yaw / 90f) * 90f;
-        }
-
         /// <summary>행동과 무관한 안내(예: 스킬 지정 불가)를 거부 메시지와 같은 경로로 띄운다.</summary>
         public void ReportFailure(string message)
         {
@@ -597,78 +359,6 @@ namespace MiniChess.Client.Bootstrap
 
         /// <summary>봇이 고른 행동을 사람 입력과 같은 경로(뷰 동기화 포함)로 요청한다. 요청 팀은 행동의 팀이다.</summary>
         public bool TryBotAction(BotAction action) => _match.TrySubmitBotAction(action);
-
-        /// <summary>
-        /// 진행 쪽이 명령 결과(시점 경기 + 그 시점에서 보이는 이벤트)를 알렸다. 연출을 먼저 하고, 타격 시점에 화면을 새 시점 경기로 바꾼다.
-        /// 연출이 먼저: 타격 이펙트 위치를 유닛 뷰에서 읽으므로, Rebind 가 죽은 유닛의 뷰를 지우기 전에 재생한다.
-        /// 맵을 기다리는 중이면 화면은 아직 없으므로 기다리는 경기만 최신 상태로 바꾼다(연출할 화면이 없어 이벤트는 넘긴다).
-        /// </summary>
-        private void OnMatchUpdated(GameController view, IReadOnlyList<GameEvent> events)
-        {
-            if (Game == null)
-            {
-                if (_pendingBegin != null)
-                    _pendingBegin = view;
-                return;
-            }
-
-            presenter.Present(events, () => ApplyView(view));
-        }
-
-        /// <summary>
-        /// 화면을 시점 경기로 맞춘다. 새로 만든 시점 경기(온라인, 로컬 숨김 경기)면 같은 Id 의 유닛 뷰를 새 유닛에 다시 잇고
-        /// (새 상태에 없는 유닛의 뷰는 지운다), 실제 경기 그대로(로컬 교대/봇끼리)면 이미 바뀐 상태를 다시 그리기만 한다.
-        /// </summary>
-        private void ApplyView(GameController view)
-        {
-            if (_match.ApplyView(view))
-                unitsView.Rebind(State);
-
-            unitsView.Sync();
-            boardView.SyncEffects(State.Board);
-            boardView.SyncStrikes(State);
-            fieldEffectsView.Sync(State);
-            tokensView.Sync(State);
-            StateChanged?.Invoke();
-        }
-
-        #endregion
-
-        #region Online
-
-        /// <summary>서버에 접속해 고른 방식대로 대기방에 들어간다. 이전 경기 화면과 로컬 경기는 버린다.</summary>
-        private void Connect()
-        {
-            _match.Online.Reset();
-            ClearMatchView();
-            StateChanged?.Invoke();
-            _match.ConnectLobby(serverUrl);
-        }
-
-        /// <summary>보이던 경기 화면(온라인 경기, 로컬 경기)과 기다리던 경기 시작을 버린다.</summary>
-        private void ClearMatchView()
-        {
-            _pendingBegin = null;
-            Selection.Deselect();
-            // 남은 연출이 끝나며 이전 경기 화면을 다시 걸지 않게(ApplyView) 버린다.
-            presenter.Clear();
-            _match.Clear();
-        }
-
-        private void OnOnlineMatchStarted(GameController game, Team team)
-        {
-            BeginGame(game);
-            string opponent = _match.Online.PlayerOf(TurnSystem.GetOpponent(team))?.Nickname ?? "상대";
-            ReportFailure($"경기 시작: {opponent} 님과 대전 ({TeamText.Name(team)})");
-        }
-
-        /// <summary>서버 연결이 끊겼다. 경기가 끝나 닫힌 것이면 안내(message) 없이 화면만 갱신한다.</summary>
-        private void OnOnlineClosed(string message)
-        {
-            if (message != null)
-                ReportFailure(message);
-            StatusChanged?.Invoke();
-        }
 
         #endregion
 

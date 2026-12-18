@@ -34,64 +34,68 @@ namespace MiniChess.Client.Presentation
         /// </summary>
         private void PlayEvents(Playback playback)
         {
-            IReadOnlyList<GameEvent> events = playback.Events;
             // 덫에 걸리는 이동은 PlayActionStart 가 이동 연출을 먼저 시작했다(StartTrapMove).
             if (!playback.MovesStarted)
                 PlayMoves(playback);
-            for (int i = 0; i < events.Count; i++)
+            for (int i = 0; i < playback.Events.Count; i++)
+                PlayEvent(playback, i);
+        }
+
+        /// <summary>이벤트 목록의 index 번째 이벤트 하나를 연출한다(PlayEvents 설명 참고).</summary>
+        private void PlayEvent(Playback playback, int index)
+        {
+            IReadOnlyList<GameEvent> events = playback.Events;
+            switch (events[index])
             {
-                switch (events[i])
-                {
-                    case UnitAttackedEvent attacked:
-                        // 공격 모션과 아이콘은 PlayActionStart 가 타격 시점보다 먼저 시작했다.
-                        _attackEffects.PlayOnUnit(GetBasicAttackEffect(attacked.AttackerId), attacked.AttackerId, attacked.TargetId);
-                        break;
-                    case ObstacleHitEvent hit:
-                        _attackEffects.PlayOnCell(GetBasicAttackEffect(hit.AttackerId), hit.AttackerId, hit.Position);
-                        break;
-                    case ObstacleDamagedEvent obstacleDamaged:
-                        _fieldEffects.PlayReaction(obstacleDamaged.Position, CellEffectLayer.Obstacle);
-                        if (_board.GetObstacleDamageAnchor(obstacleDamaged.Position) is Vector3 anchor)
-                            _damageNumbers.Play(obstacleDamaged, anchor);
-                        break;
-                    case SkillUsedEvent used:
-                        PlaySkill(playback, playback.Casts[used]);
-                        break;
-                    case CellEffectTriggeredEvent triggered when triggered.OwnerTeam.HasValue:
-                        PlayTrapTrigger(events, triggered);
-                        break;
-                    case CellEffectRemovedEvent removed when removed.Reason == CellEffectRemoveReason.Disarmed && removed.OwnerTeam.HasValue:
-                        _board.RevealTrap(removed.Position, removed.OwnerTeam.Value);
-                        break;
-                    case StatusAppliedEvent applied when !applied.Refreshed:
-                        _statusEffects.PlayApplied(applied.Status.StatusId, applied.TargetId);
-                        break;
-                    case StatusRemovedEvent removed when removed.Reason != StatusRemoveReason.Replaced:
-                        _statusEffects.PlayRemoved(removed.StatusId, removed.TargetId);
-                        break;
-                    case UnitDamagedEvent damaged when playback.DeferredDamage.Contains(damaged):
-                        // 연속 베기: PlayActionStart 가 대상을 지나는 시점에 이미 띄웠다.
-                        break;
-                    case UnitDamagedEvent damaged:
-                        _damageNumbers.Play(damaged);
-                        if (damaged.Type == DamageType.Redirected)
-                            PlayGuardReaction(damaged, ActionEvents.FindGuardedDamage(events, i));
-                        break;
-                    case UnitSummonedEvent summoned when summoned.Summon.Position.HasValue:
-                        _skillEffects.PlaySummon(summoned.OwnerId, summoned.Summon.Position.Value);
-                        _units.ExpectSummon(summoned.Summon.Id);
-                        break;
-                    case UnitDiedEvent died:
-                        _skillEffects.PlayVanish(died.UnitId);
-                        break;
-                    case StrikeLandedEvent landed when playback.LandedStrikes.Contains(landed):
-                        // 조준 칸 공개와 착탄 이펙트는 PlayActionStart 가 터지는 시점보다 먼저 시작했다.
-                        break;
-                    case StrikeLandedEvent landed:
-                        _board.RevealStrike(landed.Strike.Cells, landed.Strike.SourceTeam);
-                        _skillEffects.PlayStrike(landed.Strike.SourceId, landed.Strike.SkillId, landed.Strike.Cells);
-                        break;
-                }
+                case UnitAttackedEvent attacked:
+                    // 공격 모션과 아이콘은 PlayActionStart 가 타격 시점보다 먼저 시작했다.
+                    _attackEffects.PlayOnUnit(GetBasicAttackEffect(attacked.AttackerId), attacked.AttackerId, attacked.TargetId);
+                    break;
+                case ObstacleHitEvent hit:
+                    _attackEffects.PlayOnCell(GetBasicAttackEffect(hit.AttackerId), hit.AttackerId, hit.Position);
+                    break;
+                case ObstacleDamagedEvent obstacleDamaged:
+                    _fieldEffects.PlayReaction(obstacleDamaged.Position, CellEffectLayer.Obstacle);
+                    if (_board.GetObstacleDamageAnchor(obstacleDamaged.Position) is Vector3 anchor)
+                        _damageNumbers.Play(obstacleDamaged, anchor);
+                    break;
+                case SkillUsedEvent used:
+                    PlaySkill(playback, playback.Casts[used]);
+                    break;
+                case CellEffectTriggeredEvent triggered when triggered.OwnerTeam.HasValue:
+                    PlayTrapTrigger(events, triggered);
+                    break;
+                case CellEffectRemovedEvent removed when removed.Reason == CellEffectRemoveReason.Disarmed && removed.OwnerTeam.HasValue:
+                    _board.RevealTrap(removed.Position, removed.OwnerTeam.Value);
+                    break;
+                case StatusAppliedEvent applied when !applied.Refreshed:
+                    _statusEffects.PlayApplied(applied.Status.StatusId, applied.TargetId);
+                    break;
+                case StatusRemovedEvent removed when removed.Reason != StatusRemoveReason.Replaced:
+                    _statusEffects.PlayRemoved(removed.StatusId, removed.TargetId);
+                    break;
+                case UnitDamagedEvent damaged when playback.DeferredDamage.Contains(damaged):
+                    // 연속 베기: PlayActionStart 가 대상을 지나는 시점에 이미 띄웠다.
+                    break;
+                case UnitDamagedEvent damaged:
+                    _damageNumbers.Play(damaged);
+                    if (damaged.Type == DamageType.Redirected)
+                        PlayGuardReaction(damaged, ActionEvents.FindGuardedDamage(events, index));
+                    break;
+                case UnitSummonedEvent summoned when summoned.Summon.Position.HasValue:
+                    _skillEffects.PlaySummon(summoned.OwnerId, summoned.Summon.Position.Value);
+                    _units.ExpectSummon(summoned.Summon.Id);
+                    break;
+                case UnitDiedEvent died:
+                    _skillEffects.PlayVanish(died.UnitId);
+                    break;
+                case StrikeLandedEvent landed when playback.LandedStrikes.Contains(landed):
+                    // 조준 칸 공개와 착탄 이펙트는 PlayActionStart 가 터지는 시점보다 먼저 시작했다.
+                    break;
+                case StrikeLandedEvent landed:
+                    _board.RevealStrike(landed.Strike.Cells, landed.Strike.SourceTeam);
+                    _skillEffects.PlayStrike(landed.Strike.SourceId, landed.Strike.SkillId, landed.Strike.Cells);
+                    break;
             }
         }
 

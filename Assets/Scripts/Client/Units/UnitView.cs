@@ -1,4 +1,3 @@
-using System.Collections;
 using MiniChess.Client.Common;
 using MiniChess.Client.Visuals;
 using MiniChess.Core.State;
@@ -16,6 +15,7 @@ namespace MiniChess.Client.Units
     /// 상태 표시 데이터에 몸체 머티리얼이 있는 상태(봉인 등)에 걸려 있으면 몸체 머티리얼을 그것으로 바꾼다.
     /// 몸체 말고 유닛에 붙는 표시(발밑 고리, 실드 막, 얼굴, HP 바, 상태 아이콘, 행동 아이콘, 분신 오라)는 한 묶음(Decor) 아래에 두어 한꺼번에 숨길 수 있다.
     /// 이동 연출(칸을 차례로 지나기, 대시 이동)은 UnitView.Move, 관문 이동(가라앉았다 솟기, 실 관문 걷기)은 UnitView.Portal 부분 파일에 있다.
+    /// 몸 돌리기는 UnitView.Turn, 행동 아이콘은 UnitView.Icon, 탭 판정(몸통 원기둥, 얼굴 구)은 UnitView.Pick.
     /// </summary>
     public partial class UnitView : MonoBehaviour
     {
@@ -28,20 +28,9 @@ namespace MiniChess.Client.Units
         private const float FaceFrame = 0.05f;
         /// <summary>캡슐 꼭대기와 얼굴 사이, 얼굴과 HP 바 사이 간격.</summary>
         private const float FaceGap = 0.08f;
-        /// <summary>
-        /// 탭으로 유닛을 고르는 몸통 원기둥의 반지름(월드 단위). 실제 캐릭터 실루엣에 맞춰 가늘게 잡는다
-        /// (두꺼우면 비스듬한 시점에서 뒤 칸을 많이 가린다).
-        /// </summary>
-        private const float PickRadius = 0.25f;
         /// <summary>머리 위 HP 바 크기(월드 단위).</summary>
         private const float HpBarWidth = 0.42f;
         private const float HpBarHeight = 0.06f;
-        /// <summary>행동 아이콘 한 변 길이(월드 단위)와 등장/사라짐 시간.</summary>
-        private const float IconSize = 0.55f;
-        private const float IconPopTime = 0.12f;
-        private const float IconFadeTime = 0.15f;
-        /// <summary>몸체가 새 방향으로 도는 시간(초). 짧은 쪽으로 감속하며 돈다.</summary>
-        private const float TurnTime = 0.15f;
         /// <summary>발밑 팀 색 고리(Resources, MiniChess/GlowMarker)와 지름(월드).</summary>
         private const string TeamRingPath = "Materials/TeamRing";
         private const float TeamRingSize = 0.8f;
@@ -63,15 +52,6 @@ namespace MiniChess.Client.Units
         private StatusBadgeRow _statuses;
         /// <summary>머리 위 표시(HP 바 → 상태 아이콘 줄)가 시작되는 높이(얼굴 위).</summary>
         private float _overheadHeight;
-        /// <summary>탭 판정: 몸통 원기둥 높이(몸 꼭대기), 머리 위 얼굴 구의 중심 높이와 반지름(얼굴이 없으면 반지름 0).</summary>
-        private float _pickBodyTop;
-        private float _pickFaceHeight;
-        private float _pickFaceRadius;
-        private Transform _iconRoot;
-        private SpriteRenderer _icon;
-        private Coroutine _iconRoutine;
-        /// <summary>행동 아이콘을 띄울 높이(얼굴 중심, 얼굴이 없으면 캡슐 위).</summary>
-        private float _iconHeight;
         private Color _teamColor;
         private Color _actedColor;
         private Renderer _ring;
@@ -85,14 +65,6 @@ namespace MiniChess.Client.Units
         /// (덫에 걸리는 이동은 덫 칸에 닿을 때까지 Sync 를 미룬다) 연출이 끝나면 경로 끝에 둔다.
         /// </summary>
         private bool _targetSyncedDuringMove;
-        /// <summary>몸체 모델의 원래 회전(프리팹). 방향(yaw)은 그 위에 곱한다.</summary>
-        private Quaternion _bodyBaseRotation;
-        /// <summary>몸체가 보는 방향(도, 0 = +z)과 도는 중인 구간(시작 → 목표, 시작 시각).</summary>
-        private float _yaw;
-        private float _turnFrom;
-        private float _turnTo;
-        private float _turnStart;
-        private bool _turning;
 
         public Unit Unit { get; private set; }
 
@@ -175,58 +147,6 @@ namespace MiniChess.Client.Units
                 Instantiate(visual.SummonAura, _decor, false).name = "Summon Aura";
             if (_face != null)
                 _face.SetImageColor(SummonFaceTint);
-        }
-
-        /// <summary>
-        /// 화면 탭의 레이가 이 유닛에 맞는지. 맞으면 레이 위 거리.
-        /// 판정은 실제 몸(발밑부터 몸 꼭대기까지의 가는 세로 원기둥)과 머리 위 얼굴(작은 구)만이다. 그 사이 간격, HP 바, 상태 아이콘은 판정이 없다.
-        /// 콜라이더 없이 계산하므로 비스듬한 시점에서 상반신/얼굴을 눌러도 그 뒤 칸이 아니라 이 유닛을 고른다. 숨긴 유닛은 맞지 않는다.
-        /// </summary>
-        public bool TryPick(Ray ray, out float distance)
-        {
-            distance = float.PositiveInfinity;
-            if (!gameObject.activeInHierarchy)
-                return false;
-
-            Vector3 foot = transform.position;
-            if (_pickFaceRadius > 0f)
-            {
-                // 얼굴 구: 레이 위에서 구 중심에 가장 가까운 점이 반지름 안이면 맞음(앞쪽 교차 거리).
-                Vector3 toFace = foot + Vector3.up * _pickFaceHeight - ray.origin;
-                float along = Vector3.Dot(toFace, ray.direction);
-                float squared = toFace.sqrMagnitude - along * along;
-                float radius = _pickFaceRadius * _pickFaceRadius;
-                if (along >= 0f && squared <= radius)
-                    distance = along - Mathf.Sqrt(radius - squared);
-            }
-
-            float top = foot.y + _pickBodyTop;
-            Vector2 origin = new Vector2(ray.origin.x - foot.x, ray.origin.z - foot.z);
-            Vector2 direction = new Vector2(ray.direction.x, ray.direction.z);
-
-            // 옆면: 수평으로 축에서 PickRadius 거리가 되는 지점 중 앞쪽, 그 높이가 몸통 안이면 맞음.
-            float a = Vector2.Dot(direction, direction);
-            float b = 2f * Vector2.Dot(origin, direction);
-            float c = Vector2.Dot(origin, origin) - PickRadius * PickRadius;
-            float discriminant = b * b - 4f * a * c;
-            if (a > 1e-6f && discriminant >= 0f)
-            {
-                float enter = (-b - Mathf.Sqrt(discriminant)) / (2f * a);
-                float y = ray.origin.y + ray.direction.y * enter;
-                if (enter >= 0f && enter < distance && y >= foot.y && y <= top)
-                    distance = enter;
-            }
-
-            // 윗면: 위에서 내려다보면 몸 꼭대기 원판으로 들어온다.
-            if (Mathf.Abs(ray.direction.y) > 1e-6f)
-            {
-                float enter = (top - ray.origin.y) / ray.direction.y;
-                Vector2 hit = origin + direction * enter;
-                if (enter >= 0f && enter < distance && hit.sqrMagnitude <= PickRadius * PickRadius)
-                    distance = enter;
-            }
-
-            return !float.IsPositiveInfinity(distance);
         }
 
         /// <summary>몸체가 delay 초 뒤 duration 초 동안 바닥에서 솟아오르며 형체를 갖춘다(소환 연출).</summary>
@@ -331,48 +251,6 @@ namespace MiniChess.Client.Units
             _statuses.transform.localPosition = Vector3.up * (_overheadHeight + _hpBar.Height + FaceGap * 0.5f + _statuses.BadgeSize * 0.5f);
         }
 
-        /// <summary>
-        /// 몸체를 worldPoint(대상 칸 중심 등) 쪽으로 돌린다(TurnTime 동안 짧은 쪽으로 감속). 돈 방향은 다음에 돌 때까지 유지한다.
-        /// 거의 같은 자리(자기 칸)면 돌지 않는다.
-        /// </summary>
-        public void FaceTowards(Vector3 worldPoint)
-        {
-            TurnToDirection(transform.InverseTransformDirection(worldPoint - transform.position));
-        }
-
-        /// <summary>localDirection(이 오브젝트 기준, 수평 성분만 씀) 쪽으로 돌기 시작한다. 길이가 거의 0 이면 무시.</summary>
-        private void TurnToDirection(Vector3 localDirection)
-        {
-            localDirection.y = 0f;
-            if (localDirection.sqrMagnitude < 0.0001f)
-                return;
-
-            float target = Mathf.Atan2(localDirection.x, localDirection.z) * Mathf.Rad2Deg;
-            _turnFrom = _yaw;
-            _turnTo = _yaw + Mathf.DeltaAngle(_yaw, target);
-            _turnStart = Time.time;
-            _turning = true;
-        }
-
-        private void UpdateTurn()
-        {
-            if (!_turning)
-                return;
-
-            float t = Mathf.Clamp01((Time.time - _turnStart) / TurnTime);
-            ApplyYaw(Mathf.Lerp(_turnFrom, _turnTo, 1f - (1f - t) * (1f - t)));
-            if (t >= 1f)
-                _turning = false;
-        }
-
-        private void ApplyYaw(float yaw)
-        {
-            _yaw = yaw;
-            _body.transform.localRotation = Quaternion.Euler(0f, yaw, 0f) * _bodyBaseRotation;
-            if (_portalCopy != null)
-                _portalCopy.transform.localRotation = _body.transform.localRotation;
-        }
-
         /// <summary>몸체가 쥔 무기의 궤적(WeaponTrail)을 seconds 초 동안 끄고 남은 궤적을 지운다(돌진 등 몸 전체가 빠르게 움직일 때).</summary>
         public void SuppressWeaponTrails(float seconds)
         {
@@ -435,63 +313,6 @@ namespace MiniChess.Client.Units
         public float GetActionLength(UnitAction action)
         {
             return _body.GetActionLength(action);
-        }
-
-        /// <summary>
-        /// 행동 아이콘(기본 공격 등)을 얼굴 위에 duration 초 동안 띄운다. 커지며 나타나고 끝에 흐려진다.
-        /// 이미 떠 있으면 처음부터 다시 보여준다.
-        /// </summary>
-        public void ShowActionIcon(Sprite icon, float duration)
-        {
-            if (icon == null || !gameObject.activeInHierarchy)
-                return;
-
-            if (_icon == null)
-                CreateIcon();
-
-            _icon.sprite = icon;
-            float width = icon.bounds.size.x;
-            _icon.transform.localScale = Vector3.one * (width > 0f ? IconSize / width : IconSize);
-
-            if (_iconRoutine != null)
-                StopCoroutine(_iconRoutine);
-            _iconRoutine = StartCoroutine(IconRoutine(duration));
-        }
-
-        private IEnumerator IconRoutine(float duration)
-        {
-            _iconRoot.gameObject.SetActive(true);
-
-            for (float t = 0f; t < duration; t += Time.deltaTime)
-            {
-                float pop = Mathf.Clamp01(t / IconPopTime);
-                _iconRoot.localScale = Vector3.one * Mathf.Lerp(0.5f, 1f, 1f - (1f - pop) * (1f - pop));
-
-                float remaining = duration - t;
-                _icon.color = new Color(1f, 1f, 1f, remaining < IconFadeTime ? remaining / IconFadeTime : 1f);
-                yield return null;
-            }
-
-            _iconRoot.gameObject.SetActive(false);
-            _iconRoutine = null;
-        }
-
-        private void CreateIcon()
-        {
-            var root = new GameObject("ActionIcon");
-            root.transform.SetParent(_decor, false);
-            root.transform.localPosition = Vector3.up * _iconHeight;
-            root.AddComponent<Billboard>();
-            _iconRoot = root.transform;
-
-            var image = new GameObject("Icon");
-            image.transform.SetParent(_iconRoot, false);
-            // 얼굴보다 카메라 쪽으로 살짝 앞에, 정렬 순서도 위로 둔다.
-            image.transform.localPosition = new Vector3(0f, 0f, -0.05f);
-            _icon = image.AddComponent<SpriteRenderer>();
-            _icon.sortingOrder = 10;
-
-            root.SetActive(false);
         }
 
         /// <summary>

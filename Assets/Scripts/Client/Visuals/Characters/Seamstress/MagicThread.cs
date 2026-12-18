@@ -18,10 +18,12 @@ namespace MiniChess.Client.Visuals
     ///   - startAnchor 가 바뀌면(실행 중에 바늘귀를 찾아 넣는 경우 등) 새 바늘귀에서 실을 다시 놓는다.
     ///   - 관문 통과(UnitView.BeginPortalWalk): 사본 몸체의 실은 CopyFrom 으로 같은 상태를 가져오고, 순간이동한 실은 Shift 로 통째로 옮긴다(끌려가지 않게).
     /// 바늘 위치를 덮어쓰는 NeedleFlight 등이 끝난 뒤의 바늘귀를 읽도록 늦게 돈다. 점은 월드 좌표라 실 오브젝트는 몸체 어디에 두어도 된다.
+    /// 부분 파일: 바늘이 지나간 흐름 기록과 따라가기는 MagicThread.Flow, 바늘귀가 지나간 길 따라가기는 MagicThread.Trail,
+    /// 공격 궤적(WhipPoint) 곡선은 MagicThread.Path.
     /// </summary>
     [RequireComponent(typeof(LineRenderer))]
     [DefaultExecutionOrder(1000)]
-    public sealed class MagicThread : MonoBehaviour
+    public sealed partial class MagicThread : MonoBehaviour
     {
         public Transform startAnchor;
         public Transform endAnchor;
@@ -223,15 +225,31 @@ namespace MiniChess.Client.Visuals
                 Build();
 
             float dt = Mathf.Min(Time.deltaTime, 1f / 30f);
+            Advance(dt);
+            Integrate(dt);
+            ApplyFlow(dt);
+            ApplyTrail();
+            SolveLength();
+            Render();
+        }
+
+        /// <summary>시간과 흐름 프레임을 진행하고, 흐름/지나간 길 따라가기의 비중을 바꾼다. 지나간 길은 따라가는 동안 기록하고, 다 사라지면 비운다.</summary>
+        private void Advance(float dt)
+        {
             _time += dt;
             _frame = Mathf.Repeat(_frame + dt * 30f, loopFrames);
             float fadeStep = flowFadeTime > 0f ? dt / flowFadeTime : 1f;
             _flowWeight = Mathf.MoveTowards(_flowWeight, _trailing ? 0f : 1f, fadeStep);
-            _trailWeight = _trailing ? 1f : Mathf.MoveTowards(_trailWeight, 0f, fadeStep);            if (_trailing)
+            _trailWeight = _trailing ? 1f : Mathf.MoveTowards(_trailWeight, 0f, fadeStep);
+            if (_trailing)
                 RecordTrail();
             else if (_trailWeight <= 0f)
                 _trail.Clear();
+        }
 
+        /// <summary>손 이동을 실에 옮기고, 점마다 감쇠, 중력, 끝으로 갈수록 커지는 떠돌기로 한 걸음 움직인다(Verlet).</summary>
+        private void Integrate(float dt)
+        {
             // 손 이동의 일부를 실 전체에 그대로 옮긴다(속도로 남기지 않게 이전 위치도 같이). 나머지만 출렁임이 된다.
             Vector3 carry = (startAnchor.position - _nodes[0]) * follow;
             for (int i = 1; i < nodeCount; i++)
@@ -252,10 +270,11 @@ namespace MiniChess.Client.Visuals
                 _prev[i] = _nodes[i];
                 _nodes[i] += velocity + (gravity + wander) * (dt * dt);
             }
+        }
 
-            ApplyFlow(dt);
-            ApplyTrail();
-
+        /// <summary>점 사이가 실 간격보다 벌어진 곳만 당겨 맞춘다(밀리면 느슨해진다). 시작 점은 손에, 끝 점은 endAnchor 가 있으면 거기에 고정한다.</summary>
+        private void SolveLength()
+        {
             for (int k = 0; k < iterations; k++)
             {
                 _nodes[0] = startAnchor.position;
@@ -279,200 +298,6 @@ namespace MiniChess.Client.Visuals
                 }
             }
             _prev[0] = _nodes[0];
-
-            Render();
-        }
-
-        /// <summary>
-        /// 궤적이 있으면 점들을 손에서 궤적 방향으로 곧게 뻗은 선 쪽으로 끌어당긴다(ChainWeapon 의 채찍과 같은 방식).
-        /// 지금 손 위치와 궤적 방향을 기록하고, 점 i 는 tipLag × (i 의 비율) 프레임 전 기록의 손 위치에서 그때 방향으로 뻗은 선 위 자리로 끌려간다.
-        /// 기록은 월드 좌표라 그 뒤의 몸 이동/회전이 반영되지 않아, 끝으로 갈수록 몸 움직임에 뒤처진다. 끌어당기는 힘도 tipFreedom 만큼 줄인다.
-        /// 위치를 직접 옮기므로 Verlet 속도로 남아 관성이 생긴다. 끌어당기는 힘에 흐느적거리기 세기(_flowWeight, SetTrailing 동안 0)를 곱한다.
-        /// 다시 켜질 때 처음엔 약하게 시작하도록(SmoothStep) 곱해서, 바늘이 돌아온 뒤 실이 한 번에 휙 돌지 않게 한다.
-        /// </summary>
-        private void ApplyFlow(float dt)
-        {
-            if (CollectPath() < 2)
-                return;
-
-            Vector3 anchor = startAnchor.position;
-            Vector3 dir = EvaluatePath(_frame) - anchor;
-            if (dir.sqrMagnitude < 1e-6f)
-                return;
-            dir.Normalize();
-            RecordFlow(anchor, dir, dt);
-
-            float strength = pull * Mathf.SmoothStep(0f, 1f, _flowWeight);
-            if (strength <= 0f)
-                return;
-
-            int last = endAnchor != null ? nodeCount - 1 : nodeCount;
-            for (int i = 1; i < last; i++)
-            {
-                float t = i / (float)(nodeCount - 1);
-                SampleFlow(tipLag * t, anchor, dir, out Vector3 pastAnchor, out Vector3 pastDir);
-                Vector3 target = pastAnchor + pastDir * (_spacing * i);
-                _nodes[i] = Vector3.Lerp(_nodes[i], target, strength * (1f - tipFreedom * t));
-            }
-        }
-
-        /// <summary>
-        /// 30fps 프레임마다 손 위치와 궤적 방향을 기록한다(tipLag 프레임 + 여유만큼만 남긴다).
-        /// 바늘이 나는 동안(SetTrailing)은 기록을 비워, 날아간 길이 흐느적거림 목표로 남지 않게 한다. 다시 켜지면 그때부터 쌓는다.
-        /// </summary>
-        private void RecordFlow(Vector3 anchor, Vector3 dir, float dt)
-        {
-            int capacity = Mathf.CeilToInt(tipLag) + 2;
-            if (_flowAnchors == null || _flowAnchors.Length != capacity)
-            {
-                _flowAnchors = new Vector3[capacity];
-                _flowDirs = new Vector3[capacity];
-                _flowCount = 0;
-            }
-
-            if (_trailing)
-            {
-                _flowCount = 0;
-                _flowSinceSample = 0f;
-                return;
-            }
-
-            if (_flowCount == 0)
-            {
-                PushFlow(anchor, dir);
-                _flowSinceSample = 0f;
-                return;
-            }
-
-            _flowSinceSample += dt * 30f;
-            while (_flowSinceSample >= 1f)
-            {
-                _flowSinceSample -= 1f;
-                PushFlow(anchor, dir);
-            }
-        }
-
-        private void PushFlow(Vector3 anchor, Vector3 dir)
-        {
-            _flowHead = (_flowHead + 1) % _flowAnchors.Length;
-            _flowAnchors[_flowHead] = anchor;
-            _flowDirs[_flowHead] = dir;
-            _flowCount = Mathf.Min(_flowCount + 1, _flowAnchors.Length);
-        }
-
-        /// <summary>
-        /// lag 프레임(30fps) 전의 손 위치와 궤적 방향. 지금(나이 0)과 최신 기록 사이, 기록끼리는 선형으로 잇는다.
-        /// 기록보다 오래된 때를 물으면 가장 옛 기록을 쓴다(기록이 막 쌓이기 시작했을 때).
-        /// </summary>
-        private void SampleFlow(float lag, Vector3 anchor, Vector3 dir, out Vector3 pastAnchor, out Vector3 pastDir)
-        {
-            pastAnchor = anchor;
-            pastDir = dir;
-            if (_flowCount == 0 || lag <= 0f)
-                return;
-
-            int length = _flowAnchors.Length;
-            Vector3 fromAnchor, fromDir, toAnchor, toDir;
-            float w;
-            float age = lag - _flowSinceSample; // 최신 기록 기준 나이
-            if (age <= 0f)
-            {
-                fromAnchor = anchor;
-                fromDir = dir;
-                toAnchor = _flowAnchors[_flowHead];
-                toDir = _flowDirs[_flowHead];
-                w = _flowSinceSample > 1e-4f ? lag / _flowSinceSample : 1f;
-            }
-            else
-            {
-                int j = (int)age;
-                if (j >= _flowCount - 1)
-                {
-                    int oldest = (_flowHead - (_flowCount - 1) + length) % length;
-                    pastAnchor = _flowAnchors[oldest];
-                    pastDir = _flowDirs[oldest];
-                    return;
-                }
-                int newer = (_flowHead - j + length) % length;
-                int older = (newer - 1 + length) % length;
-                fromAnchor = _flowAnchors[newer];
-                fromDir = _flowDirs[newer];
-                toAnchor = _flowAnchors[older];
-                toDir = _flowDirs[older];
-                w = age - j;
-            }
-
-            pastAnchor = Vector3.Lerp(fromAnchor, toAnchor, w);
-            Vector3 blended = Vector3.Lerp(fromDir, toDir, w);
-            pastDir = blended.sqrMagnitude > 1e-6f ? blended.normalized : fromDir;
-        }
-
-        /// <summary>지나간 길을 지금 실 모양으로 시작한다(실 끝 → 바늘귀 순서). 바늘귀가 움직이면 그 뒤에 이어 붙는다.</summary>
-        private void SeedTrail()
-        {
-            _trail.Clear();
-            if (_nodes == null)
-                return;
-            for (int i = _nodes.Length - 1; i >= 0; i--)
-                _trail.Add(_nodes[i]);
-        }
-
-        /// <summary>바늘귀 자리를 지나간 길 끝에 붙이고(거의 안 움직였으면 건너뛴다), 실 길이보다 먼 옛 자리는 버린다.</summary>
-        private void RecordTrail()
-        {
-            Vector3 anchor = startAnchor.position;
-            float minStep = _spacing * 0.1f;
-            if (_trail.Count == 0 || (anchor - _trail[_trail.Count - 1]).sqrMagnitude > minStep * minStep)
-                _trail.Add(anchor);
-
-            float walked = 0f;
-            for (int k = _trail.Count - 1; k > 0; k--)
-            {
-                walked += Vector3.Distance(_trail[k], _trail[k - 1]);
-                if (walked > length + _spacing)
-                {
-                    _trail.RemoveRange(0, k - 1);
-                    break;
-                }
-            }
-        }
-
-        /// <summary>
-        /// 점 i 를 바늘귀에서 지나간 길을 거슬러 _spacing × i 만큼 간 자리로 끌어당긴다(뱀처럼 앞이 지나간 길을 뒤가 밟는다).
-        /// 그 자리로 바로 옮기지 않고 trailPull 만큼만 다가간다(lerp). 끝으로 갈수록 trailFreedom 만큼 더 적게 다가간다.
-        /// 지나간 길이 모자라면 가장 옛 자리로 끌어당긴다.
-        /// </summary>
-        private void ApplyTrail()
-        {
-            float strength = trailPull * _trailWeight;
-            if (strength <= 0f || _trail.Count == 0)
-                return;
-
-            int last = endAnchor != null ? nodeCount - 1 : nodeCount;
-            Vector3 from = startAnchor.position; // 지금 거슬러 가는 구간의 바늘귀 쪽 끝
-            float fromDistance = 0f;             // 바늘귀에서 from 까지 지나간 길 거리
-            int k = _trail.Count - 1;            // 구간의 옛 쪽 끝 = _trail[k]
-            for (int i = 1; i < last; i++)
-            {
-                float want = _spacing * i;
-                Vector3 target = from;
-                while (k >= 0)
-                {
-                    Vector3 to = _trail[k];
-                    float step = Vector3.Distance(from, to);
-                    if (fromDistance + step >= want)
-                    {
-                        target = step > 1e-6f ? Vector3.Lerp(from, to, (want - fromDistance) / step) : to;
-                        break;
-                    }
-                    fromDistance += step;
-                    from = to;
-                    target = to;
-                    k--;
-                }
-                float t = i / (float)(nodeCount - 1);
-                _nodes[i] = Vector3.Lerp(_nodes[i], target, strength * (1f - trailFreedom * t));
-            }
         }
 
         /// <summary>물리 점 사이를 Catmull-Rom 곡선으로 subdivisions 배 나눠 LineRenderer 에 넘긴다(배열은 다시 만들지 않는다).</summary>
@@ -520,88 +345,5 @@ namespace MiniChess.Client.Visuals
             }
         }
 
-        /// <summary>path 바로 아래의 WhipPoint 를 하이어라키 순서대로 모은다(꺼진 점 제외). 모은 수를 돌려준다.</summary>
-        private int CollectPath()
-        {
-            _points.Clear();
-            if (path == null)
-                return 0;
-            foreach (Transform child in path)
-            {
-                if (child.gameObject.activeSelf && child.TryGetComponent(out WhipPoint point))
-                    _points.Add(point);
-            }
-            return _points.Count;
-        }
-
-        /// <summary>
-        /// 프레임에 해당하는 궤적 위치(닫힌 곡선). 점의 프레임은 하이어라키 순서대로 커지고, 마지막 점 다음은 loopFrames 뒤의 첫 점이다.
-        /// 점 사이는 Catmull-Rom 곡선으로 이어 방향이 꺾이지 않게 한다. CollectPath 를 먼저 부른다.
-        /// </summary>
-        private Vector3 EvaluatePath(float frame)
-        {
-            int n = _points.Count;
-            frame = Mathf.Repeat(frame, loopFrames);
-            int k = n - 1;
-            for (int i = 0; i < n; i++)
-            {
-                if (frame < _points[i].Frame)
-                {
-                    k = i - 1;
-                    break;
-                }
-            }
-
-            if (k < 0)
-            {
-                k = n - 1;
-                frame += loopFrames;
-            }
-
-            float from = _points[k].Frame;
-            float to = k + 1 < n ? _points[k + 1].Frame : _points[0].Frame + loopFrames;
-            float span = to - from;
-            float t = span > 1e-4f ? Mathf.Clamp01((frame - from) / span) : 0f;
-            return CatmullRom(PathPoint(k - 1), PathPoint(k), PathPoint(k + 1), PathPoint(k + 2), t);
-        }
-
-        private Vector3 PathPoint(int index)
-        {
-            int n = _points.Count;
-            return _points[((index % n) + n) % n].transform.position;
-        }
-
-        private static Vector3 CatmullRom(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, float t)
-        {
-            float t2 = t * t, t3 = t2 * t;
-            return 0.5f * (2f * p1 + (p2 - p0) * t + (2f * p0 - 5f * p1 + 4f * p2 - p3) * t2 + (3f * p1 - p0 - 3f * p2 + p3) * t3);
-        }
-
-#if UNITY_EDITOR
-        /// <summary>씬 뷰에 궤적 점과 잇는 곡선, 점마다 프레임을 그린다.</summary>
-        private void OnDrawGizmos()
-        {
-            if (CollectPath() == 0)
-                return;
-            Gizmos.color = new Color(0.3f, 0.7f, 1f);
-            for (int i = 0; i < _points.Count; i++)
-            {
-                Vector3 p = _points[i].transform.position;
-                Gizmos.DrawWireSphere(p, 0.03f);
-                UnityEditor.Handles.Label(p + Vector3.up * 0.05f, $"{_points[i].name}  f{_points[i].Frame:0.#}");
-            }
-            if (_points.Count >= 2)
-            {
-                const int Steps = 64;
-                Vector3 prev = EvaluatePath(0f);
-                for (int s = 1; s <= Steps; s++)
-                {
-                    Vector3 p = EvaluatePath(loopFrames * s / Steps);
-                    Gizmos.DrawLine(prev, p);
-                    prev = p;
-                }
-            }
-        }
-#endif
     }
 }
