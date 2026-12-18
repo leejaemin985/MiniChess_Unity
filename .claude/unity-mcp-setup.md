@@ -22,4 +22,5 @@ Claude Code가 Unity Editor를 조작하기 위한 연결 설정. 이펙트(Part
 
 - `rql-mutate` 는 실행 후 **열린 씬을 디스크에 자동 저장**한다. 미리보기용 임시 오브젝트는 Battle 씬이 아닌 별도 씬/프리팹 모드에서 작업할 것.
 - ParticleSystem Shape 모듈의 `rotation` 값이 방출 방향에 반영되지 않는 현상이 있었음 → 방향은 자식 Transform 회전으로 처리.
-- 이펙트 위치: `Assets/Art/Effects/{EffectName}/`, 머티리얼은 Built-in RP라 `Legacy Shaders/Particles/Additive` 사용.
+- 이펙트 위치: `Assets/Art/Effects/{EffectName}/`. 렌더 파이프라인은 URP 라 머티리얼은 `Universal Render Pipeline/Particles/Unlit` 이나 프로젝트의 이펙트 셰이더를 쓴다(이펙트 기준은 `Assets/Scripts/Client/README.md` 5장).
+- .cs 파일을 추가, 삭제, 이름 변경한 뒤 컴파일 확인: `script-execute` 로 `UnityEditor.AssetDatabase.Refresh()` → `rql-query` 의 `editor | select isCompiling` 이 false 가 되면 `console | where type in ["Error", "Exception"]`.
