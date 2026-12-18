@@ -2,7 +2,6 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using MiniChess.Client.Common;
-using MiniChess.Client.Presentation;
 using MiniChess.Client.Visuals.Effects;
 using MiniChess.Core.Common;
 using MiniChess.Core.Effects;

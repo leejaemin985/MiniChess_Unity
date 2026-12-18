@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using MiniChess.Client.Common;
-using MiniChess.Client.UI;
 using MiniChess.Client.Visuals;
 using MiniChess.Core.Statuses;
 using TMPro;
@@ -39,7 +38,7 @@ namespace MiniChess.Client.Units
     /// 유닛 머리 위의 상태 아이콘 줄(월드 공간, 항상 카메라를 바라봄). 상태마다 배지 하나:
     /// 어두운 바탕 → 상태 색 테두리 → 상태 색으로 칠한 아이콘, 오른쪽 아래에 남은 횟수(영구 상태는 없음).
     /// 아이콘이 없는 상태는 아이콘 대신 이름 앞 두 글자를 쓴다. 상태 이름/색/아이콘은 StatusVisualCatalog 에서 찾는다.
-    /// 테두리/바탕은 UI 와 같은 둥근 사각형(RoundedFrame.GetShape)을 9-slice 로 그린다. 모양 값은 StatusBadgeStyle.
+    /// 테두리/바탕은 UI 와 같은 둥근 사각형(RoundedSprite)을 9-slice 로 그린다. 모양 값은 StatusBadgeStyle.
     /// </summary>
     public class StatusBadgeRow : MonoBehaviour
     {
@@ -177,7 +176,7 @@ namespace MiniChess.Client.Units
         /// <summary>둥근 사각형(9-slice 로 늘려 모서리 반지름/두께 유지). thickness 0 이면 채움.</summary>
         private void SetRounded(SpriteRenderer renderer, float thickness, float size)
         {
-            renderer.sprite = RoundedFrame.GetShape(_style.cornerRadius, thickness);
+            renderer.sprite = RoundedSprite.GetShape(_style.cornerRadius, thickness);
             renderer.drawMode = SpriteDrawMode.Sliced;
             renderer.size = new Vector2(size, size);
         }

@@ -1,5 +1,4 @@
 using MiniChess.Client.Common;
-using MiniChess.Client.Units;
 using MiniChess.Core.Common;
 using UnityEngine;
 

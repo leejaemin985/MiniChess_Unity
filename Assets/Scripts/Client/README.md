@@ -15,7 +15,7 @@
 | `Assets/Scripts/Client/Editor/` | 에디터 메뉴와 도구(`MiniChess.Client.Editor.asmdef`): 캐릭터와 상태 표시 데이터 만들기, 몸체 프리팹, 맵 메시와 텍스처 굽기, WebGL 빌드 |
 | `Assets/Scripts/Bot/` | 로컬 대전 봇(`MiniChess.Bot`). Core 만 참조하고, `Players/BotDriver` 가 부른다 |
 | `Tests/` | .NET 테스트. `MiniChess.Client.Logic`, `MiniChess.Bot` 이 Logic 폴더와 봇 소스를 Unity 와 같은 조건(netstandard2.1, C# 9)으로 컴파일하고, `*.Tests` 가 테스트한다 |
-| `.github/workflows/ci.yml` | main 에 push 하면 클라이언트 로직과 봇을 빌드(경고도 실패)하고 테스트한다. 표시 데이터(카탈로그, 캐릭터와 상태 표시 에셋)가 가리키는 코어 Id 도 확인한다. Unity 가 필요한 나머지 클라이언트 코드는 확인하지 못한다 |
+| `.github/workflows/ci.yml` | main 에 push 하면 클라이언트 로직과 봇을 빌드(경고도 실패)하고 테스트한다. 표시 데이터(카탈로그, 캐릭터와 상태 표시 에셋)가 가리키는 코어 Id 와 3장의 폴더·참조 규칙(`ClientStructureTests`)도 확인한다. Unity 가 필요한 나머지 클라이언트 코드의 컴파일은 확인하지 못한다 |
 | `Assets/Scenes/Battle.unity` | 실행 씬. `GameSession` 하나가 나머지를 만든다 |
 | `Assets/Scenes/RuinsMap.unity` | 맵 씬(판, 섬, 석조물, 하늘, 조명). `MapLoader` 가 additive 로 불러온다. `Scenes/Test/` 는 시험용 |
 | `Assets/Resources/` | 표시 데이터 카탈로그(캐릭터, 스킬 이펙트, 칸 효과, 상태, 스킬 설명), `GameOptions`, UI 프리팹, 토큰 프리팹, 한글 폰트 |
@@ -32,27 +32,41 @@
 3. **결과는 연출을 거쳐 반영한다.** `BattlePresenter` 가 이벤트를 먼저 연출하고, 타격 시점에 화면을 새 시점 경기로 바꾼다(`GameSession.ApplyView`). 연출 중(`IsPresenting`)과 서버 결과나 재접속을 기다리는 중(`IsAwaitingServer`)에는 입력을 받지 않는다(`IsBusy`). 연출은 이벤트만 보고 그린다(HP 차이 등으로 추측하지 않는다).
 4. **숨긴 정보는 화면에 없다.** 상대의 덫과 포격 조준 칸은 시점 경기에 들어 있지 않다. 화면이 이를 알 수 없다는 전제로 만든다.
 5. **이펙트는 풀에서 꺼내고 돌려준다.** `EffectPool` 에서 꺼내고 `EffectBase.Release` 로 돌려준다. `Instantiate`/`Destroy` 로 직접 만들지 않는다. 풀은 시전자(`EffectCaster`) 단위이고 새 경기 때 비운다. `EffectBase` 파생이 `Update` 나 `OnDisable` 을 쓰면 base 를 호출한다.
-6. **Unity 없이 테스트할 로직은 `Logic/` 에 둔다.** `Logic/` 은 UnityEngine 을 참조할 수 없다. 시간, 로그, 서버 연결처럼 Unity 가 필요한 것은 바깥에서 받는다(시계 함수, `IClientLog`, `IServerConnection`). 연결 흐름, 명령 만들기, 클릭 판단, 규칙 결과 해석처럼 화면과 무관한 판단을 MonoBehaviour 에 넣지 않는다(MonoBehaviour 는 입력과 그리기를 잇기만 한다).
+6. **Unity 없이 테스트할 로직은 `Logic/` 에 둔다.** `Logic/` 은 UnityEngine 을 참조할 수 없다. 시간, 로그, 서버 연결처럼 Unity 가 필요한 것은 바깥에서 받는다(시계 함수, `IClientLog`, `IServerConnection`). 연결 흐름, 명령 만들기, 클릭 판단, 규칙 결과 해석, 화면 문구 만들기, 이벤트 해석(어떤 이벤트를 묶고 어떤 종류로 볼지)처럼 화면과 무관한 판단을 MonoBehaviour 에 넣지 않는다(MonoBehaviour 는 입력과 그리기를 잇기만 한다). 옮긴 판단에는 `Tests/MiniChess.Client.Logic.Tests` 에 테스트를 둔다.
 
-## 3. 폴더 지도 (`Assets/Scripts/Client/`)
+## 3. 폴더와 코드 규칙 (`Assets/Scripts/Client/`)
 
-큰 타입은 기능별 partial 파일(`타입.기능.cs`, 예: `UnitBody.Blink.cs`, `BattlePresenter.Events.cs`)로 나뉘어 있고, 본 파일의 요약 주석이 부분 파일을 안내한다. 한 기능을 고칠 때는 그 부분 파일만 읽으면 된다.
+### 규칙
+1. **폴더 하나는 책임 하나다.** 아래 표의 폴더가 영역이고, 네임스페이스는 영역을 따른다(`MiniChess.Client.{영역}`, `Logic/X` 는 `X`, `Visuals/Effects` 는 `Visuals.Effects`). 영역 안의 분류용 하위 폴더(`Data/`, `Kinds/`, `Characters/{캐릭터}/` 등)는 네임스페이스를 늘리지 않는다. 표에 없는 영역 폴더를 만들면 이 장과 `ClientStructureTests` 의 표를 같이 고친다.
+2. **참조 방향.**
+   - 앱 쪽(`Bootstrap`, `UI`, `Interaction`, `Players`, `Network`, `Channels`)은 서로 참조할 수 있고, 경기에는 `GameSession` 으로 접근한다.
+   - 화면 쪽은 `Presentation` → `Board`, `Units` → `Visuals`(`Visuals.Effects` 포함) → `Common` 방향으로만 참조한다. `Board` 와 `Units` 는 서로 모르고, 화면 쪽은 앱 쪽을 모른다. 양쪽이 같이 쓰는 그리기 도구는 `Common/` 에 둔다.
+   - `Logic/` 은 Core 와 Protocol 만 참조한다(asmdef 가 막는다).
+   - 1, 2 는 `Tests/MiniChess.Client.Logic.Tests` 의 `ClientStructureTests` 가 확인한다.
+3. **판단과 문구는 `Logic/`** 에 두고 테스트한다(2장 6번).
+4. **공용 코드는 캐릭터를 모른다.** `Characters/` 아래 타입은 같은 캐릭터 폴더와 그 캐릭터의 프리팹에서만 쓴다. 공용 코드(연출, 유닛, 보드, 공용 이펙트 종류)가 캐릭터 전용 동작을 불러야 하면 공용 종류 클래스의 가상 멤버나 인터페이스로 연다.
+5. **캐릭터 전용 코드는 `Characters/{캐릭터}/`** 에 둔다(`Visuals/Characters/` 는 부품, `Visuals/Effects/Characters/` 는 이펙트). 폴더 이름은 `Assets/Art/Characters/{캐릭터}` 와 같다.
+6. **크기.** 파일이 400줄을 넘으면 기능별 partial 파일(`타입.기능.cs`, 예: `UnitBody.Blink.cs`, `BattlePresenter.Events.cs`)이나 별도 클래스로 나눈다. 본 파일의 요약 주석이 부분 파일을 안내하므로, 한 기능을 고칠 때는 그 부분 파일만 읽으면 된다. 메서드는 60줄을 넘지 않게 단계별로 나눈다.
+7. **이름 끝말.** `View`(상태를 그리는 MonoBehaviour, 판단 없음), `Controller`(입력을 받아 Logic 에 넘기는 연결), `Catalog`(Resources 의 표시 데이터 목록), `Effect`(풀링 이펙트), `Text`(화면 문구 만들기, Logic), `Menu`/`Builder`/`Baker`(에디터 도구).
+8. **공용 수식은 `Common/` 의 도우미를 쓴다.** 이징, 렌더러 색 적용, 곡선 같은 수식을 파일마다 다시 쓰지 않는다.
+
+### 폴더 지도
 
 | 폴더 | 책임 | 먼저 볼 타입 |
 |---|---|---|
 | `Bootstrap/`, `Logic/Bootstrap/` | 경기의 진입점. 뷰를 만들어 잇고(`GameSession`: 인스펙터 설정, 뷰, 맵, 연출, 앱 생명주기), 경기 방식(로컬, 온라인)을 시작하고 명령을 보낸다. 진행 창구 고르기, 명령 만들기, 보이는 경기와 경기 번호, 조작 팀과 화면을 볼 팀, 배치 순서, 대기방 상태는 Logic(`MatchSession`) | `GameSession`, `MatchSession` |
 | `Logic/Channels/` | 경기를 진행하는 쪽의 공통 창구. 로컬은 실제 경기(`Authority`)를 바로 실행한다 | `IMatchChannel`, `LocalMatchHost` |
 | `Logic/Network/`, `Network/` | 서버 연결, 대기방, 재접속, 상태 차이 적용(Logic), 방 목록(HTTP, Unity 웹 요청) | `OnlineMatchClient`, `IServerConnection`, `ServerConnection`, `RoomListClient` |
-| `Presentation/`, `Logic/Presentation/` | 이벤트 연출과 타격 시점 반영. 스킬 사용별 이벤트 묶기는 Logic | `BattlePresenter`, `SkillCastGroup` |
-| `Interaction/`, `Logic/Interaction/` | 입력: 칸 선택, 후보 고르기와 확정, 배치, 카메라 조작. 전투 선택의 판단과 칠할 칸은 Logic(`BattleSelection`, 경기 쪽은 `ISelectionHost`), Unity 쪽은 입력 연결과 그리기(`SelectionController`) | `BattleSelection`, `SelectionController`, `PlacementController`, `BoardInput`, `BoardCameraInput` |
+| `Interaction/`, `Logic/Interaction/` | 입력: 칸 선택, 후보 고르기와 확정, 배치와 배치 미리보기, 카메라 조작. 전투 선택의 판단과 칠할 칸은 Logic(`BattleSelection`, 경기 쪽은 `ISelectionHost`), Unity 쪽은 입력 연결과 그리기(`SelectionController`) | `BattleSelection`, `SelectionController`, `PlacementController`, `BoardInput`, `BoardCameraInput` |
 | `Players/` | 봇 팀 조작 | `BotDriver` |
-| `Board/`, `Logic/Board/` | 맵 씬 불러오기, 칸 표시와 하이라이트(종류 `CellHighlight` 는 Logic), 칸 효과·스킬·상태 이펙트, 토큰 | `MapLoader`, `MapSceneSettings`, `BoardView`, `FieldEffectsView`, `SkillEffectsView`, `TokensView` |
-| `Units/` | 유닛 표시(몸체, HP 바, 상태 배지, 실드 막), 이동 연출, 기본 공격 이펙트, 피해 숫자 | `UnitsView`, `UnitView`, `UnitBody` |
-| `UI/`, `Logic/UI/` | HUD, 유닛 정보 패널, 캐릭터 선택, 접속 패널. 실패 문구는 Logic | `HudView`, `UnitInfoPanel`, `ConnectPanelView`, `FailReasonText` |
-| `Visuals/` | 캐릭터, 상태, 스킬 설명의 표시 데이터(카탈로그), 무기와 손, 캐릭터 전용 연출 부품 | `CharacterVisualCatalog`, `CharacterVisual`, `StatusVisualCatalog`, `SkillDescriptionCatalog` |
-| `Visuals/Effects/` | 풀링 이펙트와 그 종류, 스킬과 칸 효과의 이펙트 카탈로그 | `EffectBase`, `EffectPool`, `EffectPoolSystem`, `EffectCaster`, `SkillEffectCatalog`, `FieldEffectCatalog` |
-| `Common/`, `Logic/Common/` | 좌표 변환, 카메라 리그, 표시 옵션, 한글 폰트, 성능 기록, 로그(Logic 의 `IClientLog` 와 Unity 구현 `UnityClientLog`), 코어 Id 목록(Logic 의 `CoreIds`) | `BoardCoordinates`, `BoardCameraRig`, `GameOptions`, `FrameLogger`, `IClientLog`, `CoreIds` |
-| `Editor/` | 메뉴 도구(`MiniChess/...`) | `CharacterVisualMenu`, `CharacterBodyPrefabMenu`, `StatusVisualMenu`, `WebGLBuildMenu`, `Environment/` |
+| `UI/`, `Logic/UI/` | `Hud/`(전투 중 HUD, 유닛 정보 패널, 상단 바), `Setup/`(캐릭터 선택, 배치 패널), `Lobby/`(접속 패널, 로컬 설정), `Widgets/`(UI 부품, 팔레트). 실패 문구는 Logic | `HudView`, `UnitInfoPanel`, `ConnectPanelView`, `FailReasonText` |
+| `Presentation/`, `Logic/Presentation/` | 이벤트 연출과 타격 시점 반영, 한 번 재생하는 연출(스킬·상태 이펙트, 기본 공격 이펙트, 피해 숫자). 스킬 사용별 이벤트 묶기는 Logic | `BattlePresenter`, `SkillEffectsView`, `StatusEffectsView`, `AttackEffectsView`, `DamageNumbersView`, `SkillCastGroup` |
+| `Board/`, `Logic/Board/` | 맵 씬 불러오기, 칸 표시와 하이라이트(종류 `CellHighlight` 는 Logic), 경기 상태를 따라 그리는 칸 효과 이펙트, 토큰 | `MapLoader`, `MapSceneSettings`, `BoardView`, `FieldEffectsView`, `TokensView` |
+| `Units/` | 유닛 표시(몸체, 얼굴 배지, 상태 배지, 실드 막), 이동 연출 | `UnitsView`, `UnitView`, `UnitBody` |
+| `Visuals/` | `Data/`(캐릭터, 상태, 스킬 설명의 표시 데이터와 카탈로그), `Animation/`(동작 종류, 클립 이벤트), `Rig/`(무기, 손, 무기 궤적, 설치 자세), `Characters/{캐릭터}/`(캐릭터 전용 부품), `Props/`(맵 소품 동작) | `CharacterVisualCatalog`, `CharacterVisual`, `StatusVisualCatalog`, `SkillDescriptionCatalog` |
+| `Visuals/Effects/` | `Pooling/`(이펙트 기반과 풀, 시전자), `Catalogs/`(스킬과 칸 효과의 이펙트 카탈로그), `Kinds/`(공용 종류: 타격, 시전, 장판, 투사체, 선, 밀기, 워프 등), `Characters/{캐릭터}/`(캐릭터 전용 이펙트) | `EffectBase`, `EffectPool`, `EffectPoolSystem`, `EffectCaster`, `SkillEffectCatalog`, `FieldEffectCatalog` |
+| `Common/`, `Logic/Common/` | 좌표 변환, 카메라 리그, 표시 옵션, 한글 폰트, 성능 기록, 로그(Logic 의 `IClientLog` 와 Unity 구현 `UnityClientLog`), 코어 Id 목록(Logic 의 `CoreIds`), 화면 쪽과 앱 쪽이 같이 쓰는 그리기 도구(`UiFactory`, `RoundedSprite`, `UnitHpBar`) | `BoardCoordinates`, `BoardCameraRig`, `GameOptions`, `FrameLogger`, `IClientLog`, `CoreIds` |
+| `Editor/` | 메뉴 도구(`MiniChess/...`): `Characters/`(표시 데이터, 몸체 프리팹), `ModelImport/`(모델 가져오기 후처리), `Data/`(Id 드롭다운, 상태 표시 데이터), `Board/`(토큰 메시), `Build/`(WebGL), `Environment/`(맵 메시와 텍스처) | `CharacterVisualMenu`, `CharacterBodyPrefabMenu`, `StatusVisualMenu`, `WebGLBuildMenu` |
 
 ## 4. 처리 흐름
 
@@ -101,11 +115,12 @@
 3. 애니메이션: `AC_Unit` 의 오버라이드 컨트롤러(`AOC_{이름}`). 맞는 순간이 있는 클립에는 Hit 이벤트를 둔다
 4. 스킬: `SkillEffectCatalog` 과 `SkillDescriptionCatalog` 에 스킬 Id 로 등록
 5. 새 상태이상이 있으면 메뉴 `MiniChess/Create Missing Status Visuals`
+6. 그 캐릭터만 쓰는 코드는 `Visuals/Characters/{이름}/`(부품), `Visuals/Effects/Characters/{이름}/`(이펙트)에 둔다. 공용 코드에 그 타입을 적지 않는다(3장 4번)
 
 ### 새 이펙트
 - 이펙트 시험 프로젝트(`../MiniChess_EffectTest`)에서 만들고, 완성한 것과 필요한 의존성만 `Assets/Art/Effects/{이름}/` 으로 옮긴다.
 - 기준은 모바일이다. 이펙트 메시는 `CharacterToon` 대신 Unlit 이나 파티클 셰이더를 쓰고 그림자를 끈다. 큰 반투명 면이 겹치는 것(overdraw)과 머티리얼, 텍스처 수를 줄인다(모바일 텍스처 1K 안팎). 캐릭터별로 묶어 둔다.
-- 스크립트는 종류에 맞는 `EffectBase` 파생을 붙이고 카탈로그에 등록한다. 파티클만으로 되는 타격, 시전, 장판, 투사체는 `HitEffect`, `CastEffect`, `FieldEffect`, `ProjectileEffect` 를 그대로 붙인다(투사체의 꼬리, 빛, 도는 부분은 `ProjectileEffect` 의 선택 필드). 따로 하는 일(조준, 기 모으기 등)이 있을 때만 파생 클래스를 만든다. `LineEffect` 처럼 놓는 방법을 파생이 정하는 종류는 늘 파생 클래스가 필요하다.
+- 스크립트는 종류에 맞는 `EffectBase` 파생을 붙이고 카탈로그에 등록한다. 파티클만으로 되는 타격, 시전, 장판, 투사체는 `HitEffect`, `CastEffect`, `FieldEffect`, `ProjectileEffect` 를 그대로 붙인다(투사체의 꼬리, 빛, 도는 부분은 `ProjectileEffect` 의 선택 필드). 따로 하는 일(조준, 기 모으기 등)이 있을 때만 파생 클래스를 만든다. `LineEffect` 처럼 놓는 방법을 파생이 정하는 종류는 늘 파생 클래스가 필요하다. 공용 종류는 `Visuals/Effects/Kinds/`, 한 캐릭터만 쓰는 파생은 `Visuals/Effects/Characters/{캐릭터}/` 에 둔다.
 
 ### 서버와 주고받는 것을 바꿀 때
 Core 의 Protocol 을 먼저 바꾸고(`ProtocolInfo.Version`, Core README 4장), 서버, 클라이언트 `Logic/Network/` 순으로 맞추고 `Tests/MiniChess.Client.Logic.Tests` 의 온라인 테스트도 고친다. Core 를 바꾸면 이 저장소와 서버의 서브모듈 포인터를 같은 커밋으로 올린다.
@@ -116,7 +131,8 @@ Core 의 Protocol 을 먼저 바꾸고(`ProtocolInfo.Version`, Core README 4장)
 - 로컬 경기 설정(선공, 봇 난이도, 테스트 모드)은 시작 화면(로컬 플레이 옆)이나 경기 종료 화면의 설정 버튼으로 바꾼다. 다음 로컬 경기부터 쓰이고 저장하지 않는다.
 
 ## 7. 이 문서를 고쳐야 할 때
-- 폴더를 추가, 삭제, 이름 변경했을 때
+- 폴더를 추가, 삭제, 이름 변경했을 때(영역 폴더면 `ClientStructureTests` 의 표도)
+- 3장의 규칙을 바꿨을 때(`ClientStructureTests` 가 확인하는 규칙이면 테스트도)
 - 2장의 규칙이나 4장의 흐름(명령, 연출, 로컬, 온라인)이 바뀌었을 때
 - 5장 체크리스트의 단계가 바뀌었을 때(카탈로그나 메뉴가 바뀌었을 때)
 

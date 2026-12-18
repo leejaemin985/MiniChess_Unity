@@ -4,7 +4,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using MiniChess.Bot;
 using MiniChess.Client.Bootstrap;
-using MiniChess.Client.Interaction;
 using MiniChess.Core.Actions;
 using MiniChess.Core.Common;
 using MiniChess.Core.Controller;
