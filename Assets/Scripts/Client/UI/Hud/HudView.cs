@@ -3,7 +3,6 @@ using System.Collections;
 using MiniChess.Client.Bootstrap;
 using MiniChess.Client.Common;
 using MiniChess.Client.Visuals;
-using MiniChess.Core.Capture;
 using MiniChess.Core.Common;
 using MiniChess.Core.Events;
 using MiniChess.Core.State;
@@ -259,7 +258,7 @@ namespace MiniChess.Client.UI
             _gameOverText.fontSizeMax = 96f;
             _gameOverText.fontStyle = FontStyles.Bold;
 
-            _restartButton = UiFactory.CreateButton(overlay.transform, "Restart", "RESTART", new Color(0.2f, 0.5f, 0.3f, 1f), OnRestartClicked);
+            _restartButton = UiFactory.CreateButton(overlay.transform, "Restart", "RESTART", HudPalette.Confirm, OnRestartClicked);
             UiFactory.Place((RectTransform)_restartButton.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, GameOverButtonY), new Vector2(RestartWidth, GameOverButtonHeight));
 
             // 로컬 경기에서만 RESTART 오른쪽에 설정 버튼을 띄운다(LayoutGameOverButtons).

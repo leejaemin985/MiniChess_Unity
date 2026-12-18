@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using MiniChess.Client.Common;
 using UnityEngine;
 
 namespace MiniChess.Client.Visuals
@@ -189,13 +190,7 @@ namespace MiniChess.Client.Visuals
                 i++;
             float span = _knotFrames[i + 1] - _knotFrames[i];
             float t = span > 1e-4f ? Mathf.Clamp01((frame - _knotFrames[i]) / span) : 1f;
-            return CatmullRom(_knots[Mathf.Max(i - 1, 0)], _knots[i], _knots[i + 1], _knots[Mathf.Min(i + 2, last)], t);
-        }
-
-        private static Vector3 CatmullRom(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, float t)
-        {
-            float t2 = t * t, t3 = t2 * t;
-            return 0.5f * (2f * p1 + (p2 - p0) * t + (2f * p0 - 5f * p1 + 4f * p2 - p3) * t2 + (3f * p1 - p0 - 3f * p2 + p3) * t3);
+            return Spline.CatmullRom(_knots[Mathf.Max(i - 1, 0)], _knots[i], _knots[i + 1], _knots[Mathf.Min(i + 2, last)], t);
         }
 
         private static Transform FindDeep(Transform root, string name)

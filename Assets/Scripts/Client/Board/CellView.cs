@@ -15,7 +15,6 @@ namespace MiniChess.Client.Board
     /// </summary>
     public class CellView : MonoBehaviour
     {
-        private static readonly int ColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int OverlayId = Shader.PropertyToID("_OverlayColor");
 
         private Renderer[] _renderers;
@@ -133,9 +132,7 @@ namespace MiniChess.Client.Board
             _trapMarker.transform.position = worldTop + Vector3.up * 0.02f;
             _trapMarker.transform.localScale = new Vector3(size, 0.02f, size);
 
-            _trapRenderer.GetPropertyBlock(_trapBlock);
-            _trapBlock.SetColor(ColorId, color);
-            _trapRenderer.SetPropertyBlock(_trapBlock);
+            RendererColor.SetBaseColor(_trapRenderer, _trapBlock, color);
         }
 
         /// <summary>예약 포격 조준 표식(칸 위의 X 자)을 보이거나 숨긴다.</summary>
@@ -156,9 +153,7 @@ namespace MiniChess.Client.Board
             _strikeMarker.transform.position = worldTop + Vector3.up * 0.02f;
             _strikeMarker.transform.localScale = Vector3.one * size;
 
-            _strikeRenderer.GetPropertyBlock(_strikeBlock);
-            _strikeBlock.SetColor(ColorId, color);
-            _strikeRenderer.SetPropertyBlock(_strikeBlock);
+            RendererColor.SetBaseColor(_strikeRenderer, _strikeBlock, color);
         }
 
         private void CreateStrikeMarker(Material material)
@@ -199,9 +194,7 @@ namespace MiniChess.Client.Board
             _obstacle.transform.position = worldTop + Vector3.up * (height * 0.5f);
             _obstacle.transform.localScale = new Vector3(size, height, size);
 
-            _obstacleRenderer.GetPropertyBlock(_obstacleBlock);
-            _obstacleBlock.SetColor(ColorId, color);
-            _obstacleRenderer.SetPropertyBlock(_obstacleBlock);
+            RendererColor.SetBaseColor(_obstacleRenderer, _obstacleBlock, color);
 
             _obstacleBar.transform.position = ObstacleBarPosition(worldTop, height);
             _obstacleBar.Set(hp, maxHp, shield: 0);
@@ -265,9 +258,7 @@ namespace MiniChess.Client.Board
                 }
 
                 // 돌 셰이더가 아닌 머티리얼: 덧칠을 색에 섞는다.
-                renderer.GetPropertyBlock(_block);
-                _block.SetColor(ColorId, Color.Lerp(_terrainColor, overlay, overlay.a));
-                renderer.SetPropertyBlock(_block);
+                RendererColor.SetBaseColor(renderer, _block, Color.Lerp(_terrainColor, overlay, overlay.a));
             }
         }
     }

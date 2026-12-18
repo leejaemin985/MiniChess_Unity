@@ -1,3 +1,4 @@
+using MiniChess.Client.Common;
 using UnityEngine;
 
 namespace MiniChess.Client.Visuals
@@ -232,7 +233,7 @@ namespace MiniChess.Client.Visuals
         private static float EaseOut(float x)
         {
             x = Mathf.Clamp01(x);
-            return 1f - (1f - x) * (1f - x);
+            return Ease.OutQuad(x);
         }
     }
 }

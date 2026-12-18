@@ -1,3 +1,4 @@
+using MiniChess.Client.Common;
 using UnityEngine;
 
 namespace MiniChess.Client.Visuals.Effects
@@ -38,7 +39,7 @@ namespace MiniChess.Client.Visuals.Effects
         private void LateUpdate()
         {
             float t = Mathf.Clamp01((Time.time - _startTime) / sweepTime);
-            SetSweep(1f - (1f - t) * (1f - t));
+            SetSweep(Ease.OutQuad(t));
 
             if (line == null)
                 return;

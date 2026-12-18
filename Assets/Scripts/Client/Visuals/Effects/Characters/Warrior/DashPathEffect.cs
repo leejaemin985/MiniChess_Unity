@@ -1,3 +1,4 @@
+using MiniChess.Client.Common;
 using UnityEngine;
 
 namespace MiniChess.Client.Visuals.Effects
@@ -6,11 +7,11 @@ namespace MiniChess.Client.Visuals.Effects
     /// 전사 돌진 경로(FX_WarriorDashPath). from → to 로 미끄러지는 동안:
     ///   - Start: 출발 칸에서 박차고 나가는 먼지(자식 파티클, Place 때 재생).
     ///   - path: 경로 전체에 놓는 속도선, 파편. 경로 가운데에 놓이고 Z 크기를 경로 길이 / pathReferenceLength 로 늘린다.
-    ///   - wake: 경로를 덮는 바닥 띠. 머리(_Head)가 travelTime 동안 출발 → 도착으로 가며 지나간 곳이 왜곡으로 일렁이고, 도착 뒤 lingerTime 동안 사라진다.
+    ///   - wake: 경로를 덮는 바닥 띠. 머리(_Head)가 TravelTime 동안 출발 → 도착으로 가며 지나간 곳이 왜곡으로 일렁이고, 도착 뒤 lingerTime 동안 사라진다.
     ///   - smoke: 머리를 따라 경로에 검은 연기를 뿌린다(자체 방출 없음, Emit).
-    /// 루트는 from 에 놓이고 +Z 가 돌진 방향이다. travelTime 은 UnitsView.dashDuration 에 맞춘다.
+    /// 루트는 from 에 놓이고 +Z 가 돌진 방향이다. TravelTime 은 유닛의 돌진 시간을 받는다(PathEffect).
     /// </summary>
-    public sealed class DashPathEffect : LineEffect
+    public sealed class DashPathEffect : PathEffect
     {
         [SerializeField] private Renderer wake;
         [SerializeField] private ParticleSystem smoke;
@@ -18,8 +19,6 @@ namespace MiniChess.Client.Visuals.Effects
         [SerializeField] private Transform path;
         [Tooltip("프리팹을 만든 기준 경로 길이(칸 3개 = 3).")]
         [SerializeField, Min(0.1f)] private float pathReferenceLength = 3f;
-        [Tooltip("머리가 출발 → 도착으로 가는 시간(초). 돌진 이동 시간과 맞춘다.")]
-        [SerializeField, Min(0.01f)] private float travelTime = 0.15f;
         [Tooltip("도착 뒤 바닥 띠가 사라지는 시간(초).")]
         [SerializeField, Min(0.01f)] private float lingerTime = 0.4f;
         [SerializeField] private float wakeWidth = 1f;
@@ -89,7 +88,7 @@ namespace MiniChess.Client.Visuals.Effects
                 _elapsed += Time.deltaTime;
                 EmitSmoke(previousHead, Head(_elapsed));
                 Evaluate();
-                if (_elapsed >= travelTime + lingerTime)
+                if (_elapsed >= TravelTime + lingerTime)
                     _playing = false;
             }
 
@@ -98,8 +97,8 @@ namespace MiniChess.Client.Visuals.Effects
 
         private float Head(float time)
         {
-            float t = Mathf.Clamp01(time / travelTime);
-            return 1f - (1f - t) * (1f - t);
+            float t = Mathf.Clamp01(time / TravelTime);
+            return Ease.OutQuad(t);
         }
 
         private void Evaluate()
@@ -108,7 +107,7 @@ namespace MiniChess.Client.Visuals.Effects
                 return;
 
             _block ??= new MaterialPropertyBlock();
-            float fade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((_elapsed - travelTime) / lingerTime));
+            float fade = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((_elapsed - TravelTime) / lingerTime));
             _block.SetFloat(HeadId, Head(_elapsed));
             _block.SetFloat(FadeId, fade);
             wake.SetPropertyBlock(_block);

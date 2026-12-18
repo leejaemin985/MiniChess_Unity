@@ -46,7 +46,7 @@ namespace MiniChess.Client.Visuals.Effects
             [Tooltip("켜면 투사체를 범위 각 칸이 아니라 범위 가운데로 하나만 던진다. 스킬 클립의 Hit 이벤트(손을 놓는 순간)에 던지고, 타격 결과(상태 반영, 장판 등)는 떨어질 때 보인다.")]
             public bool throwToAreaCenter;
             [Tooltip("사용 직후 시전자가 이동한 경로(출발 → 도착)를 따라 재생하는 이펙트. 비우면 재생 안 함.")]
-            public LineEffect pathEffect;
+            public PathEffect pathEffect;
             [Tooltip("경로 이펙트와 함께 시전자 오브젝트 아래에 로컬 0 으로 붙여 재생하는 이펙트(돌진 바람 등). 시전자를 따라 움직인다. 비우면 재생 안 함.")]
             public HitEffect travelEffect;
             [Tooltip("예약 공격이 떨어질 때 범위에서 재생하는 이펙트. 비우면 재생 안 함.")]
@@ -100,7 +100,7 @@ namespace MiniChess.Client.Visuals.Effects
         }
 
         /// <summary>스킬의 경로 이펙트 프리팹. 없으면 null.</summary>
-        public LineEffect FindPath(string skillId)
+        public PathEffect FindPath(string skillId)
         {
             return FindEntry(skillId, entry => entry.pathEffect != null)?.pathEffect;
         }

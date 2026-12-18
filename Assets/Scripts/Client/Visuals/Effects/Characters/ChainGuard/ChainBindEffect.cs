@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using MiniChess.Client.Common;
 using UnityEngine;
 
 namespace MiniChess.Client.Visuals.Effects
@@ -180,7 +181,7 @@ namespace MiniChess.Client.Visuals.Effects
         {
             // 2) 감긴다: 쐐기가 나선을 따라 돌고, 사슬 길이에 여유가 생겨 처진다.
             float wrap = Mathf.Clamp01(Mathf.InverseLerp(hitFrame, wrapEndFrame, frame));
-            float wrapEased = 1f - (1f - wrap) * (1f - wrap);
+            float wrapEased = Ease.OutQuad(wrap);
             float radius = Mathf.Lerp(coilRadius.x, coilRadius.y, wrapEased);
             Vector3 coilStart = CoilPoint(0f, radius);
             float distance = Vector3.Distance(handPoint, coilStart);
@@ -226,7 +227,7 @@ namespace MiniChess.Client.Visuals.Effects
         private float GetPullRadius(float frame, out float pullEased)
         {
             float pull = Mathf.Clamp01((frame - pullFrame) / pullFrames);
-            pullEased = 1f - (1f - pull) * (1f - pull) * (1f - pull);
+            pullEased = Ease.OutCubic(pull);
             float snap = Mathf.Sin(Mathf.Clamp01((frame - pullFrame) / (pullFrames * 2f)) * Mathf.PI);
             if (!_pulled)
             {

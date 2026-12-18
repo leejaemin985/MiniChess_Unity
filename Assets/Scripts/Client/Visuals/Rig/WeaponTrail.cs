@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using MiniChess.Client.Common;
 using UnityEngine;
 
 namespace MiniChess.Client.Visuals
@@ -60,17 +61,6 @@ namespace MiniChess.Client.Visuals
 
         /// <summary>수동 모드에서 남길지. 자동 모드에서는 무시된다.</summary>
         public bool Emitting { get; set; }
-
-        public Material Material
-        {
-            get => material;
-            set
-            {
-                material = value;
-                if (_ribbon != null)
-                    _ribbon.GetComponent<MeshRenderer>().sharedMaterial = value;
-            }
-        }
 
         /// <summary>남은 궤적을 바로 지운다(풀 반환, 순간이동 등).</summary>
         public void Clear()
@@ -161,8 +151,8 @@ namespace MiniChess.Client.Visuals
                     float t = i / (float)subdivisions;
                     _samples.Add(new Sample
                     {
-                        Base = CatmullRom(p0.Base, p1.Base, p2.Base, p3.Base, t),
-                        Tip = CatmullRom(p0.Tip, p1.Tip, p2.Tip, p3.Tip, t),
+                        Base = Spline.CatmullRom(p0.Base, p1.Base, p2.Base, p3.Base, t),
+                        Tip = Spline.CatmullRom(p0.Tip, p1.Tip, p2.Tip, p3.Tip, t),
                         Time = Mathf.Lerp(p1.Time, p2.Time, t),
                         Weight = Mathf.Lerp(p1.Weight, p2.Weight, t),
                     });
@@ -252,13 +242,6 @@ namespace MiniChess.Client.Visuals
             renderer.sharedMaterial = material;
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             renderer.receiveShadows = false;
-        }
-
-        private static Vector3 CatmullRom(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, float t)
-        {
-            float t2 = t * t;
-            float t3 = t2 * t;
-            return 0.5f * (2f * p1 + (p2 - p0) * t + (2f * p0 - 5f * p1 + 4f * p2 - p3) * t2 + (3f * p1 - p0 - 3f * p2 + p3) * t3);
         }
     }
 }

@@ -87,7 +87,7 @@ namespace MiniChess.Client.Visuals
         [SerializeField] private GameObject summonAura;
         [Tooltip("소환할 때 소환자 → 소환 칸으로 재생하는 이펙트(예: 그림자가 미끄러져 가 연기로 솟음).")]
         [SerializeField] private LineEffect summonSpawnEffect;
-        [Tooltip("소환 뒤 몸체가 바닥에서 솟아오르기 시작하기까지(초). 소환 이펙트가 소환 칸에 닿는 시점과 맞춘다.")]
+        [Tooltip("소환 뒤 몸체가 바닥에서 솟아오르기 시작하기까지(초). 소환 이펙트가 소환 칸에 닿는 시간(ArriveTime)을 알려 주면 그것을 쓰고, 이 값은 그렇지 않을 때만 쓴다.")]
         [SerializeField, Min(0f)] private float summonAppearDelay = 0.25f;
         [Tooltip("몸체가 바닥에서 솟아올라 형체를 갖추는 시간(초). 0 이면 바로 보인다.")]
         [SerializeField, Min(0f)] private float summonAppearTime = 0.35f;

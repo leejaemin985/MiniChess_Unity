@@ -60,6 +60,9 @@ namespace MiniChess.Client.Visuals
         /// <summary>스킬 시전 아이콘. 지정하지 않았으면 null(표시 안 함).</summary>
         public Sprite SkillCastIcon => skillCastIcon;
 
+        /// <summary>화면에 보일 짧은 이름(CharacterVisual.DisplayName). 표시 데이터가 없으면 fallback(보통 코어 캐릭터 이름).</summary>
+        public string FindShortName(string characterId, string fallback) => Find(characterId)?.DisplayName ?? fallback;
+
         /// <summary>캐릭터 Id 의 시각 데이터. 없으면 null.</summary>
         public CharacterVisual Find(string characterId)
         {

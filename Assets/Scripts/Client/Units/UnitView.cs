@@ -31,12 +31,8 @@ namespace MiniChess.Client.Units
         /// <summary>머리 위 HP 바 크기(월드 단위).</summary>
         private const float HpBarWidth = 0.42f;
         private const float HpBarHeight = 0.06f;
-        /// <summary>발밑 팀 색 고리(Resources, MiniChess/GlowMarker)와 지름(월드).</summary>
-        private const string TeamRingPath = "Materials/TeamRing";
-        private const float TeamRingSize = 0.8f;
         /// <summary>실드가 있는 동안 몸을 감싸는 공용 실드 막(Resources).</summary>
         private const string SharedShieldPath = "Effects/FX_SharedShield";
-        private static readonly int ColorId = Shader.PropertyToID("_BaseColor");
         /// <summary>그림자 소환물의 얼굴 색(보라 그림자 톤, 반투명).</summary>
         private static readonly Color SummonFaceTint = new Color(0.75f, 0.55f, 1f, 0.7f);
 
@@ -167,23 +163,13 @@ namespace MiniChess.Client.Units
             _body.BlinkIn(duration);
         }
 
+        /// <summary>발밑 팀 색 고리(TeamRing). 머티리얼이 없으면 고리 없이 그린다.</summary>
         private void CreateTeamRing()
         {
-            Material material = Resources.Load<Material>(TeamRingPath);
-            if (material == null)
+            _ring = TeamRing.Create(_decor);
+            if (_ring == null)
                 return;
 
-            GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            ring.name = "Team Ring";
-            Destroy(ring.GetComponent<Collider>()); // 클릭은 칸이 받는다
-            ring.transform.SetParent(_decor, false);
-            ring.transform.localPosition = Vector3.up * 0.015f;
-            ring.transform.localRotation = Quaternion.Euler(90f, 0f, 0f); // 바닥에 눕힌다
-            ring.transform.localScale = Vector3.one * TeamRingSize;
-            _ring = ring.GetComponent<Renderer>();
-            _ring.sharedMaterial = material;
-            _ring.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            _ring.receiveShadows = false;
             _ringBlock = new MaterialPropertyBlock();
             SetRingColor(_ringColor);
         }
@@ -205,8 +191,7 @@ namespace MiniChess.Client.Units
             if (_ring == null)
                 return;
 
-            _ringBlock.SetColor(ColorId, color);
-            _ring.SetPropertyBlock(_ringBlock);
+            RendererColor.SetBaseColor(_ring, _ringBlock, color);
         }
 
         /// <summary>같은 유닛(같은 Id)을 새로 만든 상태의 객체로 바꾼다(온라인 스냅샷 복원). 모양은 그대로 둔다.</summary>

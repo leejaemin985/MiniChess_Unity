@@ -114,11 +114,12 @@ namespace MiniChess.Client.Visuals.Effects
         }
 
         /// <summary>일반 이동 속도(moveSpeed, m/초)를 받아 걷는 속도(WalkSpeed)와 걷기 끝(WalkTime), 닫기 시작 시각을 정한다. Place 다음에 부른다.</summary>
-        public void BeginWalk(float moveSpeed)
+        public override PortalWalk? BeginWalk(float moveSpeed)
         {
             WalkSpeed = Mathf.Max(0.01f, moveSpeed * walkSpeedScale);
             WalkTime = walkDelay + _walkDistance / WalkSpeed;
             _closeTime = WalkTime + closeHold;
+            return new PortalWalk(EntryPosition, ExitPosition, WalkDelay, WalkSpeed, WalkTime, ClipGlowColor, ClipGlowWidth);
         }
 
         protected override void Update()

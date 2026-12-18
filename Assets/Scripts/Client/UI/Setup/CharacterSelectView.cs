@@ -323,6 +323,6 @@ namespace MiniChess.Client.UI
 
         /// <summary>짧은 이름(CharacterVisual). 없으면 코어 캐릭터 이름.</summary>
         private string ShortName(CharacterDefinition character) =>
-            (_visuals != null ? _visuals.Find(character.Id)?.DisplayName : null) ?? character.Name;
+            _visuals != null ? _visuals.FindShortName(character.Id, character.Name) : character.Name;
     }
 }

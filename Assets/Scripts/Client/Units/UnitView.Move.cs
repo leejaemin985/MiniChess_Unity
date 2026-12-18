@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using MiniChess.Client.Common;
 using UnityEngine;
 
 namespace MiniChess.Client.Units
@@ -76,7 +77,7 @@ namespace MiniChess.Client.Units
                     continue;
 
                 float progress = i / (float)(_movePath.Count - 1);
-                float t = _moveEaseOut ? 1f - Mathf.Sqrt(1f - progress) : progress;
+                float t = _moveEaseOut ? Ease.InverseOutQuad(progress) : progress;
                 return Mathf.Max(0f, _moveStart + t * _moveDuration - Time.time);
             }
 
@@ -91,7 +92,7 @@ namespace MiniChess.Client.Units
 
             float t = Mathf.Clamp01((Time.time - _moveStart) / _moveDuration);
             if (_moveEaseOut)
-                t = 1f - (1f - t) * (1f - t);
+                t = Ease.OutQuad(t);
 
             if (t >= 1f || Mathf.Approximately(_moveDuration, 0f))
             {

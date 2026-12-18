@@ -5,7 +5,7 @@ namespace MiniChess.Client.Units
 {
     // 평면 자르기(BeginPlaneClip/EndPlaneClip, 실 관문 통과): 셰이더의 _PLANE_CLIP 변형으로 월드 평면 한쪽을 지우고 평면에 닿는 자리를 빛낸다.
     // 순간이동 노이즈처럼 쓰는 동안만 머티리얼을 복제한다. _ClipPlane 을 지원하지 않는 렌더러는 중심이 지우는 쪽에 있으면 통째로 숨긴다.
-    // 몸체 아래 마법 실(MagicThread)도 렌더러라 평면 자르기와 사본에 같이 들어간다.
+    // 몸체 아래 마법 실도 렌더러라 평면 자르기와 사본에 같이 들어가고, 월드 좌표 상태는 IWorldSpacePart 로 옮긴다.
     public partial class UnitBody
     {
         private static readonly int ClipPlaneId = Shader.PropertyToID("_ClipPlane");

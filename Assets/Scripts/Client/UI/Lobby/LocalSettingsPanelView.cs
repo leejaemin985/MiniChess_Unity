@@ -22,7 +22,7 @@ namespace MiniChess.Client.UI
         private const float WindowWidth = 900f;
         private const float RowHeight = 84f;
 
-        private static readonly Color SelectedFill = new Color(0.2f, 0.5f, 0.3f, 1f);
+        private static readonly Color SelectedFill = HudPalette.Confirm;
 
         /// <summary>한 줄의 선택지 버튼들. 지금 값과 같은 버튼만 강조한다.</summary>
         private sealed class ChoiceRow

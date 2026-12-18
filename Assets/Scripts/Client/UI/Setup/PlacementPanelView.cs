@@ -19,8 +19,8 @@ namespace MiniChess.Client.UI
     public class PlacementPanelView : MonoBehaviour
     {
         private static readonly Color AvailableColor = new Color(0.15f, 0.35f, 0.55f, 0.95f);
-        private static readonly Color SelectedColor = new Color(0.95f, 0.55f, 0.1f, 1f);
-        private static readonly Color PlacedColor = new Color(0.2f, 0.5f, 0.3f, 0.95f);
+        private static readonly Color SelectedColor = HudPalette.Selected;
+        private static readonly Color PlacedColor = new Color(HudPalette.Confirm.r, HudPalette.Confirm.g, HudPalette.Confirm.b, 0.95f);
         private static readonly Color DimFaceColor = new Color(0.55f, 0.55f, 0.55f, 1f);
 
         private const float ButtonWidth = 190f;
@@ -156,11 +156,8 @@ namespace MiniChess.Client.UI
         /// <summary>선택 화면과 같은 짧은 이름. 없으면 코어 캐릭터 이름.</summary>
         private string CharacterName(IReadOnlyList<CharacterDefinition> characters, string characterId)
         {
-            string shortName = _session.CharacterVisuals?.Find(characterId)?.DisplayName;
-            if (shortName != null)
-                return shortName;
-
-            return characters.FirstOrDefault(c => c.Id == characterId)?.Name ?? characterId;
+            string coreName = characters.FirstOrDefault(c => c.Id == characterId)?.Name ?? characterId;
+            return _session.CharacterVisuals != null ? _session.CharacterVisuals.FindShortName(characterId, coreName) : coreName;
         }
     }
 }

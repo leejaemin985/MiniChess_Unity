@@ -35,7 +35,7 @@ namespace MiniChess.Client.Units
 
         [Tooltip("일반 이동에서 칸 하나를 지나는 시간(초).")]
         [SerializeField, Min(0f)] private float moveCellDuration = 0.16f;
-        [Tooltip("돌진 전체에 걸리는 시간(초, 칸 수와 무관). 돌진 경로 이펙트(FX_WarriorDashPath)의 travelTime 과 맞춘다.")]
+        [Tooltip("돌진 전체에 걸리는 시간(초, 칸 수와 무관). 돌진 경로 이펙트(PathEffect)도 이 시간을 받는다.")]
         [SerializeField, Min(0f)] private float dashDuration = 0.25f;
         [Tooltip("밀려남/당겨짐에서 칸 하나를 지나는 시간(초). 감속하며 미끄러진다. 밀기 이펙트(자리 교정의 기둥)도 이 값을 쓴다.")]
         [SerializeField, Min(0f)] private float knockbackCellDuration = 0.1f;
@@ -51,11 +51,14 @@ namespace MiniChess.Client.Units
         [Tooltip("동작 동안 무기 궤적을 끌 때 클립 길이에 더하는 시간(초). 동작으로 들어가는 전환(AC_Unit 0.1)과 끝나고 대기로 돌아가는 전환(0.18) 동안의 휘두름까지 끈다.")]
         [SerializeField, Min(0f)] private float actionTrailMargin = 0.35f;
 
-        /// <summary>방금 소환되어 뷰를 만들 때 솟아오르는 연출을 할 소환물 Id(ExpectSummon).</summary>
-        private readonly HashSet<int> _appearing = new HashSet<int>();
+        /// <summary>방금 소환되어 뷰를 만들 때 솟아오르는 연출을 할 소환물 Id 와 솟기 시작하는 시간(ExpectSummon, null 이면 캐릭터 데이터의 등장 지연).</summary>
+        private readonly Dictionary<int, float?> _appearing = new Dictionary<int, float?>();
 
         /// <summary>밀려남/당겨짐에서 칸 하나를 지나는 시간(초). 밀기 이펙트가 기둥을 세우는 간격도 이것을 쓴다.</summary>
         public float KnockbackCellDuration => knockbackCellDuration;
+
+        /// <summary>돌진 전체에 걸리는 시간(초, 칸 수와 무관). 돌진 경로 이펙트(PathEffect)의 머리도 이 시간에 도착 칸에 닿는다.</summary>
+        public float DashDuration => dashDuration;
 
         /// <summary>유닛 몸체를 worldPoint(대상 칸 중심 등) 쪽으로 부드럽게 돌린다(시전 방향). 뷰가 없거나 자기 자리면 무시.</summary>
         public void FaceTowards(int unitId, Vector3 worldPoint)
@@ -83,10 +86,13 @@ namespace MiniChess.Client.Units
             return TryGetView(unitId, out UnitView view) ? view.GetActionLength(action) : 0f;
         }
 
-        /// <summary>곧 Sync 에서 뷰가 만들어질 소환물. 그 뷰는 소환자 캐릭터의 등장 시간대로 바닥에서 솟아오른다. Sync 전에 호출한다.</summary>
-        public void ExpectSummon(int summonId)
+        /// <summary>
+        /// 곧 Sync 에서 뷰가 만들어질 소환물. 그 뷰는 바닥에서 솟아오른다. Sync 전에 호출한다.
+        /// appearDelay: 솟기 시작하는 시간(초, 소환 이펙트가 소환 칸에 닿는 시간). null 이면 소환자 캐릭터 데이터의 등장 지연(SummonAppearDelay).
+        /// </summary>
+        public void ExpectSummon(int summonId, float? appearDelay = null)
         {
-            _appearing.Add(summonId);
+            _appearing[summonId] = appearDelay;
         }
 
         /// <summary>소환물의 소환물 데이터(자기 캐릭터 데이터에 없으면 소환자 캐릭터 것). 소환물이 아니거나 없으면 null.</summary>
@@ -215,11 +221,6 @@ namespace MiniChess.Client.Units
                 view.SuppressWeaponTrails(Mathf.Max(dashDuration, view.GetActionLength(action) + actionTrailMargin));
         }
 
-        public bool TryGetView(Unit unit, out UnitView view)
-        {
-            return _views.TryGetValue(unit.Id, out view);
-        }
-
         /// <summary>
         /// 화면 탭의 레이가 맞는 유닛 중 카메라에 가장 가까운 유닛의 칸(보드 위 유닛만). 맞는 유닛이 없으면 false.
         /// 칸 판정(판 평면)보다 먼저 써서, 비스듬히 볼 때 캐릭터 상반신을 눌러도 그 뒤 칸이 아니라 그 유닛이 눌리게 한다.
@@ -287,8 +288,10 @@ namespace MiniChess.Client.Units
             // 소환물: 소환자 캐릭터의 소환물 모습(분신 → 그림자). 방금 소환된 것이면 바닥에서 솟아오른다.
             CharacterVisual summonVisual = FindSummonVisual(unit);
             view.ApplySummonLook(summonVisual);
-            if (_appearing.Remove(unit.Id) && summonVisual != null)
-                view.PlayAppear(summonVisual.SummonAppearDelay, summonVisual.SummonAppearTime);
+            bool appearing = _appearing.TryGetValue(unit.Id, out float? appearDelay);
+            _appearing.Remove(unit.Id);
+            if (appearing && summonVisual != null)
+                view.PlayAppear(appearDelay ?? summonVisual.SummonAppearDelay, summonVisual.SummonAppearTime);
 
             return view;
         }

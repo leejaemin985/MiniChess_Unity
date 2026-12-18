@@ -1,3 +1,4 @@
+using MiniChess.Client.Common;
 using UnityEngine;
 
 namespace MiniChess.Client.Visuals.Effects
@@ -115,14 +116,14 @@ namespace MiniChess.Client.Visuals.Effects
 
         private void Apply(float time)
         {
-            float seam = EaseOut(Mathf.Clamp01(time / seamTime));
+            float seam = Ease.OutQuad(Mathf.Clamp01(time / seamTime));
             float openT = Mathf.Clamp01((time - seamTime) / openTime);
             float open = Mathf.LerpUnclamped(seamWidth, 1f, EaseOutBack(openT, overshoot));
             float flashT = Mathf.Clamp01((time - seamTime - openTime) / flashTime);
             bool flashing = time >= seamTime + openTime;
             float fade = (1f - flashT) * (1f - flashT);
             SetViews(seam, open, flashing ? flashGlow * fade : edgeGlow);
-            SetRims(open, EaseOut(openT), flashing ? 1f + (rimFlash - 1f) * fade : 1f);
+            SetRims(open, Ease.OutQuad(openT), flashing ? 1f + (rimFlash - 1f) * fade : 1f);
         }
 
         /// <summary>다 열린 모습으로 두고 테두리의 렌더러별 프로퍼티를 뗀다.</summary>
@@ -176,11 +177,6 @@ namespace MiniChess.Client.Visuals.Effects
                 _block.SetFloat(GlowIntensityId, _rimGlow[i] * glowScale);
                 _rimLines[i].SetPropertyBlock(_block);
             }
-        }
-
-        private static float EaseOut(float t)
-        {
-            return 1f - (1f - t) * (1f - t);
         }
 
         /// <summary>끝에서 s 만큼 넘쳤다가 1 로 돌아오는 감속 곡선.</summary>

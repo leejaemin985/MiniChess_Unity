@@ -19,6 +19,12 @@ namespace MiniChess.Client.UI
         public static readonly Color ButtonFill = new Color32(0x24, 0x23, 0x2B, 0xF2);
         public static readonly Color ButtonBorder = new Color32(0x8A, 0x88, 0x92, 0xFF);
 
+        /// <summary>고른 것(배치할 캐릭터, 배치 확정 버튼)의 바탕(주황).</summary>
+        public static readonly Color Selected = new Color(0.95f, 0.55f, 0.1f, 1f);
+
+        /// <summary>고른 설정과 확정·다시 시작 버튼의 바탕(초록).</summary>
+        public static readonly Color Confirm = new Color(0.2f, 0.5f, 0.3f, 1f);
+
         /// <summary>"◆ 3" 처럼 라벤더 마름모를 붙인 AP 표기(TMP 리치 텍스트).</summary>
         public static string Ap(int amount) => $"{Diamond} {amount}";
 

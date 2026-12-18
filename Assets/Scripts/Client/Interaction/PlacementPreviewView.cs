@@ -14,11 +14,6 @@ namespace MiniChess.Client.Interaction
     /// </summary>
     public class PlacementPreviewView : MonoBehaviour
     {
-        private static readonly int ColorId = Shader.PropertyToID("_BaseColor");
-        /// <summary>UnitView 의 발밑 팀 고리와 같은 머티리얼/지름.</summary>
-        private const string TeamRingPath = "Materials/TeamRing";
-        private const float TeamRingSize = 0.8f;
-
         [SerializeField, Range(0f, 1f)] private float ghostLighten = 0.5f;
 
         private readonly List<GameObject> _ghosts = new List<GameObject>();
@@ -126,33 +121,18 @@ namespace MiniChess.Client.Interaction
             return root;
         }
 
-        /// <summary>발밑에 옅은 팀 색 고리(UnitView 의 팀 고리와 같은 모양).</summary>
+        /// <summary>발밑에 옅은 팀 색 고리(UnitView 의 팀 고리와 같은 TeamRing).</summary>
         private static void CreateRing(Transform parent, Color color)
         {
-            Material material = Resources.Load<Material>(TeamRingPath);
-            if (material == null)
-                return;
-
-            GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            ring.name = "Team Ring";
-            Destroy(ring.GetComponent<Collider>()); // 클릭은 칸이 받는다
-            ring.transform.SetParent(parent, false);
-            ring.transform.localPosition = Vector3.up * 0.015f;
-            ring.transform.localRotation = Quaternion.Euler(90f, 0f, 0f); // 바닥에 눕힌다
-            ring.transform.localScale = Vector3.one * TeamRingSize;
-            var renderer = ring.GetComponent<Renderer>();
-            renderer.sharedMaterial = material;
-            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
-            SetColor(renderer, color);
+            Renderer ring = TeamRing.Create(parent);
+            if (ring != null)
+                SetColor(ring, color);
         }
 
         private static void SetColor(Renderer renderer, Color color)
         {
             var block = new MaterialPropertyBlock();
-            renderer.GetPropertyBlock(block);
-            block.SetColor(ColorId, color);
-            renderer.SetPropertyBlock(block);
+            RendererColor.SetBaseColor(renderer, block, color);
         }
     }
 }

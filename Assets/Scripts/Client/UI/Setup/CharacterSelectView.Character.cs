@@ -118,14 +118,7 @@ namespace MiniChess.Client.UI
         private static string CostLabel(int? cost) =>
             $"<color=#FFFFFF40>|</color>  {HudPalette.Diamond} {cost?.ToString() ?? "?"} AP";
 
-        private string SkillName(CharacterDefinition character, string skillId)
-        {
-            SkillDefinition definition = _session.State.Skills.Find(skillId);
-            if (!string.IsNullOrEmpty(definition?.Name))
-                return definition.Name;
-
-            string prefix = character.Id + "_";
-            return skillId.StartsWith(prefix) ? skillId.Substring(prefix.Length) : skillId;
-        }
+        private string SkillName(CharacterDefinition character, string skillId) =>
+            SkillText.Name(character.Id, skillId, _session.State.Skills.Find(skillId));
     }
 }

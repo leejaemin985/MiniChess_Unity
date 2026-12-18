@@ -46,7 +46,7 @@ namespace MiniChess.Client.Units
             for (float t = 0f; t < duration; t += Time.deltaTime)
             {
                 float pop = Mathf.Clamp01(t / IconPopTime);
-                _iconRoot.localScale = Vector3.one * Mathf.Lerp(0.5f, 1f, 1f - (1f - pop) * (1f - pop));
+                _iconRoot.localScale = Vector3.one * Mathf.Lerp(0.5f, 1f, Ease.OutQuad(pop));
 
                 float remaining = duration - t;
                 _icon.color = new Color(1f, 1f, 1f, remaining < IconFadeTime ? remaining / IconFadeTime : 1f);

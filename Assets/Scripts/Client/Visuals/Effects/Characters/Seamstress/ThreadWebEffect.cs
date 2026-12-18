@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using MiniChess.Client.Common;
 using UnityEngine;
 
 namespace MiniChess.Client.Visuals.Effects
@@ -216,7 +217,7 @@ namespace MiniChess.Client.Visuals.Effects
             for (int i = 0; i < _strands.Count; i++)
             {
                 float reach = Mathf.Clamp01((_elapsed - _weaveStart - weaveStep * i) / weaveTime);
-                reach = 1f - (1f - reach) * (1f - reach);
+                reach = Ease.OutQuad(reach);
                 DrawStrand(i, reach, shake, unravel);
             }
 

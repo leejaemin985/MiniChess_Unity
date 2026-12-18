@@ -19672,7 +19672,6 @@ MonoBehaviour:
   smoke: {fileID: 2954020475065147879}
   path: {fileID: 3901805595027430721}
   pathReferenceLength: 3
-  travelTime: 0.25
   lingerTime: 0.5
   wakeWidth: 1
   wakeHeight: 0.04

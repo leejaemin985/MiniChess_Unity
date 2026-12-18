@@ -1,3 +1,4 @@
+using MiniChess.Client.Common;
 using UnityEngine;
 
 namespace MiniChess.Client.Visuals.Effects
@@ -42,7 +43,7 @@ namespace MiniChess.Client.Visuals.Effects
         private void Apply()
         {
             float s = appearTime > 0f ? Mathf.Clamp01(_elapsed / appearTime) : 1f;
-            rig.SetScale(1f - (1f - s) * (1f - s));
+            rig.SetScale(Ease.OutQuad(s));
 
             // 나타나는 동안 밝아지고, 다 나타난 뒤 glowFlashTime 동안 기본 세기로 준다.
             float flash = _elapsed < appearTime ? s : Mathf.Clamp01(1f - (_elapsed - appearTime) / glowFlashTime);

@@ -1,3 +1,4 @@
+using MiniChess.Client.Common;
 using UnityEngine;
 
 namespace MiniChess.Client.Visuals.Effects
@@ -159,7 +160,7 @@ namespace MiniChess.Client.Visuals.Effects
             if (_phase == Phase.Aiming)
             {
                 float t = Mathf.Clamp01(_time / closeTime);
-                float ease = 1f - (1f - t) * (1f - t) * (1f - t);
+                float ease = Ease.OutCubic(t);
                 float scale = Mathf.Lerp(startScale, 1f, ease);
                 for (int i = 0; i < pieces.Length; i++)
                 {

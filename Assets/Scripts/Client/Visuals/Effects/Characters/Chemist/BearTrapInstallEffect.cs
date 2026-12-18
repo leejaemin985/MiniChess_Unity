@@ -1,3 +1,4 @@
+using MiniChess.Client.Common;
 using UnityEngine;
 
 namespace MiniChess.Client.Visuals.Effects
@@ -6,7 +7,7 @@ namespace MiniChess.Client.Visuals.Effects
     /// 속박 덫 설치(FX_BearTrapInstall). 스킬 모션이 시작될 때 시전자 자리에 꺼내진다(시전 이펙트, 카탈로그 castOnMotionStart).
     /// 모션 시작에서 startFrame 뒤 시전자 몸 앞 forwardOffset 바닥에 닫힌 채 커지며 나타나고, 턱이 바깥으로 넘어가듯(처음 느리게, 바닥에 닿을 때 빠르게) 열려
     /// 바닥에서 살짝 튄 뒤 holdTime 만큼 있다가 작아지며 사라진다. 다 사라지면 스스로 풀로 돌아간다.
-    ///   - 실제 덫은 이 덫이 사라지기 시작할 때 놓인 칸에 나타나 옮겨 가는 것처럼 보인다. 스킬 클립의 Hit 이벤트(상태 반영 시점)를 그 순간(HandOffTime)에 둔다.
+    ///   - 실제 덫은 이 덫이 사라지기 시작할 때 놓인 칸에 나타나 옮겨 가는 것처럼 보인다. 스킬 클립의 Hit 이벤트(상태 반영 시점)를 그 순간(모션 시작부터 startFrame / 30 + openTime + landBounceTime + holdTime 초)에 둔다.
     ///   - 상대에게도 보이지만 시전자 앞이라 덫을 놓은 칸은 드러나지 않는다(숨긴 스킬은 시전자가 돌지도 않는다).
     ///   - 방향: 턱이 시전자 왼쪽/오른쪽으로 열리게(손을 벌리는 방향) 경첩축(X)을 시전자 앞으로 둔다. 크기는 프리팹의 모델 크기(작게).
     ///   - 프레임은 스킬 클립 기준(30fps).
@@ -41,9 +42,6 @@ namespace MiniChess.Client.Visuals.Effects
         private float _elapsed;
         private bool _shown;
         private bool _done;
-
-        /// <summary>모션 시작부터 덫이 사라지기 시작할 때까지(초). 스킬 클립의 Hit 이벤트를 여기에 맞춘다.</summary>
-        public float HandOffTime => startFrame / FrameRate + openTime + landBounceTime + holdTime;
 
         protected override bool IsFinished => _done && !IsAnyParticleAlive();
 
@@ -96,7 +94,7 @@ namespace MiniChess.Client.Visuals.Effects
 
             float s = appearTime > 0f ? Mathf.Clamp01(t / appearTime) : 1f;
             float fade = 1f - v * v;
-            rig.SetScale((1f - (1f - s) * (1f - s)) * fade);
+            rig.SetScale(Ease.OutQuad(s) * fade);
 
             float flash = t < openTime ? 0f : Mathf.Clamp01(1f - (t - openTime) / glowFlashTime);
             rig.SetGlow((glowBase * s + glowFlash * flash * flash) * fade);

@@ -65,27 +65,27 @@ namespace MiniChess.Client.Units
             return view.GetArrivalDelay(_coordinates.ToWorld(cell));
         }
 
-        /// <summary>유닛을 from 칸 관문으로 가라앉혔다가 to 칸 관문에서 솟아오르게 한다(실 관문 등). Sync 전에 호출한다.</summary>
-        public void PlayPortal(int unitId, Position from, Position to, float delay, float sinkTime, float riseTime)
+        /// <summary>
+        /// 유닛을 워프 이펙트(effect)대로 from 칸에서 to 칸으로 옮긴다. Sync 전에 호출한다.
+        /// 걸어서 지나는 워프(effect.BeginWalk 가 길을 돌려줌, 실 관문)면 입구로 걸어 들어가 출구에서 걸어 나오고,
+        /// 아니면 출발 칸으로 가라앉았다가 도착 칸에서 솟아오른다(effect 의 SinkDelay, SinkTime, RiseTime).
+        /// </summary>
+        public void PlayWarp(int unitId, Position from, Position to, WarpEffect effect)
         {
-            if (_coordinates == null || !TryGetView(unitId, out UnitView view))
+            if (_coordinates == null || effect == null || !TryGetView(unitId, out UnitView view))
                 return;
 
-            view.BeginPortal(_coordinates.ToWorld(from), _coordinates.ToWorld(to), delay, sinkTime, riseTime);
-        }
-
-        /// <summary>유닛이 실 관문(portal 이 세운 입구/출구 문)을 걸어서 지나 from 칸에서 to 칸으로 간다. Sync 전에 호출한다.</summary>
-        public void PlayPortalWalk(int unitId, Position from, Position to, ThreadPortalEffect portal)
-        {
-            if (_coordinates == null || portal == null || !TryGetView(unitId, out UnitView view))
+            // 일반 이동 속도를 기준으로 문이 정한 속도와 일반 이동과 같은 대시 자세로 걷는다. 문은 그 속도로 걷기 끝과 닫는 시각을 다시 잡는다.
+            if (effect.BeginWalk(MoveSpeed) is PortalWalk walk)
+            {
+                view.BeginPortalWalk(_coordinates.ToWorld(from), _coordinates.ToWorld(to), walk.Entry, walk.Exit,
+                    walk.Delay, walk.Speed, walk.ClipGlowColor, walk.ClipGlowWidth, dashPoseIn, dashPoseOut);
+                // 문 뒤로 옮겨지고(순간이동), 돌고 미끄러지는 동안 무기 끝이 빨라져 궤적이 생기므로 다 걸어 나와 대시 자세가 풀릴 때까지 끈다(이때 만든 몸체 사본까지).
+                view.SuppressWeaponTrails(walk.Duration + DashSettleTime);
                 return;
+            }
 
-            // 일반 이동 속도를 기준으로 문이 정한 속도(WalkSpeed)와 일반 이동과 같은 대시 자세로 걷는다. 문은 그 속도로 걷기 끝과 닫는 시각을 다시 잡는다.
-            portal.BeginWalk(MoveSpeed);
-            view.BeginPortalWalk(_coordinates.ToWorld(from), _coordinates.ToWorld(to), portal.EntryPosition, portal.ExitPosition,
-                portal.WalkDelay, portal.WalkSpeed, portal.ClipGlowColor, portal.ClipGlowWidth, dashPoseIn, dashPoseOut);
-            // 문 뒤로 옮겨지고(순간이동), 돌고 미끄러지는 동안 무기 끝이 빨라져 궤적이 생기므로 다 걸어 나와 대시 자세가 풀릴 때까지 끈다(이때 만든 몸체 사본까지).
-            view.SuppressWeaponTrails(portal.WalkTime + DashSettleTime);
+            view.BeginPortal(_coordinates.ToWorld(from), _coordinates.ToWorld(to), effect.SinkDelay, effect.SinkTime, effect.RiseTime);
         }
     }
 }

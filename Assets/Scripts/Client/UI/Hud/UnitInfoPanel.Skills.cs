@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using MiniChess.Client.Visuals;
 using MiniChess.Core.Actions;
 using MiniChess.Core.Controller;
-using MiniChess.Core.Skills;
 using MiniChess.Core.State;
 using UnityEngine;
 using UnityEngine.UI;
@@ -51,7 +50,7 @@ namespace MiniChess.Client.UI
                     ? HudPalette.Ap(_session.State.Rules.GetSkillCost(unit.Team, skill.Definition))
                     : $"{HudPalette.Diamond} ?";
 
-                _skillButtons[i].Set(DisplayName(unit, skill.Id, skill.Definition), cost, null,
+                _skillButtons[i].Set(SkillText.Name(unit.Stats.Base.Id, skill.Id, skill.Definition), cost, null,
                     active ? activeColor : usable ? usableColor : unusableColor, active ? activeBorderColor : borderColor);
 
                 float artFocus = 0.5f;
@@ -182,16 +181,6 @@ namespace MiniChess.Client.UI
                 _selection.CancelSkill();
             else
                 _selection.BeginSkill(skillId);
-        }
-
-        /// <summary>스킬 정의의 이름(예: "강타"). 정의가 없으면 Id 에서 캐릭터 접두어를 뗀 것.</summary>
-        private static string DisplayName(Unit unit, string skillId, SkillDefinition definition)
-        {
-            if (!string.IsNullOrEmpty(definition?.Name))
-                return definition.Name;
-
-            string prefix = unit.Stats.Base.Id + "_";
-            return skillId.StartsWith(prefix) ? skillId.Substring(prefix.Length) : skillId;
         }
     }
 }

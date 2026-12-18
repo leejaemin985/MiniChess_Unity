@@ -240,15 +240,19 @@ namespace MiniChess.Client.Presentation
             return effect;
         }
 
-        /// <summary>소환 연출(분신: 그림자가 소환 칸으로 미끄러져 가 연기로 솟음)을 소환자 → 소환 칸으로 재생한다. 소환물 데이터가 없거나 소환자 뷰가 없으면 재생하지 않는다.</summary>
-        public void PlaySummon(int ownerId, Position cell)
+        /// <summary>
+        /// 소환 연출(분신: 그림자가 소환 칸으로 미끄러져 가 연기로 솟음)을 소환자 → 소환 칸으로 재생한다. 소환물 데이터가 없거나 소환자 뷰가 없으면 재생하지 않는다.
+        /// 이펙트가 소환 칸에 닿는 시간(초, LineEffect.ArriveTime)을 알려 주면 돌려준다(소환물 몸체가 그때 솟아오른다). 재생하지 않았거나 모르면 null.
+        /// </summary>
+        public float? PlaySummon(int ownerId, Position cell)
         {
             LineEffect prefab = _units != null ? _units.FindSummonVisualByOwner(ownerId)?.SummonSpawnEffect : null;
             if (prefab == null || _casters == null || _coordinates == null || !_units.TryGetView(ownerId, out UnitView owner))
-                return;
+                return null;
 
-            _casters.ForUnit(owner.Unit).GetPool(prefab, poolSize).Get(owner.transform.position)
-                .Place(owner.transform.position, _coordinates.ToWorld(cell));
+            LineEffect effect = _casters.ForUnit(owner.Unit).GetPool(prefab, poolSize).Get(owner.transform.position);
+            effect.Place(owner.transform.position, _coordinates.ToWorld(cell));
+            return effect.ArriveTime > 0f ? effect.ArriveTime : (float?)null;
         }
 
         /// <summary>소환물이 사라지는(사망) 연출을 그 자리에서 재생한다. 소환물이 아니거나 데이터가 없으면 재생하지 않는다. 뷰를 숨기기 전에 호출한다.</summary>
@@ -315,9 +319,14 @@ namespace MiniChess.Client.Presentation
 
             Vector3 start = _coordinates.ToWorld(from);
             Vector3 end = _coordinates.ToWorld(to);
-            LineEffect prefab = _catalog.FindPath(skillId);
+            PathEffect prefab = _catalog.FindPath(skillId);
             if (prefab != null)
-                GetCaster(casterId).GetPool(prefab, poolSize).Get(start).Place(start, end);
+            {
+                PathEffect effect = GetCaster(casterId).GetPool(prefab, poolSize).Get(start);
+                if (_units != null)
+                    effect.TravelTime = _units.DashDuration;
+                effect.Place(start, end);
+            }
 
             HitEffect travel = _catalog.FindTravel(skillId);
             if (travel != null && _units != null && _units.TryGetView(casterId, out UnitView caster))

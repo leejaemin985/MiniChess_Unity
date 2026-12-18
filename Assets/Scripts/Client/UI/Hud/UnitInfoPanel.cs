@@ -212,7 +212,7 @@ namespace MiniChess.Client.UI
                 default:
                     Unit unit = _selection.Selected;
                     string skillId = _selection.PendingSkillId;
-                    return unit != null && skillId != null ? DisplayName(unit, skillId, _session.State?.Skills.Find(skillId)) : "스킬";
+                    return unit != null && skillId != null ? SkillText.Name(unit.Stats.Base.Id, skillId, _session.State?.Skills.Find(skillId)) : "스킬";
             }
         }
 

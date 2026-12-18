@@ -64,11 +64,8 @@ namespace MiniChess.Client.Presentation
 
             LineEffect effect = _casters.ForUnit(source.Unit).GetPool(prefab, poolSize).Get(target.transform.position);
             effect.Place(target.transform.position, source.transform.position);
-            if (!(effect is GuardRedirectEffect redirect))
-                return 0f;
-
-            redirect.SetGuardFacing(source.Forward);
-            return redirect.ArriveTime;
+            effect.SetTargetFacing(source.Forward);
+            return effect.ArriveTime;
         }
     }
 }

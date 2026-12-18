@@ -11,14 +11,13 @@ namespace MiniChess.Client.Units
     /// 기본 머티리얼(SetBaseMaterial, 분신의 그림자 등)을 쓰면 원래 머티리얼 대신 그것이 기본 모습이 되고, 매 프레임 몸체 높이 범위(_BottomY/_TopY)를 넣어 준다.
     /// 그 몸체는 바닥에서 솟아오르며 형체를 갖출 수 있다(Appear, _FillHeight).
     /// 사본(CreateCopy): 같은 모델과 지금 모습(기본/교체 머티리얼, 색, 설치 자세, 애니메이션 상태, 대시 자세, 마법 실 모양)을 한 몸체를 하나 더 만든다(관문 반대쪽에 보일 몸).
-    /// 몸체 아래 마법 실(MagicThread)도 렌더러라 평면 자르기와 사본에 같이 들어간다.
+    /// 몸체 아래 마법 실도 렌더러라 평면 자르기와 사본에 같이 들어가고, 월드 좌표 상태는 IWorldSpacePart 로 옮긴다.
     /// 연출은 기능별 부분 파일에 있다: 굳기/깨지기(UnitBody.Transition), 순간이동 노이즈(UnitBody.Blink),
     /// 평면 자르기(UnitBody.PlaneClip, 실 관문 통과), 대시 자세(UnitBody.Dash).
     /// 동작 클립 재생과 클립 정보(이벤트 시간, 길이), 사본에 애니메이션 상태 옮기기는 UnitBody.Animation.
     /// </summary>
     public partial class UnitBody : MonoBehaviour
     {
-        private static readonly int ColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int FillHeightId = Shader.PropertyToID("_FillHeight");
         private static readonly int BottomYId = Shader.PropertyToID("_BottomY");
         private static readonly int TopYId = Shader.PropertyToID("_TopY");
@@ -99,7 +98,7 @@ namespace MiniChess.Client.Units
                 copy.SetTint(_tint.Value);
             copy.SyncInstalled(_installed);
             copy.CopyAnimation(_animator);
-            copy.CopyThreads(this);
+            copy.CopyWorldSpaceParts(this);
             copy._dashWeight = _dashWeight;
             copy._dashing = _dashing;
             copy._dashIn = _dashIn;
@@ -116,21 +115,21 @@ namespace MiniChess.Client.Units
         }
 
         /// <summary>
-        /// 몸체를 순간이동시킨 뒤(관문 통과 등) 월드 좌표로 움직이는 부품(마법 실)을 offset 만큼 같이 옮긴다. 옮기지 않으면 실이 옛 자리에서 끌려온다.
+        /// 몸체를 순간이동시킨 뒤(관문 통과 등) 월드 좌표로 움직이는 부품(IWorldSpacePart, 마법 실 등)을 offset 만큼 같이 옮긴다. 옮기지 않으면 실이 옛 자리에서 끌려온다.
         /// </summary>
         public void ShiftWorldState(Vector3 offset)
         {
-            foreach (MagicThread thread in GetComponentsInChildren<MagicThread>())
-                thread.Shift(offset);
+            foreach (IWorldSpacePart part in GetComponentsInChildren<IWorldSpacePart>())
+                part.Shift(offset);
         }
 
-        /// <summary>source 몸체의 마법 실 상태를 같은 순서의 실에 그대로 가져온다(사본이 같은 자리에서 같은 모양으로 이어지게).</summary>
-        private void CopyThreads(UnitBody source)
+        /// <summary>source 몸체의 월드 좌표 부품(IWorldSpacePart) 상태를 같은 순서의 부품에 그대로 가져온다(사본이 같은 자리에서 같은 모양으로 이어지게).</summary>
+        private void CopyWorldSpaceParts(UnitBody source)
         {
-            MagicThread[] mine = GetComponentsInChildren<MagicThread>();
-            MagicThread[] theirs = source.GetComponentsInChildren<MagicThread>();
+            IWorldSpacePart[] mine = GetComponentsInChildren<IWorldSpacePart>();
+            IWorldSpacePart[] theirs = source.GetComponentsInChildren<IWorldSpacePart>();
             for (int i = 0; i < mine.Length && i < theirs.Length; i++)
-                mine[i].CopyFrom(theirs[i], Vector3.zero);
+                mine[i].CopyStateFrom(theirs[i]);
         }
 
         /// <summary>박격포 설치 여부(Unit.IsInstalled)를 몸체 자세(InstallStance: 무기 보관 위치, 보조 대기)에 반영한다. 자세 설정이 없는 몸체는 무시.</summary>
@@ -251,7 +250,7 @@ namespace MiniChess.Client.Units
             {
                 _appearTime += Time.deltaTime;
                 float t = Mathf.Clamp01((_appearTime - _appearDelay) / _appearDuration);
-                float eased = 1f - (1f - t) * (1f - t);
+                float eased = Ease.OutQuad(t);
                 fill = Mathf.Lerp(bottom - FillMargin, top + FillMargin, eased);
                 if (t >= 1f)
                     _appearTime = -1f;
@@ -305,9 +304,7 @@ namespace MiniChess.Client.Units
                     continue;
                 }
 
-                target.GetPropertyBlock(_block);
-                _block.SetColor(ColorId, _tint.Value);
-                target.SetPropertyBlock(_block);
+                RendererColor.SetBaseColor(target, _block, _tint.Value);
             }
         }
 

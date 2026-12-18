@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using MiniChess.Client.Common;
 using UnityEngine;
 
 namespace MiniChess.Client.Visuals
@@ -23,7 +24,7 @@ namespace MiniChess.Client.Visuals
     /// </summary>
     [RequireComponent(typeof(LineRenderer))]
     [DefaultExecutionOrder(1000)]
-    public sealed partial class MagicThread : MonoBehaviour
+    public sealed partial class MagicThread : MonoBehaviour, IWorldSpacePart
     {
         public Transform startAnchor;
         public Transform endAnchor;
@@ -106,8 +107,6 @@ namespace MiniChess.Client.Visuals
         /// <summary>지금 점들을 놓을 때의 startAnchor. 바뀌면 다시 놓는다.</summary>
         private Transform _builtAnchor;
 
-        public IReadOnlyList<Vector3> Nodes => _nodes;
-
         /// <summary>
         /// 켜면 흐느적거리기를 끄고 실이 바늘귀가 지나간 길을 그대로 밟아 따라오게 한다(바늘이 나는 동안). 지나간 길은 지금 실 모양에서 시작한다.
         /// 끄면 지나간 길 기록을 멈추고(손 떨림이 실에 남지 않게), flowFadeTime 동안 지나간 길로 끌어당기는 힘이 빠지며 흐느적거리기가 서서히 다시 켜진다.
@@ -165,6 +164,13 @@ namespace MiniChess.Client.Visuals
             _flowCount = source._flowCount;
             _flowSinceSample = source._flowSinceSample;
             _builtAnchor = startAnchor;
+        }
+
+        /// <summary>사본 몸체의 같은 자리 실(source)의 지금 상태를 그대로 가져온다(IWorldSpacePart, 관문 사본). 실이 아니면 무시한다.</summary>
+        void IWorldSpacePart.CopyStateFrom(IWorldSpacePart source)
+        {
+            if (source is MagicThread thread)
+                CopyFrom(thread, Vector3.zero);
         }
 
         /// <summary>실 전체(점, 지나간 길, 흐느적거림 기록)를 offset 만큼 옮긴다. 유닛을 순간이동시킬 때 실이 끌려가지 않게 한다.</summary>
@@ -314,7 +320,7 @@ namespace MiniChess.Client.Visuals
             {
                 Vector3 p0 = _nodes[Mathf.Max(i - 1, 0)], p1 = _nodes[i], p2 = _nodes[i + 1], p3 = _nodes[Mathf.Min(i + 2, nodeCount - 1)];
                 for (int s = 0; s < subdivisions; s++)
-                    _render[k++] = CatmullRom(p0, p1, p2, p3, s / (float)subdivisions);
+                    _render[k++] = Spline.CatmullRom(p0, p1, p2, p3, s / (float)subdivisions);
             }
             _render[k] = _nodes[nodeCount - 1];
             AddNoise();

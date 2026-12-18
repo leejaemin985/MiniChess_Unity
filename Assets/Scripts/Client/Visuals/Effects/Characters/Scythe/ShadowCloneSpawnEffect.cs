@@ -5,7 +5,7 @@ namespace MiniChess.Client.Visuals.Effects
     /// <summary>
     /// 그림자 분신 소환(FX_ShadowCloneSpawn). 소환자 발밑 그림자(shadow, 바닥에 눕힌 짙은 보라 얼룩 + 연기 꼬리)가 떨어져 나와
     /// 바닥을 타고 소환 칸으로 미끄러져 가고(slideTime), 닿는 순간 보라 연기가 솟구친다(burst). 분신 몸체는 그때부터 바닥에서 솟아오른다
-    /// (CharacterVisual.summonAppearDelay 를 slideTime 과 맞춘다).
+    /// (닿는 시간 ArriveTime = slideTime 을 연출 쪽이 받아 분신 몸체를 솟게 한다).
     /// </summary>
     public sealed class ShadowCloneSpawnEffect : LineEffect
     {
@@ -19,6 +19,9 @@ namespace MiniChess.Client.Visuals.Effects
         private Vector3 _to;
         private float _elapsed;
         private bool _sliding;
+
+        /// <summary>소환 칸에 닿는 시간(초). 분신 몸체가 이때 솟아오르기 시작한다(SkillEffectsView.PlaySummon → UnitsView.ExpectSummon).</summary>
+        public override float ArriveTime => slideTime;
 
         protected override bool PlayParticlesOnSpawn => false;
 

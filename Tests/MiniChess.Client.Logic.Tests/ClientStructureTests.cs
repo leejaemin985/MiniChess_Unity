@@ -54,6 +54,11 @@ namespace MiniChess.Client.Tests
 
         private static readonly Regex NamespaceLine = new Regex(@"^namespace ([\w.]+)", RegexOptions.Multiline);
 
+        /// <summary>네임스페이스 바로 안(들여쓰기 4칸)에 선언된 타입 이름.</summary>
+        private static readonly Regex DeclaredTypes = new Regex(
+            @"^    (?:\[[^\n]*\]\s*)?(?:(?:public|internal|static|sealed|abstract|partial|readonly)\s+)*(?:class|struct|enum|interface)\s+(\w+)",
+            RegexOptions.Multiline);
+
         /// <summary>클래스 바로 안(들여쓰기 8칸)의 메서드, 생성자, 속성 선언 줄. 이름을 잡는다.</summary>
         private static readonly Regex MemberLine = new Regex(
             @"^        (?:\[[^\]]*\]\s*)*(?:(?:public|private|protected|internal|static|override|virtual|abstract|async|sealed|new|extern|unsafe)\s+)+[\w<>\[\],.?() ]+?\s+(\w+)\s*\(");
@@ -97,6 +102,27 @@ namespace MiniChess.Client.Tests
 
             Assert.True(problems.Count == 0, string.Join("\n", problems));
         }
+
+        [Fact]
+        public void SharedCode_DoesNotNameCharacterTypes()
+        {
+            List<SourceFile> files = SourceFile.All().Where(file => !file.Path.StartsWith("Editor/")).ToList();
+            var characterTypes = new HashSet<string>(files.Where(IsCharacterCode).SelectMany(file => DeclaredTypes.Matches(file.Text).Select(match => match.Groups[1].Value)));
+            Assert.NotEmpty(characterTypes);
+
+            var problems = new List<string>();
+            foreach (SourceFile file in files.Where(file => !IsCharacterCode(file)))
+            {
+                string code = file.CodeWithoutComments;
+                foreach (string type in characterTypes.Where(type => Regex.IsMatch(code, $@"\b{type}\b")).OrderBy(type => type))
+                    problems.Add($"{file.Path}: 캐릭터 전용 타입 {type} 을 쓴다(공용 종류 클래스의 가상 멤버나 인터페이스로 연다)");
+            }
+
+            Assert.True(problems.Count == 0, string.Join("\n", problems));
+        }
+
+        /// <summary>캐릭터 전용 코드(Characters/{캐릭터}/ 아래)인지.</summary>
+        private static bool IsCharacterCode(SourceFile file) => file.Folder.Split('/').Contains("Characters");
 
         [Fact]
         public void RuntimeFilesAndMethods_StayWithinTheSizeLimits()
@@ -180,6 +206,9 @@ namespace MiniChess.Client.Tests
             }
 
             public string Namespace { get; }
+
+            /// <summary>// 주석(/// 요약 주석 포함)을 뺀 코드. 주석에 적은 타입 이름은 참조로 보지 않는다.</summary>
+            public string CodeWithoutComments => Regex.Replace(Text, @"//[^\n]*", string.Empty);
 
             public static IEnumerable<SourceFile> All()
             {

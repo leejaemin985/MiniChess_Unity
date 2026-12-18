@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using MiniChess.Client.Common;
 using UnityEngine;
 
 namespace MiniChess.Client.Units
@@ -59,7 +60,7 @@ namespace MiniChess.Client.Units
             if (_transition == Transition.Petrify)
             {
                 GetHeightRange(out float bottom, out float top);
-                float eased = 1f - (1f - t) * (1f - t);
+                float eased = Ease.OutQuad(t);
                 _overlayBlock.SetFloat(FillHeightId, Mathf.Lerp(bottom - FillMargin, top + FillMargin, eased));
             }
             else

@@ -1,3 +1,4 @@
+using MiniChess.Client.Common;
 using UnityEngine;
 
 namespace MiniChess.Client.Units
@@ -46,7 +47,7 @@ namespace MiniChess.Client.Units
                 return;
 
             float t = Mathf.Clamp01((Time.time - _turnStart) / TurnTime);
-            ApplyYaw(Mathf.Lerp(_turnFrom, _turnTo, 1f - (1f - t) * (1f - t)));
+            ApplyYaw(Mathf.Lerp(_turnFrom, _turnTo, Ease.OutQuad(t)));
             if (t >= 1f)
                 _turning = false;
         }

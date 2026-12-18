@@ -1,3 +1,4 @@
+using MiniChess.Client.Common;
 using UnityEngine;
 
 namespace MiniChess.Client.Visuals
@@ -47,19 +48,13 @@ namespace MiniChess.Client.Visuals
             float to = k + 1 < n ? _points[k + 1].Frame : _points[0].Frame + loopFrames;
             float span = to - from;
             float t = span > 1e-4f ? Mathf.Clamp01((frame - from) / span) : 0f;
-            return CatmullRom(PathPoint(k - 1), PathPoint(k), PathPoint(k + 1), PathPoint(k + 2), t);
+            return Spline.CatmullRom(PathPoint(k - 1), PathPoint(k), PathPoint(k + 1), PathPoint(k + 2), t);
         }
 
         private Vector3 PathPoint(int index)
         {
             int n = _points.Count;
             return _points[((index % n) + n) % n].transform.position;
-        }
-
-        private static Vector3 CatmullRom(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, float t)
-        {
-            float t2 = t * t, t3 = t2 * t;
-            return 0.5f * (2f * p1 + (p2 - p0) * t + (2f * p0 - 5f * p1 + 4f * p2 - p3) * t2 + (3f * p1 - p0 - 3f * p2 + p3) * t3);
         }
 
 #if UNITY_EDITOR

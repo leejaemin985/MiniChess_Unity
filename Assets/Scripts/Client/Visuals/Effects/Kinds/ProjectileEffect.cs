@@ -90,9 +90,6 @@ namespace MiniChess.Client.Visuals.Effects
         /// <summary>대상 칸 윗면 중심(월드, Place 에 넘긴 값).</summary>
         protected Vector3 TargetCell { get; private set; }
 
-        /// <summary>날아가는 중인지(발사 전 대기 포함).</summary>
-        protected bool IsFlying => _flying;
-
         /// <summary>
         /// Place 뒤 발사까지 기다리는 시간(초). 0 이면 바로 발사한다. 0 보다 크면 스킬 모션과 함께 먼저 재생하는 조준형 투사체다(SkillEffectsView.HasAimedProjectile).
         /// LaunchesOnCasterHit 이면 시전자 클립의 Hit 시간을 받았을 때 그것을 대신 쓴다.

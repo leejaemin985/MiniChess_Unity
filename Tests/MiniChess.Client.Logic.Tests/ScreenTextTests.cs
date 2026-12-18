@@ -1,5 +1,7 @@
 using MiniChess.Client.UI;
 using MiniChess.Core.Capture;
+using MiniChess.Core.Presets;
+using MiniChess.Core.Skills;
 using MiniChess.Protocol;
 using Xunit;
 
@@ -57,6 +59,16 @@ namespace MiniChess.Client.Tests
             var room = new RoomSummary { RoomId = "ABC123", MemberCount = 1, Capacity = 2, Playing = playing, CanEnter = canEnter };
 
             Assert.Equal($"ABC123    1/2    {state}", LobbyText.RoomRow(room));
+        }
+
+        [Fact]
+        public void SkillName_IsTheDefinitionName_OrTheIdWithoutTheCharacterPrefix()
+        {
+            Assert.Equal("SMASH", SkillText.Name("WARRIOR", "WARRIOR_SMASH", null));
+            Assert.Equal("OTHER_SMASH", SkillText.Name("WARRIOR", "OTHER_SMASH", null));
+
+            SkillDefinition named = PrototypeTestPreset.CreateSkills().All.First(skill => !string.IsNullOrEmpty(skill.Name));
+            Assert.Equal(named.Name, SkillText.Name("ANY", named.Id, named));
         }
 
         [Fact]
