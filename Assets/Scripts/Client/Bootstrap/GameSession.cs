@@ -26,14 +26,13 @@ using UnityEngine;
 namespace MiniChess.Client.Bootstrap
 {
     /// <summary>
-    /// 한 경기의 진입점. 뷰를 만들어 서로 잇고, 경기 진행 쪽(IMatchChannel)의 결과를 연출(BattlePresenter)에 넘긴다.
+    /// 한 경기의 진입점(Unity 쪽). 뷰를 만들어 서로 잇고, 경기 진행(MatchSession)의 결과를 연출(BattlePresenter)에 넘긴다.
     /// 클라이언트는 Game.State 를 읽어 그리기만 하고, 변경은 이 클래스의 Try* 를 거쳐 명령 메시지(Protocol)로만 한다.
     /// 표시용 조회는 Game 의 Get* 를 직접 쓴다. 뷰 참조가 비어 있으면 자식 오브젝트로 직접 만든다.
-    ///   로컬: LocalMatchHost 가 명령을 실제 경기(Authority, 서버 역할)에 바로 실행한다. 요청 팀은 현재 턴의 팀(한 화면 교대 플레이) 또는 봇 팀이다.
-    ///         사람 한 팀 vs 봇이면 온라인과 같은 경로로 사람 팀 시점 스냅샷과 걸러진 이벤트만 화면에 쓴다(숨김 규칙은 GameProjection 한 곳).
-    ///   온라인: OnlineMatchClient 가 명령을 서버에 보내기만 한다. 서버가 상태가 바뀔 때마다 보내는 내 팀 시점의 스냅샷으로 경기를 새로 만들어
-    ///          (GameController.Restore) 화면과 조회에 쓴다. 상대에게 숨겨진 정보(상대 덫, 포격 조준 칸)는 스냅샷에 없으므로 이 클라이언트도 알 수 없다.
-    /// 어느 쪽이든 결과(시점 경기 + 이벤트)는 BattlePresenter 가 연출하고, 타격 시점에 화면을 새 시점 경기로 바꾼다(ApplyView).
+    /// 경기 방식별 진행(로컬: LocalMatchHost, 온라인: OnlineMatchClient), 명령 만들기, 보이는 경기와 경기 번호, 조작 팀, 대기방 상태는
+    /// Unity 를 모르는 MatchSession 이 맡는다. 여기서는 인스펙터 설정, 뷰, 맵, 연출, 앱 생명주기를 잇는다.
+    /// 상대에게 숨겨진 정보(상대 덫, 포격 조준 칸)는 시점 경기에 없으므로 이 클라이언트도 알 수 없다.
+    /// 결과(시점 경기 + 이벤트)는 BattlePresenter 가 연출하고, 타격 시점에 화면을 새 시점 경기로 바꾼다(ApplyView).
     /// </summary>
     public class GameSession : MonoBehaviour, ISelectionHost
     {
@@ -114,49 +113,23 @@ namespace MiniChess.Client.Bootstrap
         /// <summary>유닛별 이펙트 풀 묶음(장판/평타가 함께 쓴다). 새 경기마다 비운다.</summary>
         private EffectCasterRegistry _effectCasters;
 
-        /// <summary>온라인 경기의 서버 창구. 경기 방식과 상관없이 하나를 계속 쓴다(접속할 때마다 연결만 새로 만든다).</summary>
-        private OnlineMatchClient _online;
+        /// <summary>경기 진행(진행 창구, 명령, 보이는 경기, 조작 팀, 대기방 상태). Awake 에서 만든다.</summary>
+        private MatchSession _match;
 
         /// <summary>방 목록 조회(HTTP). 로비 연결과 따로 돈다.</summary>
         private readonly RoomListClient _roomList = new RoomListClient();
 
-        /// <summary>대기방에 들어가는 방식(접속 패널에서 고른 것).</summary>
-        private MatchMode _matchMode;
-
-        /// <summary>
-        /// 접속 패널에 입력한 주소로 만든 로비 주소.
-        /// serverUrl 은 주소를 만드는 기준이라 바꾸지 않는다(바꾸면 다음 "IP:포트" 입력이 앞서 입력한 전체 주소의 스킴과 경로를 물려받는다).
-        /// </summary>
-        private string _lobbyUrl;
-
-        /// <summary>접속 패널에서 입력한 닉네임(Nicknames.Normalize 한 값).</summary>
-        private string _nickname;
-
-        /// <summary>방 입장(MatchMode.JoinRoom)으로 들어갈 방 Id.</summary>
-        private string _roomIdToJoin;
-
         /// <summary>앱이 백그라운드로 간 시각(UTC). 돌아왔을 때 멈춰 있던 시간을 잰다(Unity 시간은 멈춘 동안 흐르지 않을 수 있다).</summary>
         private DateTime _pausedAt;
-
-        /// <summary>로컬 경기의 진행 쪽(실제 경기). 온라인이거나 아직 로컬 경기를 만들지 않았으면 null.</summary>
-        private LocalMatchHost _local;
-
-        /// <summary>
-        /// 로컬 경기의 실제 경기(판정 전용, 서버 역할). 명령은 여기에 실행한다. 온라인이면 null(판정은 서버).
-        /// 화면과 사람의 조회는 Game(시점 경기)을 쓴다.
-        /// </summary>
-        public GameController Authority => _local?.Authority;
 
         /// <summary>맵 씬이 올라오기를 기다리는 경기(맵을 불러오는 중에 경기가 시작된 경우). 없으면 null.</summary>
         private GameController _pendingBegin;
 
-        /// <summary>
-        /// 이 화면의 시점 경기(표시와 조회 전용). 경기를 만들지 못했거나 온라인 상대를 기다리는 중이면 null.
-        ///   온라인: 서버가 보낸 내 팀 시점 스냅샷으로 만든 경기.
-        ///   로컬(사람 한 팀 vs 봇): 실제 경기(Authority)의 사람 팀 시점 스냅샷으로 만든 경기(온라인과 같은 숨김 규칙, GameProjection).
-        ///   로컬(한 화면 교대, 봇끼리): 숨길 상대가 없으므로 실제 경기 그대로.
-        /// </summary>
-        public GameController Game { get; private set; }
+        /// <summary>로컬 경기의 실제 경기(판정 전용, 서버 역할). 온라인이면 null. MatchSession.Authority 참고.</summary>
+        public GameController Authority => _match?.Authority;
+
+        /// <summary>이 화면의 시점 경기(표시와 조회 전용). 경기 화면이 없으면 null. MatchSession.Game 참고.</summary>
+        public GameController Game => _match?.Game;
 
         /// <summary>읽기 전용 경기 상태(Game.State).</summary>
         public GameState State => Game?.State;
@@ -236,38 +209,28 @@ namespace MiniChess.Client.Bootstrap
         /// <summary>시작 화면에서 경기 방식(온라인/로컬)을 골랐는지. 고르기 전에는 경기를 만들지 않는다.</summary>
         public bool IsModeChosen { get; private set; }
 
-        /// <summary>서버 연결이 있는지(접속 시도 중 포함).</summary>
-        public bool HasConnection => _online != null && _online.HasConnection;
+        // 아래 경기 진행과 대기방 상태는 MatchSession 의 같은 이름 멤버에 설명이 있다.
 
-        /// <summary>온라인에서 이 클라이언트의 팀. 로컬이거나 아직 경기가 정해지지 않았으면 null.</summary>
-        public Team? LocalTeam => _online?.LocalTeam;
+        public bool HasConnection => _match != null && _match.HasConnection;
 
-        /// <summary>
-        /// 경기가 끝났는지. 온라인은 서버에서 받은 기준이라, 마지막 행동 연출이 끝나 화면(State)에 반영되기 전에 먼저 끝난 것으로 바뀐다.
-        /// 연결 상태 판단(경기가 끝나 닫혔는지)에 쓴다. 화면 표시는 State.IsGameOver 를 쓴다.
-        /// </summary>
-        public bool IsMatchOver => online ? _online != null && _online.IsMatchOver : State != null && State.IsGameOver;
+        public Team? LocalTeam => _match?.LocalTeam;
 
-        /// <summary>
-        /// 온라인에서 서버에 연결되어 있고 보여 줄 경기가 없는지(대기방에 들어가는 중, 대기방, 배정된 경기에 들어가는 중).
-        /// 경기가 끝난 뒤에는 결과 화면을 닫아야(ShowRoom) 이 상태가 된다.
-        /// </summary>
-        public bool IsInLobby => online && HasConnection && Game == null;
+        /// <summary>경기가 끝났는지(온라인은 서버 기준이라 화면보다 먼저 바뀐다). 화면 표시는 State.IsGameOver 를 쓴다.</summary>
+        public bool IsMatchOver => _match != null && _match.IsMatchOver;
 
-        /// <summary>들어가 있는 대기방의 마지막 상태. 대기방에 있지 않으면 null.</summary>
-        public RoomStateMessage Room => online ? _online?.Room : null;
+        /// <summary>온라인에서 서버에 연결되어 있고 보여 줄 경기가 없는지. 경기가 끝난 뒤에는 결과 화면을 닫아야(ShowRoom) 이 상태가 된다.</summary>
+        public bool IsInLobby => _match != null && _match.IsInLobby;
 
-        /// <summary>경기가 배정되어 경기에 들어가는 중인지(아직 경기 화면이 없다).</summary>
-        public bool IsEnteringGame => online && _online != null && _online.IsInGame && Game == null;
+        public RoomStateMessage Room => _match?.Room;
 
-        /// <summary>온라인 경기에서 그 팀의 플레이어(닉네임, PlayerId). 로컬이거나 경기가 시작되기 전이면 null.</summary>
-        public MatchPlayer PlayerOf(Team team) => online ? _online?.PlayerOf(team) : null;
+        public bool IsEnteringGame => _match != null && _match.IsEnteringGame;
 
-        /// <summary>대기방에 들어간 방식(마지막으로 고른 것).</summary>
-        public MatchMode OnlineMatchMode => _matchMode;
+        public MatchPlayer PlayerOf(Team team) => _match?.PlayerOf(team);
+
+        public MatchMode OnlineMatchMode => _match?.OnlineMatchMode ?? default;
 
         /// <summary>서버를 기다리는 중인지(보낸 명령의 결과, 또는 끊긴 연결의 재접속). 기다리는 동안은 새 입력을 받지 않는다.</summary>
-        public bool IsAwaitingServer => _online != null && (_online.IsAwaitingResult || _online.IsReconnecting);
+        public bool IsAwaitingServer => _match != null && _match.IsAwaitingServer;
 
         /// <summary>행동 연출(공격 모션 → 타격)을 재생하는 중인지. 그동안 화면은 이전 상태를 보여 주므로 새 입력을 받지 않는다.</summary>
         public bool IsPresenting => presenter != null && presenter.IsPresenting;
@@ -275,28 +238,19 @@ namespace MiniChess.Client.Bootstrap
         /// <summary>새 입력을 받지 않는 중인지(서버 결과 대기 또는 행동 연출 중).</summary>
         public bool IsBusy => IsAwaitingServer || IsPresenting;
 
-        /// <summary>
-        /// 지금 경기의 번호. 새 경기(로컬 새 경기, 온라인 경기 시작, 재접속 대기)마다 바뀐다.
-        /// 온라인은 상태가 바뀔 때마다 Game 객체를 새로 만드므로(스냅샷 복원), "같은 경기인지"는 객체가 아니라 이 번호로 판단한다.
-        /// </summary>
-        public int MatchId { get; private set; }
+        /// <summary>지금 경기의 번호. "같은 경기인지"는 Game 객체가 아니라 이 번호로 판단한다(온라인은 상태마다 Game 을 새로 만든다).</summary>
+        public int MatchId => _match?.MatchId ?? 0;
 
         /// <summary>
         /// 현재 턴(배치 단계면 배치)의 남은 시간(초, 온라인 전용). 시간이 다 되면 서버가 턴을 끝낸다(배치 단계면 무작위 배치). 제한이 없으면 null.
         /// </summary>
-        public float? TurnTimeLeft => _online?.TurnTimeLeft;
+        public float? TurnTimeLeft => _match?.TurnTimeLeft;
 
         /// <summary>팀을 봇이 조작하는지. 온라인에서는 봇을 쓰지 않는다.</summary>
-        public bool IsBot(Team team)
-        {
-            return !online && (team == Team.Player1 ? player1Control : player2Control) == PlayerControl.Bot;
-        }
+        public bool IsBot(Team team) => _match != null && _match.IsBot(team);
 
         /// <summary>이 화면의 사람이 조작하는 팀인지(로컬: 봇이 아닌 팀, 온라인: 내 팀).</summary>
-        public bool IsLocallyControlled(Team team)
-        {
-            return online ? LocalTeam == team : !IsBot(team);
-        }
+        public bool IsLocallyControlled(Team team) => _match != null && _match.IsLocallyControlled(team);
 
         /// <summary>
         /// 보이는 경기가 바뀌었다: 새 경기, 결과 반영(뷰 동기화 후, 연출이 끝나는 때이기도 하다), 경기 화면 닫기. State 와 MatchId 를 다시 읽는다.
@@ -315,13 +269,14 @@ namespace MiniChess.Client.Bootstrap
 
         private void Awake()
         {
-            _online = new OnlineMatchClient(() => logNetwork, UnityClientLog.Instance, () => Time.realtimeSinceStartup, () => new ServerConnection());
-            _online.Changed += () => StatusChanged?.Invoke();
-            _online.Notice += ReportFailure;
-            _online.MatchStarted += OnOnlineMatchStarted;
-            _online.Closed += OnOnlineClosed;
-            _online.Updated += OnMatchUpdated;
-            _online.Rejected += OnCommandRejected;
+            var client = new OnlineMatchClient(() => logNetwork, UnityClientLog.Instance, () => Time.realtimeSinceStartup, () => new ServerConnection());
+            _match = new MatchSession(client, () => online, GetControl, UnityClientLog.Instance);
+            _match.Updated += OnMatchUpdated;
+            _match.Rejected += ReportFailure;
+            client.Changed += () => StatusChanged?.Invoke();
+            client.Notice += ReportFailure;
+            client.MatchStarted += OnOnlineMatchStarted;
+            client.Closed += OnOnlineClosed;
 
             if (characterVisuals == null) characterVisuals = Resources.Load<CharacterVisualCatalog>(CharacterVisualCatalog.ResourcePath);
             if (gameOptions == null) gameOptions = Resources.Load<GameOptions>(GameOptions.ResourcePath);
@@ -400,23 +355,13 @@ namespace MiniChess.Client.Bootstrap
         /// </summary>
         public void StartOnline(string address, string nickname, MatchMode mode, string roomId = null)
         {
-            if (!OnlineMatchClient.TryResolveServerUrl(serverUrl, address, out string url))
+            // serverUrl 은 주소를 만드는 기준이라 바꾸지 않는다(바꾸면 다음 "IP:포트" 입력이 앞서 입력한 전체 주소의 스킴과 경로를 물려받는다).
+            if (!_match.TryPrepareOnline(serverUrl, address, nickname, mode, roomId, out string error))
             {
-                ReportFailure($"주소 형식이 잘못되었습니다: {address} (예: 192.168.100.23:5055)");
+                ReportFailure(error);
                 return;
             }
 
-            nickname = Nicknames.Normalize(nickname);
-            if (!Nicknames.IsValid(nickname))
-            {
-                ReportFailure(OnlineMatchClient.NicknameRule);
-                return;
-            }
-
-            _lobbyUrl = url;
-            _nickname = nickname;
-            _matchMode = mode;
-            _roomIdToJoin = roomId;
             online = true;
             IsModeChosen = true;
             StartNewGame();
@@ -430,7 +375,7 @@ namespace MiniChess.Client.Bootstrap
         {
             if (!OnlineMatchClient.TryResolveServerUrl(serverUrl, address, out string url))
             {
-                ReportFailure($"주소 형식이 잘못되었습니다: {address} (예: 192.168.100.23:5055)");
+                ReportFailure(MatchSession.AddressErrorText(address));
                 done(null);
                 return;
             }
@@ -452,14 +397,14 @@ namespace MiniChess.Client.Bootstrap
         /// <summary>대기방에서 나가(또는 들어가기를 그만두고) 접속 화면으로 돌아간다. 연결을 끊으면 서버가 그 자리를 비운다.</summary>
         public void CancelOnline()
         {
-            _online.Reset();
+            _match.Online.Reset();
             StatusChanged?.Invoke();
         }
 
         /// <summary>대기방에서 준비하거나 준비를 푼다. 두 사람이 모두 준비하면 서버가 경기를 시작한다.</summary>
         public void SetReady(bool ready)
         {
-            _online.SetReady(ready);
+            _match.Online.SetReady(ready);
         }
 
         /// <summary>
@@ -482,7 +427,7 @@ namespace MiniChess.Client.Bootstrap
 
         private void Update()
         {
-            _online?.Tick();
+            _match?.Online.Tick();
 
             // 죽은 유닛의 이펙트 풀은 남은 이펙트(장판 등)가 모두 사라진 뒤 지운다.
             if (State != null)
@@ -499,12 +444,12 @@ namespace MiniChess.Client.Bootstrap
             }
 
             if (_pausedAt != default)
-                _online?.OnResumed((float)(DateTime.UtcNow - _pausedAt).TotalSeconds);
+                _match?.Online.OnResumed((float)(DateTime.UtcNow - _pausedAt).TotalSeconds);
         }
 
         private void OnDestroy()
         {
-            _online?.Dispose();
+            _match?.Online.Dispose();
             _roomList.Dispose();
             if (_effectPools != null)
                 Destroy(_effectPools.gameObject);
@@ -522,20 +467,9 @@ namespace MiniChess.Client.Bootstrap
                 return;
             }
 
-            LocalMatchHost host;
-            try
-            {
-                host = LocalMatchHost.Create(CreateLocalSettings(), UnityClientLog.Instance);
-            }
-            catch (Exception e) when (e is GameConfigException || e is InvalidOperationException)
-            {
-                // 설정 누락(GameConfigException) 또는 배치 규칙 위반(같은 캐릭터 중복 등, InvalidOperationException)
-                Debug.LogError($"[GameSession] 경기를 만들 수 없음: {e.Message}");
-                return;
-            }
-
-            SetLocal(host);
-            BeginGame(host.CreateView());
+            GameController view = _match.StartLocal(CreateLocalSettings());
+            if (view != null)
+                BeginGame(view);
         }
 
         /// <summary>로컬 경기 설정: 인스펙터(인게임 설정 창이 바꾼 값 포함)의 Quick Start, 조작, 테스트 모드.</summary>
@@ -552,23 +486,6 @@ namespace MiniChess.Client.Bootstrap
                 TestUnlimitedActions = testUnlimitedActions,
                 TestUnlimitedZones = testUnlimitedZones,
             };
-        }
-
-        /// <summary>로컬 경기의 진행 쪽을 바꾼다(이전 것의 결과 알림은 끊는다). null 이면 로컬 경기 없음(온라인).</summary>
-        private void SetLocal(LocalMatchHost host)
-        {
-            if (_local != null)
-            {
-                _local.Updated -= OnMatchUpdated;
-                _local.Rejected -= OnCommandRejected;
-            }
-
-            _local = host;
-            if (_local != null)
-            {
-                _local.Updated += OnMatchUpdated;
-                _local.Rejected += OnCommandRejected;
-            }
         }
 
         /// <summary>
@@ -593,8 +510,7 @@ namespace MiniChess.Client.Bootstrap
             Selection.Deselect();
             presenter.Clear();
 
-            MatchId++;
-            Game = game;
+            _match.Begin(game);
             Coordinates = coordinates;
 
             boardView.Build(State.Board, Coordinates, mapLoader.Current);
@@ -611,28 +527,11 @@ namespace MiniChess.Client.Bootstrap
             skillEffectsView.Build(Coordinates);
             presenter.Build(Coordinates);
             CameraSettings cameraSettings = gameOptions.Camera;
-            cameraRig.Frame(Coordinates, cameraSettings, cameraSettings.FaceLocalTeam ? GetViewYaw(ViewTeam) : 0f);
+            cameraRig.Frame(Coordinates, cameraSettings, cameraSettings.FaceLocalTeam ? GetViewYaw(_match.ViewTeam) : 0f);
             cameraInput.Initialize(cameraRig, cameraSettings, boardInput);
             boardInput.Initialize(cameraRig.Camera, Coordinates, unitsView);
 
             StateChanged?.Invoke();
-        }
-
-        /// <summary>
-        /// 화면을 어느 팀 진영 쪽에서 볼지. 온라인은 내 팀, 로컬은 사람이 조작하는 팀이 하나뿐일 때 그 팀.
-        /// 한 화면 교대(둘 다 사람)나 봇끼리는 Player1 쪽에서 본다.
-        /// </summary>
-        private Team ViewTeam
-        {
-            get
-            {
-                if (online)
-                    return LocalTeam ?? Team.Player1;
-
-                bool player1Human = !IsBot(Team.Player1);
-                bool player2Human = !IsBot(Team.Player2);
-                return player2Human && !player1Human ? Team.Player2 : Team.Player1;
-            }
         }
 
         /// <summary>
@@ -668,58 +567,29 @@ namespace MiniChess.Client.Bootstrap
             ActionFailed?.Invoke(message);
         }
 
-        /// <summary>
-        /// 지금 배치할 팀. 로컬은 선공 팀부터 한 팀씩, 온라인은 내 팀(아직 배치하지 않았을 때)만. 배치할 팀이 없으면 null.
-        /// 봇 팀일 수 있으므로 사람 입력에 쓸 때는 IsLocallyControlled 로 거른다.
-        /// </summary>
-        public Team? GetPlacingTeam(GameState state)
-        {
-            if (state == null || state.Phase != GamePhase.Setup)
-                return null;
-
-            if (online)
-                return LocalTeam.HasValue && !state.GetPlayer(LocalTeam.Value).HasPlaced ? LocalTeam : null;
-
-            return PlacementController.GetNextPlacingTeam(state);
-        }
+        /// <summary>지금 배치할 팀(로컬은 선공 팀부터 한 팀씩, 온라인은 내 팀만). 봇 팀일 수 있다. MatchSession.GetPlacingTeam 참고.</summary>
+        public Team? GetPlacingTeam(GameState state) => _match.GetPlacingTeam(state);
 
         #region Actions
 
+        // 명령은 MatchSession 이 만들어 지금 경기 방식의 진행 쪽으로 보낸다. 로컬은 성공 여부, 온라인은 보냈는지를 돌려준다
+        // (결과는 나중에 온다: 실패는 토스트, 성공은 OnMatchUpdated 로 반영).
+
         /// <summary>한 팀의 배치를 확정한다. 두 팀이 모두 확정하면 코어가 Battle 을 시작한다.</summary>
-        public bool TryPlaceUnits(Team team, IReadOnlyList<UnitPlacement> placements)
-        {
-            return Submit(team, new PlaceUnitsMessage
-            {
-                Placements = placements.Select(p => new PlacementEntry { CharacterId = p.CharacterId, Position = p.Position }).ToList(),
-            });
-        }
+        public bool TryPlaceUnits(Team team, IReadOnlyList<UnitPlacement> placements) => _match.TryPlaceUnits(team, placements);
 
-        public bool TryMove(Unit unit, Position destination)
-        {
-            return Submit(ActingTeam, new MoveMessage { UnitId = unit.Id, Destination = destination });
-        }
+        public bool TryMove(Unit unit, Position destination) => _match.TryMove(unit, destination);
 
-        public bool TryAttack(Unit attacker, Unit target)
-        {
-            return Submit(ActingTeam, new AttackMessage { UnitId = attacker.Id, TargetUnitId = target.Id });
-        }
+        public bool TryAttack(Unit attacker, Unit target) => _match.TryAttack(attacker, target);
 
         /// <summary>기본 공격으로 장애물을 친다.</summary>
-        public bool TryAttackObstacle(Unit attacker, Position target)
-        {
-            return Submit(ActingTeam, new AttackObstacleMessage { UnitId = attacker.Id, Target = target });
-        }
+        public bool TryAttackObstacle(Unit attacker, Position target) => _match.TryAttackObstacle(attacker, target);
 
         /// <summary>스킬을 사용한다. 지정 칸은 지정 순, rotation 은 회전하는 범위의 스킬에만 의미가 있다.</summary>
-        public bool TryUseSkill(Unit caster, string skillId, IReadOnlyList<Position> targets, AreaRotation rotation = AreaRotation.R0)
-        {
-            return Submit(ActingTeam, new UseSkillMessage { UnitId = caster.Id, SkillId = skillId, Targets = targets.ToList(), Rotation = rotation });
-        }
+        public bool TryUseSkill(Unit caster, string skillId, IReadOnlyList<Position> targets, AreaRotation rotation = AreaRotation.R0) =>
+            _match.TryUseSkill(caster, skillId, targets, rotation);
 
-        public bool TryEndTurn()
-        {
-            return Submit(ActingTeam, new EndTurnMessage());
-        }
+        public bool TryEndTurn() => _match.TryEndTurn();
 
         /// <summary>봇이 고른 행동을 사람 입력과 같은 경로(뷰 동기화 포함)로 요청한다. 요청 팀은 행동의 팀이다.</summary>
         public bool TryBotAction(BotAction action)
@@ -727,38 +597,21 @@ namespace MiniChess.Client.Bootstrap
             switch (action.Kind)
             {
                 case BotActionKind.Move:
-                    return Submit(action.Team, new MoveMessage { UnitId = action.UnitId, Destination = action.Cell });
+                    return _match.Submit(action.Team, new MoveMessage { UnitId = action.UnitId, Destination = action.Cell });
                 case BotActionKind.Attack:
-                    return Submit(action.Team, new AttackMessage { UnitId = action.UnitId, TargetUnitId = action.TargetUnitId });
+                    return _match.Submit(action.Team, new AttackMessage { UnitId = action.UnitId, TargetUnitId = action.TargetUnitId });
                 case BotActionKind.AttackObstacle:
-                    return Submit(action.Team, new AttackObstacleMessage { UnitId = action.UnitId, Target = action.Cell });
+                    return _match.Submit(action.Team, new AttackObstacleMessage { UnitId = action.UnitId, Target = action.Cell });
                 case BotActionKind.UseSkill:
-                    return Submit(action.Team, new UseSkillMessage
+                    return _match.Submit(action.Team, new UseSkillMessage
                     {
                         UnitId = action.UnitId, SkillId = action.SkillId, Targets = action.Targets.ToList(), Rotation = action.Rotation,
                     });
                 case BotActionKind.EndTurn:
-                    return Submit(action.Team, new EndTurnMessage());
+                    return _match.Submit(action.Team, new EndTurnMessage());
                 default:
                     throw new ArgumentOutOfRangeException(nameof(action), action.Kind, null);
             }
-        }
-
-        /// <summary>사람 입력의 요청 팀. 로컬은 현재 턴의 팀, 온라인은 내 팀(서버가 연결 기준으로 다시 정한다).</summary>
-        private Team ActingTeam => online && LocalTeam.HasValue ? LocalTeam.Value : State.CurrentTeam;
-
-        /// <summary>
-        /// 명령을 지금 경기 방식의 진행 쪽으로 보낸다. 로컬은 바로 실행해 성공 여부를 돌려준다.
-        /// 온라인은 서버로 보내고 true 를 돌려준다(결과는 나중에 온다: 실패는 토스트, 성공은 OnMatchUpdated 로 반영).
-        /// </summary>
-        private bool Submit(Team team, CommandMessage command)
-        {
-            if (Game == null)
-                return false;
-
-            command.TurnNumber = State.TurnNumber;
-            IMatchChannel channel = online ? (IMatchChannel)_online : _local;
-            return channel != null && channel.Submit(team, command);
         }
 
         /// <summary>
@@ -784,11 +637,8 @@ namespace MiniChess.Client.Bootstrap
         /// </summary>
         private void ApplyView(GameController view)
         {
-            if (view != Game)
-            {
-                Game = view;
+            if (_match.ApplyView(view))
                 unitsView.Rebind(State);
-            }
 
             unitsView.Sync();
             boardView.SyncEffects(State.Board);
@@ -798,12 +648,6 @@ namespace MiniChess.Client.Bootstrap
             StateChanged?.Invoke();
         }
 
-        /// <summary>명령이 거부되었다(로컬: 바로, 온라인: 결과가 왔을 때). 이유를 화면에 띄운다.</summary>
-        private void OnCommandRejected(CommandMessage command, string reason)
-        {
-            ActionFailed?.Invoke(FailReasonText.Describe(command, reason));
-        }
-
         #endregion
 
         #region Online
@@ -811,16 +655,10 @@ namespace MiniChess.Client.Bootstrap
         /// <summary>서버에 접속해 고른 방식대로 대기방에 들어간다. 이전 경기 화면과 로컬 경기는 버린다.</summary>
         private void Connect()
         {
-            _online.Reset();
+            _match.Online.Reset();
             ClearMatchView();
             StateChanged?.Invoke();
-
-            string roomId = _roomIdToJoin;
-            _roomIdToJoin = null;
-            if (_matchMode == MatchMode.JoinRoom && roomId == null)
-                return;
-
-            _online.Connect(_lobbyUrl ?? serverUrl, _matchMode, _nickname, roomId);
+            _match.ConnectLobby(serverUrl);
         }
 
         /// <summary>보이던 경기 화면(온라인 경기, 로컬 경기)과 기다리던 경기 시작을 버린다.</summary>
@@ -830,15 +668,13 @@ namespace MiniChess.Client.Bootstrap
             Selection.Deselect();
             // 남은 연출이 끝나며 이전 경기 화면을 다시 걸지 않게(ApplyView) 버린다.
             presenter.Clear();
-            MatchId++;
-            SetLocal(null);
-            Game = null;
+            _match.Clear();
         }
 
         private void OnOnlineMatchStarted(GameController game, Team team)
         {
             BeginGame(game);
-            string opponent = _online.PlayerOf(team == Team.Player1 ? Team.Player2 : Team.Player1)?.Nickname ?? "상대";
+            string opponent = _match.Online.PlayerOf(team == Team.Player1 ? Team.Player2 : Team.Player1)?.Nickname ?? "상대";
             ReportFailure($"경기 시작: {opponent} 님과 대전 ({(team == Team.Player1 ? "PLAYER 1" : "PLAYER 2")})");
         }
 

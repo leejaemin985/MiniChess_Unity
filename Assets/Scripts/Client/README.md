@@ -11,7 +11,7 @@
 | 경로 | 내용 |
 |---|---|
 | `Assets/Scripts/Client/` | 런타임 코드(`MiniChess.Client.asmdef`). 이 문서의 대부분 |
-| `Assets/Scripts/Client/Logic/` | Unity 를 모르는 클라이언트 로직(`MiniChess.Client.Logic.asmdef`, Unity 참조 금지): 경기 진행 창구, 온라인 연결, 전투 선택(클릭 판단과 하이라이트), 실패 문구, 스킬 이벤트 묶기. `MiniChess.Client` 가 참조하고, `Tests/` 에서 Unity 없이 테스트한다 |
+| `Assets/Scripts/Client/Logic/` | Unity 를 모르는 클라이언트 로직(`MiniChess.Client.Logic.asmdef`, Unity 참조 금지): 경기 진행(진행 창구, 명령, 조작 팀, 대기방 상태), 온라인 연결, 전투 선택(클릭 판단과 하이라이트), 실패 문구, 스킬 이벤트 묶기. `MiniChess.Client` 가 참조하고, `Tests/` 에서 Unity 없이 테스트한다 |
 | `Assets/Scripts/Client/Editor/` | 에디터 메뉴와 도구(`MiniChess.Client.Editor.asmdef`): 캐릭터와 상태 표시 데이터 만들기, 몸체 프리팹, 맵 메시와 텍스처 굽기, WebGL 빌드 |
 | `Assets/Scripts/Bot/` | 로컬 대전 봇(`MiniChess.Bot`). Core 만 참조하고, `Players/BotDriver` 가 부른다 |
 | `Tests/` | .NET 테스트. `MiniChess.Client.Logic`, `MiniChess.Bot` 이 Logic 폴더와 봇 소스를 Unity 와 같은 조건(netstandard2.1, C# 9)으로 컴파일하고, `*.Tests` 가 테스트한다 |
@@ -32,13 +32,13 @@
 3. **결과는 연출을 거쳐 반영한다.** `BattlePresenter` 가 이벤트를 먼저 연출하고, 타격 시점에 화면을 새 시점 경기로 바꾼다(`GameSession.ApplyView`). 연출 중(`IsPresenting`)과 서버 결과나 재접속을 기다리는 중(`IsAwaitingServer`)에는 입력을 받지 않는다(`IsBusy`). 연출은 이벤트만 보고 그린다(HP 차이 등으로 추측하지 않는다).
 4. **숨긴 정보는 화면에 없다.** 상대의 덫과 포격 조준 칸은 시점 경기에 들어 있지 않다. 화면이 이를 알 수 없다는 전제로 만든다.
 5. **이펙트는 풀에서 꺼내고 돌려준다.** `EffectPool` 에서 꺼내고 `EffectBase.Release` 로 돌려준다. `Instantiate`/`Destroy` 로 직접 만들지 않는다. 풀은 시전자(`EffectCaster`) 단위이고 새 경기 때 비운다. `EffectBase` 파생이 `Update` 나 `OnDisable` 을 쓰면 base 를 호출한다.
-6. **Unity 없이 테스트할 로직은 `Logic/` 에 둔다.** `Logic/` 은 UnityEngine 을 참조할 수 없다. 시간, 로그, 서버 연결처럼 Unity 가 필요한 것은 바깥에서 받는다(시계 함수, `IClientLog`, `IServerConnection`). 연결 흐름, 규칙 결과 해석처럼 화면과 무관한 판단을 MonoBehaviour 에 넣지 않는다.
+6. **Unity 없이 테스트할 로직은 `Logic/` 에 둔다.** `Logic/` 은 UnityEngine 을 참조할 수 없다. 시간, 로그, 서버 연결처럼 Unity 가 필요한 것은 바깥에서 받는다(시계 함수, `IClientLog`, `IServerConnection`). 연결 흐름, 명령 만들기, 클릭 판단, 규칙 결과 해석처럼 화면과 무관한 판단을 MonoBehaviour 에 넣지 않는다(MonoBehaviour 는 입력과 그리기를 잇기만 한다).
 
 ## 3. 폴더 지도 (`Assets/Scripts/Client/`)
 
 | 폴더 | 책임 | 먼저 볼 타입 |
 |---|---|---|
-| `Bootstrap/` | 경기의 진입점. 뷰를 만들어 잇고, 경기 방식(로컬, 온라인)을 시작하고, 명령을 보낸다 | `GameSession` |
+| `Bootstrap/`, `Logic/Bootstrap/` | 경기의 진입점. 뷰를 만들어 잇고(`GameSession`: 인스펙터 설정, 뷰, 맵, 연출, 앱 생명주기), 경기 방식(로컬, 온라인)을 시작하고 명령을 보낸다. 진행 창구 고르기, 명령 만들기, 보이는 경기와 경기 번호, 조작 팀과 화면을 볼 팀, 배치 순서, 대기방 상태는 Logic(`MatchSession`) | `GameSession`, `MatchSession` |
 | `Logic/Channels/` | 경기를 진행하는 쪽의 공통 창구. 로컬은 실제 경기(`Authority`)를 바로 실행한다 | `IMatchChannel`, `LocalMatchHost` |
 | `Logic/Network/`, `Network/` | 서버 연결, 대기방, 재접속, 상태 차이 적용(Logic), 방 목록(HTTP, Unity 웹 요청) | `OnlineMatchClient`, `IServerConnection`, `ServerConnection`, `RoomListClient` |
 | `Presentation/`, `Logic/Presentation/` | 이벤트 연출과 타격 시점 반영. 스킬 사용별 이벤트 묶기는 Logic | `BattlePresenter`, `SkillCastGroup` |
@@ -60,7 +60,7 @@
 
 ### 명령 하나
 1. `BattleSelection`(입력은 `SelectionController` 가 넘기고, 칠할 칸도 그것이 보드에 그린다): 클릭 → 후보 → 확정 → `GameSession.TryMove` / `TryAttack` / `TryUseSkill` 등
-2. `GameSession.Submit` → `IMatchChannel.Submit`. 로컬은 `LocalMatchHost` 가 `CommandExecutor` 로 바로 실행하고, 온라인은 `OnlineMatchClient` 가 서버로 보낸다.
+2. `MatchSession.Submit`(요청 팀과 턴 번호를 채운다) → `IMatchChannel.Submit`. 로컬은 `LocalMatchHost` 가 `CommandExecutor` 로 바로 실행하고, 온라인은 `OnlineMatchClient` 가 서버로 보낸다.
 3. 반영되면 `Updated(시점 경기, 보이는 이벤트)` → `GameSession.OnMatchUpdated` → `BattlePresenter.Present`
 4. 기본 공격과 타격 이벤트가 있는 스킬은 모션을 먼저 시작하고, 타격 시점까지 나머지 연출과 반영을 미룬다. 그동안 온 갱신은 차례를 기다린다.
 5. `ApplyView` → 뷰 `Sync` → `StateChanged` → 선택, 배치, HUD, 봇이 다시 그린다.

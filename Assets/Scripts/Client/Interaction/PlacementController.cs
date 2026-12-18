@@ -8,7 +8,6 @@ using MiniChess.Core.Common;
 using MiniChess.Core.Controller;
 using MiniChess.Core.Data;
 using MiniChess.Core.State;
-using MiniChess.Core.Turns;
 using UnityEngine;
 
 namespace MiniChess.Client.Interaction
@@ -167,17 +166,6 @@ namespace MiniChess.Client.Interaction
             if (wasPlacing || team.HasValue)
                 Redraw();
             Changed?.Invoke();
-        }
-
-        /// <summary>선공 팀부터, 아직 배치하지 않은 팀. 둘 다 배치했으면 null.</summary>
-        public static Team? GetNextPlacingTeam(GameState state)
-        {
-            Team first = state.Rules.Match.FirstTeam;
-            if (!state.GetPlayer(first).HasPlaced)
-                return first;
-
-            Team second = TurnSystem.GetOpponent(first);
-            return state.GetPlayer(second).HasPlaced ? (Team?)null : second;
         }
 
         private void OnCellClicked(Position? clicked)

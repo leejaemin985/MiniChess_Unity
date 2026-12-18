@@ -83,7 +83,7 @@ namespace MiniChess.Client.Players
 
             if (state.Phase == GamePhase.Setup)
             {
-                Team? placing = PlacementController.GetNextPlacingTeam(state);
+                Team? placing = MatchSession.GetNextPlacingTeam(state);
                 if (placing.HasValue && _session.IsBot(placing.Value))
                     StartCoroutine(PlaceRoutine(placing.Value));
                 return;
