@@ -54,7 +54,9 @@ namespace MiniChess.Client.UI
         /// <summary>시간 게이지의 기준(지금 턴의 전체 시간, 초)과 그 턴. 턴이 바뀌면 다시 잡는다.</summary>
         private float _turnTotal;
         private (GamePhase Phase, int Turn, Team Team)? _timedTurn;
-        private int _shownSeconds = -1;
+
+        /// <summary>지금 보이는 초 숫자(-1 = 숨김). 첫 SetSeconds 가 꼭 적용되도록(프리팹의 기본 글자를 숨긴다) 처음에는 어느 값과도 다르게 둔다.</summary>
+        private int _shownSeconds = int.MinValue;
 
         /// <summary>전투 정보 버튼을 눌렀다.</summary>
         public event Action InfoClicked;
