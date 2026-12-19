@@ -3,9 +3,27 @@ using UnityEngine;
 
 namespace MiniChess.Client.Units
 {
-    // 동작 애니메이션: 동작 재생, 동작 클립의 이벤트 시간과 길이, 사본 몸체에 지금 애니메이션 상태 옮기기.
+    // 동작 애니메이션: 동작 재생, 동작 클립의 이벤트 시간과 길이, 사본 몸체에 지금 애니메이션 상태 옮기기, 애니메이션 멈춤(봉인처럼 굳은 상태).
     public partial class UnitBody
     {
+        private bool _animationFrozen;
+        private float _speedBeforeFreeze = 1f;
+
+        /// <summary>
+        /// 애니메이션을 지금 자세 그대로 멈추거나(Animator 속도 0) 멈추기 전 속도로 되돌린다(봉인처럼 굳은 상태).
+        /// 멈춘 동안에는 동작을 재생하지 않는다(풀린 뒤 밀린 동작이 재생되지 않게). 애니메이션이 없는 몸체는 무시한다.
+        /// </summary>
+        public void SetAnimationFrozen(bool frozen)
+        {
+            if (_animator == null || frozen == _animationFrozen)
+                return;
+
+            if (frozen)
+                _speedBeforeFreeze = _animator.speed;
+            _animator.speed = frozen ? 0f : _speedBeforeFreeze;
+            _animationFrozen = frozen;
+        }
+
         /// <summary>source 의 레이어별 지금 상태와 시간, 값 파라미터(트리거 제외)를 이 몸체의 Animator 에 옮긴다.</summary>
         private void CopyAnimation(Animator source)
         {
@@ -37,10 +55,10 @@ namespace MiniChess.Client.Units
             _animator.Update(0f);
         }
 
-        /// <summary>동작 애니메이션을 재생한다(Animator 트리거). 애니메이션이 없는 몸체(캡슐, 리깅 안 된 모델)는 무시한다.</summary>
+        /// <summary>동작 애니메이션을 재생한다(Animator 트리거). 애니메이션이 없는 몸체(캡슐, 리깅 안 된 모델)와 멈춘 몸체는 무시한다.</summary>
         public void PlayAction(UnitAction action)
         {
-            if (_animator != null && _animator.runtimeAnimatorController != null)
+            if (_animator != null && _animator.runtimeAnimatorController != null && !_animationFrozen)
                 _animator.SetTrigger(UnitActions.TriggerId(action));
         }
 

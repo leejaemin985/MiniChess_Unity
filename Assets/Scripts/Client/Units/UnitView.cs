@@ -201,7 +201,7 @@ namespace MiniChess.Client.Units
 
         /// <summary>
         /// 몸체 머티리얼을 걸린 상태대로 맞춘다. 원래 모습 → 상태 머티리얼은 굳기(BodyApplyTime), 상태 머티리얼 → 원래 모습은 깨지기(BodyRemoveTime)로 연출하고,
-        /// 상태 머티리얼끼리 바뀌면 바로 바꾼다.
+        /// 상태 머티리얼끼리 바뀌면 바로 바꾼다. 애니메이션 멈춤(FreezeAnimation)도 함께 맞춘다(굳기 시작에 멈추고 깨지기 시작에 다시 움직임).
         /// </summary>
         private void SyncBodyMaterial()
         {
@@ -216,6 +216,7 @@ namespace MiniChess.Client.Units
             else
                 _body.PetrifyTo(next.BodyMaterial, 0f);
 
+            _body.SetAnimationFrozen(next != null && next.FreezeAnimation);
             _bodyStatus = next;
         }
 

@@ -6,6 +6,7 @@ namespace MiniChess.Client.Visuals.Effects
     /// 스킬 모션이 시작될 때 시전자 손 소켓(CharacterHandRig)에 붙어 손을 따라다니는 시전 이펙트(정원사 실드의 손 빛 등).
     /// 모션 시작에서 startFrame 뒤에 파티클을 켜고, stopFrame 에 새 입자 방출을 멈춘다. 남은 입자가 사라지면 스스로 풀로 돌아간다.
     /// 하위에 무기 잔상(WeaponGhost)이 있으면 파티클을 켤 때 붙은 손(소켓)의 무기 잔상도 재생하고, 잔상이 끝날 때까지 기다린다.
+    /// 양손(bothHands)이면 반대손에도 하나를 더 꺼내 붙인다(조각가 봉인의 양손 기운 등).
     /// 프레임은 캐릭터 스킬 클립 기준(30fps)이다.
     /// </summary>
     public sealed class HandCastEffect : EffectBase
@@ -14,6 +15,8 @@ namespace MiniChess.Client.Visuals.Effects
 
         [Tooltip("붙일 손.")]
         [SerializeField] private WeaponHand hand = WeaponHand.Left;
+        [Tooltip("켜면 붙일 손과 반대손에 하나씩, 양손에 붙인다.")]
+        [SerializeField] private bool bothHands;
         [Tooltip("스킬 모션 시작부터 파티클을 켤 때까지의 프레임(30fps).")]
         [SerializeField, Min(0)] private int startFrame = 4;
         [Tooltip("스킬 모션 시작부터 새 입자 방출을 멈출 때까지의 프레임(30fps). 이미 나온 입자는 수명대로 사라진다.")]
@@ -25,6 +28,7 @@ namespace MiniChess.Client.Visuals.Effects
         private bool _stopped;
 
         public WeaponHand Hand => hand;
+        public bool BothHands => bothHands;
 
         protected override bool ReleaseWhenFinished => true;
         protected override bool PlayParticlesOnSpawn => false;

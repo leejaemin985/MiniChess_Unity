@@ -1,4 +1,6 @@
 // 마법석: 유백색 대리석 + 금빛 광맥(광맥만 발광, 느린 맥동).
+// 대리석 빛: 그림자 쪽 환경광을 줄이고(_AmbientStrength) 빛이 닿는 경계 너머로 조금 번지게 해(_SubsurfaceColor/_SubsurfaceWrap) 하얀 대리석 조각상처럼 보이게 한다.
+// 광맥과 금의 굵기는 표면을 따라 잰다(경계면과 비스듬히 만나는 표면에서 굵은 띠로 번지지 않게).
 // 굳기/깨지기 연출(UnitBody 덧씌움): _FillHeight 아래만 그리고(가장자리 발광), _Crack 으로 금빛 금이 번지며, _Dissolve 로 조각나 사라진다. 기본값이면 영향 없음.
 // 텍스처 없이 오브젝트 공간 3D 절차적 무늬라 UV 가 없는 메시에도 이음매 없이 붙고, 오브젝트를 움직여도 무늬는 고정된다.
 // 평면 자르기(_PLANE_CLIP 키워드, 관문 통과용, 공용 코드 PlaneClip.hlsl): 월드 평면 _ClipPlane 의 법선 쪽을 모든 패스에서 지우고, 평면에 닿는 자리를 _ClipGlowColor 로 빛낸다.
@@ -13,6 +15,11 @@ Shader "MiniChess/MagicStone"
         _CloudStrength("Cloud Strength", Range(0, 1)) = 0.35
         _GrainStrength("Grain Strength", Range(0, 1)) = 0.25
         _Smoothness("Smoothness", Range(0, 1)) = 0.45
+
+        [Header(Marble Light)]
+        _AmbientStrength("Ambient Strength (그림자 쪽 환경광 배율)", Range(0, 1)) = 1
+        _SubsurfaceColor("Subsurface Color (빛이 그림자 쪽으로 번지는 색, 검정이면 없음)", Color) = (0, 0, 0, 1)
+        _SubsurfaceWrap("Subsurface Wrap (번지는 폭)", Range(0, 1)) = 0.5
 
         [Header(Gold Veins)]
         _VeinColor("Vein Color", Color) = (0.86, 0.64, 0.28, 1)
@@ -62,6 +69,9 @@ Shader "MiniChess/MagicStone"
             half _CloudStrength;
             half _GrainStrength;
             half _Smoothness;
+            half _AmbientStrength;
+            half4 _SubsurfaceColor;
+            half _SubsurfaceWrap;
             half4 _VeinColor;
             float _VeinDensity;
             float _VeinWidth;
@@ -130,6 +140,7 @@ Shader "MiniChess/MagicStone"
                 float3 normalWS : TEXCOORD1;
                 float3 positionOS : TEXCOORD2;
                 half fogFactor : TEXCOORD3;
+                float3 normalOS : TEXCOORD4;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -176,7 +187,8 @@ Shader "MiniChess/MagicStone"
             }
 
             // 보로노이 셀 경계까지의 거리(x)와 그 경계의 Id(0~1, y). 같은 경계는 양쪽 셀에서 같은 Id 가 나온다.
-            float2 VoronoiEdge(float3 x)
+            // edgeNormal 은 그 경계면의 법선이다.
+            float2 VoronoiEdge(float3 x, out float3 edgeNormal)
             {
                 float3 n = floor(x);
                 float3 f = frac(x);
@@ -202,6 +214,7 @@ Shader "MiniChess/MagicStone"
                 float nearestCellHash = Hash13(n + nearestCell);
                 float edgeDist = 8.0;
                 float edgeId = 0.0;
+                edgeNormal = float3(0, 1, 0);
                 [unroll] for (int k2 = -1; k2 <= 1; k2++)
                 [unroll] for (int j2 = -1; j2 <= 1; j2++)
                 [unroll] for (int i2 = -1; i2 <= 1; i2++)
@@ -212,16 +225,26 @@ Shader "MiniChess/MagicStone"
                     if (dot(diff, diff) > 1e-5)
                     {
                         float id = frac(nearestCellHash + Hash13(n + g));
-                        float d = dot(0.5 * (nearestOffset + r), normalize(diff));
+                        float3 normal = normalize(diff);
+                        float d = dot(0.5 * (nearestOffset + r), normal);
                         if (d < edgeDist)
                         {
                             edgeDist = d;
                             edgeId = id;
+                            edgeNormal = normal;
                         }
                     }
                 }
 
                 return float2(edgeDist, edgeId);
+            }
+
+            // 경계면(법선 boundaryNormal)까지의 거리를 표면을 따라 잰 거리로 바꾼다. 표면이 경계면과 비스듬히 만날수록 같은 거리가
+            // 표면 위에서는 넓게 퍼져 선이 굵은 띠로 번지므로, 두 면이 이루는 각의 sin 으로 나눈다(거의 나란할 때는 최대 1/0.3 배까지만).
+            float AlongSurface(float distance, float3 boundaryNormal, float3 surfaceNormal)
+            {
+                float cosine = dot(boundaryNormal, surfaceNormal);
+                return distance / max(sqrt(saturate(1.0 - cosine * cosine)), 0.3);
             }
 
             Varyings Vert(Attributes input)
@@ -235,6 +258,7 @@ Shader "MiniChess/MagicStone"
                 output.positionWS = positions.positionWS;
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
                 output.positionOS = input.positionOS.xyz;
+                output.normalOS = input.normalOS;
                 output.fogFactor = ComputeFogFactor(positions.positionCS.z);
                 return output;
             }
@@ -244,6 +268,7 @@ Shader "MiniChess/MagicStone"
                 UNITY_SETUP_INSTANCE_ID(input);
                 half clipGlow = PlaneClipGlow(input.positionWS);
                 float3 pos = input.positionOS;
+                float3 normalOS = normalize(input.normalOS);
 
                 // ---- 굳기/깨지기 ----
                 // 아래에서 위로 굳는 경계(가장자리를 노이즈로 울퉁불퉁하게). 경계 위는 그리지 않는다.
@@ -255,10 +280,12 @@ Shader "MiniChess/MagicStone"
                 clip(dissolveNoise - _Dissolve * 1.02);
                 float dissolveEdge = _Dissolve > 0.0 ? 1.0 - smoothstep(0.0, 0.08, dissolveNoise - _Dissolve) : 0.0;
                 // 금: 큰 보로노이 경계가 노이즈 순서대로(_Crack) 번진다.
-                float2 crackEdge = VoronoiEdge(pos * _CrackScale + 7.7);
+                float3 crackNormal;
+                float2 crackEdge = VoronoiEdge(pos * _CrackScale + 7.7, crackNormal);
+                float crackDist = AlongSurface(crackEdge.x, crackNormal, normalOS);
                 float crackMask = step(ValueNoise(pos * 2.2 + 1.3), _Crack * 1.1);
-                float crackAa = max(fwidth(crackEdge.x), 1e-4);
-                float crack = (1.0 - smoothstep(0.02 * _Crack, 0.02 * _Crack + crackAa * 1.5, crackEdge.x)) * crackMask * step(0.001, _Crack);
+                float crackAa = max(fwidth(crackDist), 1e-4);
+                float crack = (1.0 - smoothstep(0.02 * _Crack, 0.02 * _Crack + crackAa * 1.5, crackDist)) * crackMask * step(0.001, _Crack);
 
                 // ---- 대리석 ----
                 float3 stonePos = pos * _PatternScale;
@@ -275,7 +302,9 @@ Shader "MiniChess/MagicStone"
                 veinPos += warp * _VeinIrregularity * 1.6;
                 veinPos += (float3(ValueNoise(veinPos * 5.0), ValueNoise(veinPos * 5.0 + 2.7), ValueNoise(veinPos * 5.0 + 6.1)) - 0.5) * _VeinIrregularity * 0.12;
 
-                float2 edge = VoronoiEdge(veinPos);
+                float3 veinNormal;
+                float2 edge = VoronoiEdge(veinPos, veinNormal);
+                float veinDist = AlongSurface(edge.x, veinNormal, normalOS);
                 float edgeWidthScale = 0.45 + 1.1 * frac(edge.y * 7.13);
                 float alongWidthScale = 0.3 + 1.4 * ValueNoise(veinPos * 2.3 + 11.0);
                 float width = _VeinWidth * lerp(1.0, edgeWidthScale * alongWidthScale, _VeinWidthVariation);
@@ -284,11 +313,11 @@ Shader "MiniChess/MagicStone"
                 float kept = step(edge.y, _VeinCoverage);
 
                 // 작은 화면에서도 결이 사라지지 않게 최소 굵기를 화면 픽셀 기준으로 보장하고, 경계는 픽셀 단위로 부드럽게 한다.
-                float aa = max(fwidth(edge.x), 1e-4);
+                float aa = max(fwidth(veinDist), 1e-4);
                 width = max(width, aa * 0.75) * kept;
-                float vein = (1.0 - smoothstep(width - aa, width + aa, edge.x)) * kept;
-                float core = 1.0 - smoothstep(0.0, width * 0.6 + aa * 0.5, edge.x);
-                float halo = (1.0 - smoothstep(width, width * 4.0 + aa, edge.x)) * (1.0 - vein) * kept;
+                float vein = (1.0 - smoothstep(width - aa, width + aa, veinDist)) * kept;
+                float core = 1.0 - smoothstep(0.0, width * 0.6 + aa * 0.5, veinDist);
+                float halo = (1.0 - smoothstep(width, width * 4.0 + aa, veinDist)) * (1.0 - vein) * kept;
 
                 // ---- 표면 ----
                 half3 seepTint = lerp(stone, stone * _VeinColor.rgb * 1.25, 0.35);
@@ -317,11 +346,16 @@ Shader "MiniChess/MagicStone"
                 inputData.viewDirectionWS = GetWorldSpaceNormalizeViewDir(input.positionWS);
                 inputData.shadowCoord = TransformWorldToShadowCoord(input.positionWS);
                 inputData.fogCoord = input.fogFactor;
-                inputData.bakedGI = SampleSH(inputData.normalWS);
+                inputData.bakedGI = SampleSH(inputData.normalWS) * _AmbientStrength;
                 inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
                 inputData.shadowMask = half4(1, 1, 1, 1);
 
                 half4 color = UniversalFragmentPBR(inputData, surface);
+                // 대리석 빛 번짐: 빛이 닿는 경계를 넘어 그림자 쪽까지 조금 감싸 들어가 은은하게 밝힌다(감싼 확산광 - 보통 확산광).
+                Light mainLight = GetMainLight(inputData.shadowCoord);
+                half lightDot = dot(inputData.normalWS, mainLight.direction);
+                half wrapped = saturate((lightDot + _SubsurfaceWrap) / (1.0 + _SubsurfaceWrap));
+                color.rgb += albedo * _SubsurfaceColor.rgb * mainLight.color * max(0.0, wrapped - saturate(lightDot)) * (1.0 - vein);
                 // 평면 자르기: 관문에 닿는 자리를 발광 색으로.
                 color.rgb = lerp(color.rgb, _ClipGlowColor.rgb, clipGlow);
                 color.rgb = MixFog(color.rgb, inputData.fogCoord);

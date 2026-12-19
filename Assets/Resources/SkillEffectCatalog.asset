@@ -321,3 +321,17 @@ MonoBehaviour:
     pushEffect: {fileID: 0}
     chainStrikeEffect: {fileID: 0}
     handCastEffect: {fileID: 0}
+  - skillId: SCULPTOR_SEAL
+    prefab: {fileID: 0}
+    castEffect: {fileID: 0}
+    castOnMotionStart: 0
+    hitEffect: {fileID: 0}
+    projectileEffect: {fileID: 0}
+    throwToAreaCenter: 0
+    pathEffect: {fileID: 0}
+    travelEffect: {fileID: 0}
+    strikeEffect: {fileID: 0}
+    warpEffect: {fileID: 0}
+    pushEffect: {fileID: 0}
+    chainStrikeEffect: {fileID: 0}
+    handCastEffect: {fileID: 5296578751883087239, guid: eb17905a7bdc7f64597bd1906828fa6a, type: 3}

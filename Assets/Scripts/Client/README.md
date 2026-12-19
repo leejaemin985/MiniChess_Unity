@@ -109,8 +109,8 @@
 ### 표시 데이터와 이펙트
 - 표시 데이터는 카탈로그에서 코어 Id 로 찾는다. 카탈로그는 `GameContent` 가 `Resources` 에서 불러 넘긴다(3장 9번).
   - 캐릭터(`CharacterVisual`): 몸체 프리팹, 애니메이터, 무기, 기본 공격 이펙트
-  - 스킬(`SkillEffectCatalog`): 범위 라인, 시전, 손 시전, 이동, 칸별 타격 같은 이펙트 종류
-  - 칸 효과(`FieldEffectCatalog`), 상태(`StatusVisualCatalog`), 스킬 설명과 아이콘(`SkillDescriptionCatalog`)
+  - 스킬(`SkillEffectCatalog`): 범위 라인, 시전, 손 시전(한 손 또는 양손), 이동, 칸별 타격 같은 이펙트 종류
+  - 칸 효과(`FieldEffectCatalog`), 상태(`StatusVisualCatalog`: 아이콘, 몸체 머티리얼과 굳기/깨지기, 걸린 동안 애니메이션 멈춤, 걸릴 때/풀릴 때 이펙트), 스킬 설명과 아이콘(`SkillDescriptionCatalog`)
   - 코어 Id 필드는 인스펙터에서 코어 목록 드롭다운(`[CoreId]`, 목록은 Logic 의 `CoreIds`)으로 고른다. 코어에 없는 Id 는 클라이언트 로직 테스트(`VisualCatalogTests`)가 잡는다.
 - 이펙트는 시전자(`EffectCaster`)의 풀에서 꺼내 재생하고, 끝나면 풀로 돌아간다. 유닛에 붙인 이펙트(`HitEffect.Attach`, `HandCastEffect.Attach`)는 유닛이 꺼지면 풀 시스템이 다음 `LateUpdate` 에 거둔다.
 - 연출 타이밍은 애니메이션 클립의 이벤트(Hit, Release, MoveStart, Land) 시간을 코드가 미리 읽어 정한다(`UnitAnimationEvents` 는 받기만 한다). 같은 시점을 이펙트에 따로 적지 않는다.

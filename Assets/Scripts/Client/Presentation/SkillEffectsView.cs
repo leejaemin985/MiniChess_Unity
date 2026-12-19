@@ -83,6 +83,7 @@ namespace MiniChess.Client.Presentation
 
         /// <summary>
         /// 스킬 모션이 시작될 때 시전자 손 소켓에 붙여 재생하는 연출(정원사 실드의 손 빛 등). 켜는 시점은 이펙트가 모션 시작 기준 프레임으로 정한다.
+        /// 양손 이펙트(BothHands)는 반대손에도 하나를 더 붙인다.
         /// 이펙트가 없거나 시전자 몸체에 손 소켓(CharacterHandRig)이 없으면 재생하지 않는다.
         /// </summary>
         public void PlayHandCast(int casterId, string skillId)
@@ -94,11 +95,19 @@ namespace MiniChess.Client.Presentation
                 return;
 
             CharacterHandRig rig = view.GetComponentInChildren<CharacterHandRig>();
-            Transform socket = rig != null ? rig.GetSocket(prefab.Hand) : null;
-            if (socket == null)
+            if (rig == null)
                 return;
 
-            GetCaster(casterId).GetPool(prefab, poolSize).Get(socket.position).Attach(socket);
+            EffectPool<HandCastEffect> pool = GetCaster(casterId).GetPool(prefab, poolSize);
+            AttachHandCast(pool, rig.GetSocket(prefab.Hand));
+            if (prefab.BothHands)
+                AttachHandCast(pool, rig.GetSocket(CharacterWeapon.Opposite(prefab.Hand)));
+        }
+
+        private static void AttachHandCast(EffectPool<HandCastEffect> pool, Transform socket)
+        {
+            if (socket != null)
+                pool.Get(socket.position).Attach(socket);
         }
 
         /// <summary>

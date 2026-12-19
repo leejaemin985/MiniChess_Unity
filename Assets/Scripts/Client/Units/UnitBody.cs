@@ -14,7 +14,7 @@ namespace MiniChess.Client.Units
     /// 몸체 아래 마법 실도 렌더러라 평면 자르기와 사본에 같이 들어가고, 월드 좌표 상태는 IWorldSpacePart 로 옮긴다.
     /// 연출은 기능별 부분 파일에 있다: 굳기/깨지기(UnitBody.Transition), 순간이동 노이즈(UnitBody.Blink),
     /// 평면 자르기(UnitBody.PlaneClip, 실 관문 통과), 대시 자세(UnitBody.Dash).
-    /// 동작 클립 재생과 클립 정보(이벤트 시간, 길이), 사본에 애니메이션 상태 옮기기는 UnitBody.Animation.
+    /// 동작 클립 재생과 클립 정보(이벤트 시간, 길이), 사본에 애니메이션 상태 옮기기, 애니메이션 멈춤은 UnitBody.Animation.
     /// </summary>
     public partial class UnitBody : MonoBehaviour
     {
@@ -81,7 +81,7 @@ namespace MiniChess.Client.Units
         }
 
         /// <summary>
-        /// 같은 모델로 몸체를 하나 더 만들어 지금 모습을 옮긴다: 기본 머티리얼(분신 그림자 등), 교체 머티리얼(봉인 등), 색, 설치 자세, 애니메이션 상태와 시간, 대시 자세 세기.
+        /// 같은 모델로 몸체를 하나 더 만들어 지금 모습을 옮긴다: 기본 머티리얼(분신 그림자 등), 교체 머티리얼(봉인 등), 색, 설치 자세, 애니메이션 상태와 시간(멈춤 포함), 대시 자세 세기.
         /// 자리(부모 기준 위치)는 이 몸체와 같고, 회전은 지금 회전이다. 진행 중인 연출(굳기/깨지기, 순간이동 노이즈, 솟아오르기)은 옮기지 않는다.
         /// </summary>
         public UnitBody CreateCopy(Transform parent)
@@ -98,6 +98,7 @@ namespace MiniChess.Client.Units
                 copy.SetTint(_tint.Value);
             copy.SyncInstalled(_installed);
             copy.CopyAnimation(_animator);
+            copy.SetAnimationFrozen(_animationFrozen);
             copy.CopyWorldSpaceParts(this);
             copy._dashWeight = _dashWeight;
             copy._dashing = _dashing;

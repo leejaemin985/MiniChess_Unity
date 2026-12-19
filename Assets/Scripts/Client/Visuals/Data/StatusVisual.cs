@@ -5,7 +5,7 @@ using UnityEngine;
 namespace MiniChess.Client.Visuals
 {
     /// <summary>
-    /// 상태(상태이상/버프) 하나의 표시 데이터: 이름, 색, 아이콘, 설명, 몸체 머티리얼(굳기/깨지기 시간), 걸릴 때/풀릴 때/반응 이펙트. 상태 Id 로 코어 상태와 연결한다.
+    /// 상태(상태이상/버프) 하나의 표시 데이터: 이름, 색, 아이콘, 설명, 몸체 머티리얼(굳기/깨지기 시간, 애니메이션 멈춤), 걸릴 때/풀릴 때/반응 이펙트. 상태 Id 로 코어 상태와 연결한다.
     /// </summary>
     [CreateAssetMenu(menuName = "MiniChess/Status Visual", fileName = "StatusVisual")]
     public class StatusVisual : ScriptableObject
@@ -33,6 +33,9 @@ namespace MiniChess.Client.Visuals
         [Tooltip("상태가 풀릴 때 몸체 머티리얼이 금 가며 조각나 사라지는 시간(초). 0 이면 바로 돌아온다.")]
         [SerializeField, Min(0f)] private float bodyRemoveTime;
 
+        [Tooltip("켜면 몸체 머티리얼을 씌운 동안 애니메이션을 그 자세 그대로 멈춘다(예: 봉인 → 굳은 채 서 있음). 굳기가 시작될 때 멈추고 깨지기가 시작될 때 다시 움직인다. 몸체 머티리얼이 있는 상태만.")]
+        [SerializeField] private bool freezeAnimation;
+
         [Tooltip("상태가 새로 걸릴 때 걸린 유닛 자리에서 한 번 재생할 이펙트(예: 봉인 → 마법석 문양과 돌가루). 비우면 재생하지 않는다.")]
         [SerializeField] private CastEffect applyEffect;
 
@@ -58,6 +61,9 @@ namespace MiniChess.Client.Visuals
 
         /// <summary>몸체 머티리얼이 깨져 사라지는 시간(초). 0 이면 바로.</summary>
         public float BodyRemoveTime => bodyRemoveTime;
+
+        /// <summary>몸체 머티리얼을 씌운 동안 애니메이션을 멈추는지.</summary>
+        public bool FreezeAnimation => freezeAnimation;
 
         /// <summary>상태가 새로 걸릴 때 이펙트. 지정하지 않았으면 null.</summary>
         public CastEffect ApplyEffect => applyEffect;
