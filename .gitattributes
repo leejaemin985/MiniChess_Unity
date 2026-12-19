@@ -1,0 +1,2 @@
+# git hook 은 sh 로 돌므로 줄 끝을 LF 로 둔다(CRLF 로 바뀌면 실행되지 않는다).
+.githooks/* text eol=lf
