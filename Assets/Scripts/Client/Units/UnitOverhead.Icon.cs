@@ -5,7 +5,7 @@ using UnityEngine;
 namespace MiniChess.Client.Units
 {
     // 행동 아이콘: 기본 공격/스킬 시전 아이콘을 얼굴 높이에 잠깐 띄운다(튀어나왔다 사라짐).
-    public partial class UnitView
+    public partial class UnitOverhead
     {
         /// <summary>행동 아이콘 한 변 길이(월드 단위)와 등장/사라짐 시간.</summary>
         private const float IconSize = 0.55f;

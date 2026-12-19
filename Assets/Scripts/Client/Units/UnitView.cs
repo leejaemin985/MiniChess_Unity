@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using MiniChess.Client.Common;
 using MiniChess.Client.Visuals;
 using MiniChess.Core.State;
@@ -7,15 +8,14 @@ using UnityEngine;
 namespace MiniChess.Client.Units
 {
     /// <summary>
-    /// 유닛 하나의 표시(몸체 + 발밑 팀 고리 + 머리 위 작은 얼굴, HP 바, 상태 아이콘, 실드가 있으면 몸을 감싸는 공용 실드 막). 몸체는 캐릭터 모델 프리팹이 있으면 그것을, 없으면 캡슐을 쓴다(UnitBody).
-    /// 이름과 정확한 HP 숫자는 머리 위에 띄우지 않고 하단 유닛 카드에서 본다.
-    /// 모델 몸체는 팀 색을 칠하지 않으므로 팀은 발밑 고리로 구분하고, 이번 턴 행동을 마치면 고리를 어둡게 한다. 몸체는 처음에 상대 진영 쪽(facingYaw)을 보고,
-    /// 평타/스킬을 쓰면(FaceTowards) 시전 방향으로 부드럽게 틀어 그대로 유지한다. 대시 이동(BeginDashMove)도 가는 방향으로 틀어 도착한 뒤 그 방향을 유지한다.
-    /// 얼굴은 시각 데이터가 있을 때만 몸체 위에 띄운다. 코어 Unit 을 읽기만 하며, Sync 로 상태를 그대로 반영한다.
+    /// 유닛 하나의 표시. 같은 오브젝트의 세 부분을 묶고, 바깥(UnitsView, 연출, 이펙트)은 이 클래스로만 부른다.
+    ///   - 몸체(UnitBody): 캐릭터 모델 프리팹, 없으면 캡슐. 동작 애니메이션, 무기, 재질 연출.
+    ///   - 붙는 표시(UnitOverhead): 발밑 팀 고리, 실드 막, 머리 위 작은 얼굴, HP 바, 상태 아이콘, 행동 아이콘, 분신 오라.
+    ///   - 움직임(UnitMotion): 칸 이동, 대시 이동, 관문 이동, 몸 돌리기.
+    /// 코어 Unit 을 읽기만 하며, Sync 로 상태를 그대로 반영한다(자리, 이번 턴 행동을 마쳤으면 어둡게, 상태 머티리얼, 설치 자세, HP, 상태 아이콘).
+    /// 몸체는 처음에 상대 진영 쪽(facingYaw)을 보고, 평타/스킬을 쓰면(FaceTowards) 시전 방향으로, 대시 이동(BeginDashMove)은 가는 방향으로 부드럽게 틀어 그대로 유지한다.
     /// 상태 표시 데이터에 몸체 머티리얼이 있는 상태(봉인 등)에 걸려 있으면 몸체 머티리얼을 그것으로 바꾼다.
-    /// 몸체 말고 유닛에 붙는 표시(발밑 고리, 실드 막, 얼굴, HP 바, 상태 아이콘, 행동 아이콘, 분신 오라)는 한 묶음(Decor) 아래에 두어 한꺼번에 숨길 수 있다.
-    /// 이동 연출(칸을 차례로 지나기, 대시 이동)은 UnitView.Move, 관문 이동(가라앉았다 솟기, 실 관문 걷기)은 UnitView.Portal 부분 파일에 있다.
-    /// 몸 돌리기는 UnitView.Turn, 행동 아이콘은 UnitView.Icon, 탭 판정(몸통 원기둥, 얼굴 구)은 UnitView.Pick.
+    /// 탭 판정(몸통 원기둥, 얼굴 구)은 UnitView.Pick 부분 파일에 있다.
     /// </summary>
     public partial class UnitView : MonoBehaviour
     {
@@ -23,42 +23,15 @@ namespace MiniChess.Client.Units
         private const float BodyWidth = 0.6f;
         /// <summary>소환물(분신)은 본체보다 작게 그린다.</summary>
         private const float SummonScale = 0.75f;
-        /// <summary>얼굴 한 변 길이와 테두리 두께(월드 단위).</summary>
-        private const float FaceSize = 0.2f;
-        private const float FaceFrame = 0.05f;
-        /// <summary>캡슐 꼭대기와 얼굴 사이, 얼굴과 HP 바 사이 간격.</summary>
-        private const float FaceGap = 0.08f;
-        /// <summary>머리 위 HP 바 크기(월드 단위).</summary>
-        private const float HpBarWidth = 0.42f;
-        private const float HpBarHeight = 0.06f;
-        /// <summary>그림자 소환물의 얼굴 색(보라 그림자 톤, 반투명).</summary>
-        private static readonly Color SummonFaceTint = new Color(0.75f, 0.55f, 1f, 0.7f);
 
         private UnitBody _body;
-        /// <summary>몸체 말고 유닛에 붙는 표시의 부모(발밑 고리, 실드 막, 얼굴, HP 바, 상태 아이콘, 행동 아이콘, 분신 오라). 관문을 지나는 동안 숨긴다.</summary>
-        private Transform _decor;
+        private UnitOverhead _overhead;
+        private UnitMotion _motion;
         private StatusVisualCatalog _statusVisuals;
         /// <summary>지금 몸체 머티리얼을 정한 상태 표시(없으면 null). 바뀔 때 굳기/깨지기 연출 시간을 여기서 읽는다.</summary>
         private StatusVisual _bodyStatus;
-        private UnitHpBar _hpBar;
-        private SharedShield _shield;
-        private FaceBadge _face;
-        private StatusBadgeRow _statuses;
-        /// <summary>머리 위 표시(HP 바 → 상태 아이콘 줄)가 시작되는 높이(얼굴 위).</summary>
-        private float _overheadHeight;
         private Color _teamColor;
         private Color _actedColor;
-        private Renderer _ring;
-        private MaterialPropertyBlock _ringBlock;
-        private Color _ringColor;
-        private Color _ringActedColor;
-        /// <summary>Sync 가 정한 자리. 이동 연출 중에 Sync 가 왔으면 연출이 끝날 때 여기에 맞춘다(_targetSyncedDuringMove).</summary>
-        private Vector3 _targetPosition;
-        /// <summary>
-        /// 지금 이동 연출을 시작한 뒤에 Sync 가 자리를 정했는지. 아니면 _targetPosition 은 연출 전 자리일 수 있어
-        /// (덫에 걸리는 이동은 덫 칸에 닿을 때까지 Sync 를 미룬다) 연출이 끝나면 경로 끝에 둔다.
-        /// </summary>
-        private bool _targetSyncedDuringMove;
 
         public Unit Unit { get; private set; }
 
@@ -66,7 +39,7 @@ namespace MiniChess.Client.Units
         public Vector3 Forward => _body.transform.forward;
 
         /// <summary>피해 숫자의 기준 위치. 사망 처리로 코어의 Position 이 없어져도 현재 뷰 위치를 사용한다.</summary>
-        public Vector3 DamageNumberPosition => transform.TransformPoint(Vector3.up * (_overheadHeight + 0.3f));
+        public Vector3 DamageNumberPosition => _overhead.DamageNumberPosition;
 
         /// <param name="face">얼굴 스프라이트. null 이면 얼굴 없이 캡슐과 라벨만 그린다.</param>
         /// <param name="faceMask">얼굴 마스크 모양. null 이면 원.</param>
@@ -89,42 +62,14 @@ namespace MiniChess.Client.Units
             view.Unit = unit;
             view._teamColor = teamColor;
             view._actedColor = actedColor;
-            view._ringColor = ringColor;
-            view._ringActedColor = ringActedColor;
             view._statusVisuals = statusVisuals;
             float scale = unit.IsSummon ? SummonScale : 1f;
             view._body = UnitBody.Create(root.transform, bodyPrefab, BodyHeight, BodyWidth, scale);
-            view._bodyBaseRotation = view._body.transform.localRotation;
-            view._decor = new GameObject("Decor").transform;
-            view._decor.SetParent(root.transform, false);
-            view.ApplyYaw(facingYaw);
-            view.CreateTeamRing();
-            view.CreateSharedShield(sharedShield, scale);
             view._pickBodyTop = BodyHeight * scale;
-            float labelHeight = BodyHeight * scale + FaceGap;
-            view._iconHeight = labelHeight + IconSize * 0.5f;
-
-            if (face != null)
-            {
-                view._face = FaceBadge.Create(view._decor, face, teamColor, FaceSize * scale, FaceFrame, faceMask, frameShape);
-                view._face.transform.localPosition = Vector3.up * (labelHeight + view._face.OuterSize * 0.5f);
-                view._iconHeight = labelHeight + view._face.OuterSize * 0.5f;
-                view._pickFaceHeight = view._iconHeight;
-                view._pickFaceRadius = view._face.OuterSize * 0.5f;
-
-                // 소환물(분신)은 소환자 얼굴을 옅게 쓴다.
-                if (unit.IsSummon)
-                    view._face.SetImageColor(new Color(1f, 1f, 1f, 0.6f));
-
-                labelHeight += view._face.OuterSize + FaceGap;
-            }
-
-            // 아래부터 캡슐 → 얼굴 → HP 바 → 상태 아이콘 줄(상태가 있을 때만).
-            view._overheadHeight = labelHeight;
-            view._hpBar = UnitHpBar.Create(view._decor, HpBarWidth * scale, HpBarHeight);
-            view._hpBar.transform.localPosition = Vector3.up * (labelHeight + HpBarHeight * 0.5f);
-            view._statuses = StatusBadgeRow.Create(view._decor, statusVisuals, statusStyle);
-
+            view._overhead = UnitOverhead.Create(
+                root, view._pickBodyTop, scale, unit.IsSummon, teamColor, ringColor, ringActedColor,
+                face, faceMask, frameShape, statusVisuals, statusStyle, sharedShield);
+            view._motion = UnitMotion.Create(root, view._body, view._overhead, facingYaw);
             return view;
         }
 
@@ -138,10 +83,7 @@ namespace MiniChess.Client.Units
                 return;
 
             _body.SetBaseMaterial(visual.SummonBodyMaterial);
-            if (visual.SummonAura != null)
-                Instantiate(visual.SummonAura, _decor, false).name = "Summon Aura";
-            if (_face != null)
-                _face.SetImageColor(SummonFaceTint);
+            _overhead.ApplySummonLook(visual.SummonAura);
         }
 
         /// <summary>몸체가 delay 초 뒤 duration 초 동안 바닥에서 솟아오르며 형체를 갖춘다(소환 연출).</summary>
@@ -162,36 +104,6 @@ namespace MiniChess.Client.Units
             _body.BlinkIn(duration);
         }
 
-        /// <summary>발밑 팀 색 고리(TeamRing). 머티리얼이 없으면 고리 없이 그린다.</summary>
-        private void CreateTeamRing()
-        {
-            _ring = TeamRing.Create(_decor);
-            if (_ring == null)
-                return;
-
-            _ringBlock = new MaterialPropertyBlock();
-            SetRingColor(_ringColor);
-        }
-
-        /// <summary>공용 실드 막을 몸에 붙인다(처음엔 숨김). 소환물은 몸 크기에 맞춰 줄인다. 프리팹이 없으면 막 없이 HP 바로만 실드를 보인다.</summary>
-        private void CreateSharedShield(SharedShield prefab, float scale)
-        {
-            if (prefab == null)
-                return;
-
-            _shield = Instantiate(prefab, _decor, false);
-            _shield.name = "Shared Shield";
-            _shield.transform.localScale = Vector3.one * scale;
-        }
-
-        private void SetRingColor(Color color)
-        {
-            if (_ring == null)
-                return;
-
-            RendererColor.SetBaseColor(_ring, _ringBlock, color);
-        }
-
         /// <summary>같은 유닛(같은 Id)을 새로 만든 상태의 객체로 바꾼다(온라인 스냅샷 복원). 모양은 그대로 둔다.</summary>
         public void Rebind(Unit unit)
         {
@@ -203,36 +115,44 @@ namespace MiniChess.Client.Units
         {
             if (!Unit.IsPlaced)
             {
-                StopMove();
-                EndPortal();
-                EndPortalWalk();
+                _motion.Stop();
                 gameObject.SetActive(false);
                 return;
             }
 
             gameObject.SetActive(true);
-            _targetPosition = coordinates.ToWorld(Unit.Position.Value);
-            if (_movePath.Count > 0)
-                _targetSyncedDuringMove = true;
-            else if (!_portal && !_portalWalk)
-                transform.localPosition = _targetPosition;
+            _motion.SyncPosition(coordinates.ToWorld(Unit.Position.Value));
 
             bool acted = !Unit.HasCombatActionLeft;
-            _body.SetTint(acted ? _actedColor : _teamColor);
-            if (_portalCopy != null)
-                _portalCopy.SetTint(acted ? _actedColor : _teamColor);
-            SetRingColor(acted ? _ringActedColor : _ringColor);
+            Color tint = acted ? _actedColor : _teamColor;
+            _body.SetTint(tint);
+            if (_motion.PortalCopy != null)
+                _motion.PortalCopy.SetTint(tint);
             SyncBodyMaterial();
-            if (_face != null)
-                _face.SetDimmed(acted);
-
-            _statuses.Sync(Unit.Statuses);
             _body.SyncInstalled(Unit.IsInstalled);
-            _hpBar.Set(Unit.Stats.CurrentHp, Unit.Stats.MaxHp, Unit.Stats.Shield);
-            if (_shield != null)
-                _shield.Set(Unit.Stats.Shield > 0);
-            _statuses.transform.localPosition = Vector3.up * (_overheadHeight + _hpBar.Height + FaceGap * 0.5f + _statuses.BadgeSize * 0.5f);
+            _overhead.Sync(Unit, acted);
         }
+
+        // 움직임과 행동 아이콘. 설명은 UnitMotion, UnitOverhead 의 같은 이름 메서드에 있다.
+
+        public void BeginMove(IReadOnlyList<Vector3> cells, float duration, bool easeOut, float delay = 0f) =>
+            _motion.BeginMove(cells, duration, easeOut, delay);
+
+        public void BeginDashMove(IReadOnlyList<Vector3> cells, float duration, bool easeOut, float poseIn, float poseOut) =>
+            _motion.BeginDashMove(cells, duration, easeOut, poseIn, poseOut);
+
+        public float? GetArrivalDelay(Vector3 point) => _motion.GetArrivalDelay(point);
+
+        public void BeginPortal(Vector3 from, Vector3 to, float delay, float sinkTime, float riseTime) =>
+            _motion.BeginPortal(from, to, delay, sinkTime, riseTime);
+
+        public void BeginPortalWalk(
+            Vector3 from, Vector3 to, Vector3 entry, Vector3 exit, float delay, float speed, Color glowColor, float glowWidth, float poseIn, float poseOut) =>
+            _motion.BeginPortalWalk(from, to, entry, exit, delay, speed, glowColor, glowWidth, poseIn, poseOut);
+
+        public void FaceTowards(Vector3 worldPoint) => _motion.FaceTowards(worldPoint);
+
+        public void ShowActionIcon(Sprite icon, float duration) => _overhead.ShowActionIcon(icon, duration);
 
         /// <summary>몸체가 쥔 무기의 궤적(WeaponTrail)을 seconds 초 동안 끄고 남은 궤적을 지운다(돌진 등 몸 전체가 빠르게 움직일 때).</summary>
         public void SuppressWeaponTrails(float seconds)
@@ -241,37 +161,18 @@ namespace MiniChess.Client.Units
                 trail.Suppress(seconds);
         }
 
-        private void Update()
-        {
-            UpdateTurn();
-
-            if (_portalWalk)
-            {
-                UpdatePortalWalk();
-                return;
-            }
-
-            if (_portal)
-            {
-                UpdatePortal();
-                return;
-            }
-
-            UpdateMove();
-        }
-
         /// <summary>기본 공격이 맞는 칸(윗면 중심, 월드)을 몸체 부품(바늘 비행 등)에 넘긴다. 공격 모션 전에 호출한다.</summary>
         public void AimAttack(Vector3 target)
         {
             _body.AimAttack(target);
         }
 
-        /// <summary>몸체 동작 애니메이션(공격, 스킬)을 재생한다. 애니메이션 없는 몸체는 무시.</summary>
+        /// <summary>몸체 동작 애니메이션(공격, 스킬)을 재생한다. 관문을 지나는 중이면 출발 쪽 사본도 같이. 애니메이션 없는 몸체는 무시.</summary>
         public void PlayAction(UnitAction action)
         {
             _body.PlayAction(action);
-            if (_portalCopy != null)
-                _portalCopy.PlayAction(action);
+            if (_motion.PortalCopy != null)
+                _motion.PortalCopy.PlayAction(action);
         }
 
         /// <summary>캐릭터가 동작 클립을 바꿔 끼웠는지(막기 반응처럼 캐릭터마다 있을 수도 없을 수도 있는 동작에 쓴다).</summary>

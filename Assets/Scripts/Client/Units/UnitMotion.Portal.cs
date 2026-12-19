@@ -4,7 +4,7 @@ namespace MiniChess.Client.Units
 {
     // 관문 이동: 출발 칸으로 가라앉았다 도착 칸에서 솟아오르기(BeginPortal, 워프 이펙트)와
     // 실 관문을 걸어서 지나기(BeginPortalWalk, 몸체 사본과 평면 자르기). 지나는 중에는 Sync 가 자리를 바로 옮기지 않는다.
-    public partial class UnitView
+    public partial class UnitMotion
     {
         /// <summary>관문 이동에서 가라앉는 깊이(몸 높이보다 조금 깊게)와 가장 작아지는 크기.</summary>
         private const float PortalDepth = 1.2f;
@@ -34,7 +34,7 @@ namespace MiniChess.Client.Units
         private UnitBody _portalCopy;
 
         /// <summary>
-        /// 관문 이동: delay 초 뒤 sinkTime 동안 from 칸 아래로 작아지며 가라앉고, riseTime 동안 to 칸에서 커지며 솟아오른다(실 관문 등). Sync 전에 호출한다.
+        /// 관문 이동: delay 초 뒤 sinkTime 동안 from 칸 아래로 작아지며 가라앉고, riseTime 동안 to 칸에서 커지며 솟아오른다(실 관문 등). 상태 반영(UnitView.Sync) 전에 호출한다.
         /// 위치는 BeginMove 와 같은 좌표(칸 윗면 중심). 끝나면 Sync 가 정한 자리에 맞춘다.
         /// </summary>
         public void BeginPortal(Vector3 from, Vector3 to, float delay, float sinkTime, float riseTime)
@@ -77,7 +77,7 @@ namespace MiniChess.Client.Units
         }
 
         /// <summary>
-        /// 실 관문을 걸어서 지난다(ThreadPortalEffect). from/to 는 출발/도착 칸 윗면 중심, entry/exit 는 입구/출구 문 중심(월드). Sync 전에 호출한다.
+        /// 실 관문을 걸어서 지난다(ThreadPortalEffect). from/to 는 출발/도착 칸 윗면 중심, entry/exit 는 입구/출구 문 중심(월드). 상태 반영(UnitView.Sync) 전에 호출한다.
         ///   - 이 뷰(실제 유닛)는 바로 출구 뒤(from + 입구 → 출구)로 옮겨 출구 뒤쪽이 지워진 채 서고, 출발 자리에는 같은 모습의 몸체 사본을 두어 입구 너머가 지워지게 한다.
         ///     사본은 이 뷰의 자식이라 이 뷰와 같이 움직인다(입구 → 출구만큼 떨어진 자리). 화면에서는 출발 자리의 유닛이 그대로 입구로 걸어 들어가고 출구에서 걸어 나온다.
         ///   - 몸체는 이동 방향으로 돌고 도착한 뒤에도 그 방향을 유지한다. 몸체 말고 붙는 표시(Decor)는 지나는 동안 숨긴다.
@@ -116,7 +116,7 @@ namespace MiniChess.Client.Units
             _body.ShiftWorldState(offset);
             _portalCopy.BeginPlaneClip(direction, entry, glowColor, glowWidth);
             _body.BeginPlaneClip(-direction, exit, glowColor, glowWidth);
-            _decor.gameObject.SetActive(false);
+            _overhead.SetVisible(false);
             TurnToDirection(transform.InverseTransformDirection(direction));
             _portalWalk = true;
         }
@@ -156,7 +156,7 @@ namespace MiniChess.Client.Units
                 Destroy(_portalCopy.gameObject);
             _portalCopy = null;
             _body.EndPlaneClip();
-            _decor.gameObject.SetActive(true);
+            _overhead.SetVisible(true);
         }
     }
 }

@@ -6,7 +6,7 @@ namespace MiniChess.Client.Units
 {
     // 이동 연출(BeginMove/BeginDashMove): 칸을 차례로 지나 옮기고, 대시 이동은 구간마다 그 방향으로 몸을 틀고 대시 자세를 켠다.
     // 이동 중에 Sync 가 정한 자리(_targetPosition)는 연출이 끝날 때 맞춘다.
-    public partial class UnitView
+    public partial class UnitMotion
     {
         /// <summary>이동 연출 경로(지금 자리 → 거치는 칸들). 비어 있으면 이동 중이 아니다(Sync 가 바로 옮긴다).</summary>
         private readonly List<Vector3> _movePath = new List<Vector3>();
@@ -19,7 +19,7 @@ namespace MiniChess.Client.Units
         private int _moveSegment;
 
         /// <summary>
-        /// 지금 자리에서 cells(거치는 칸들의 월드 위치, 마지막이 도착 칸)를 차례로 지나 duration 초 동안 옮긴다. Sync 전에 호출한다.
+        /// 지금 자리에서 cells(거치는 칸들의 월드 위치, 마지막이 도착 칸)를 차례로 지나 duration 초 동안 옮긴다. 상태 반영(UnitView.Sync) 전에 호출한다.
         /// easeOut 이면 경로 전체에 감속을 건다(돌진, 밀려남), 아니면 일정한 속도로 지난다(일반 이동).
         /// delay 초 동안은 제자리에 있다가 출발한다(밀려남을 타격 시점에 맞출 때).
         /// 끝나면 그동안 Sync 가 정한 자리에, Sync 가 없었으면 경로 끝(마지막 칸)에 둔다. 이 연출 없이 Sync 하면 바로 옮겨진다(워프 등).

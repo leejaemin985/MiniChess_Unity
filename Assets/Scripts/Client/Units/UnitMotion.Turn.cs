@@ -4,7 +4,7 @@ using UnityEngine;
 namespace MiniChess.Client.Units
 {
     // 몸 돌리기: 시전 방향이나 이동 방향으로 짧은 쪽으로 감속하며 돈다.
-    public partial class UnitView
+    public partial class UnitMotion
     {
         /// <summary>몸체가 새 방향으로 도는 시간(초). 짧은 쪽으로 감속하며 돈다.</summary>
         private const float TurnTime = 0.15f;

@@ -11,10 +11,8 @@ namespace MiniChess.Client.Units
         /// </summary>
         private const float PickRadius = 0.25f;
 
-        /// <summary>탭 판정: 몸통 원기둥 높이(몸 꼭대기), 머리 위 얼굴 구의 중심 높이와 반지름(얼굴이 없으면 반지름 0).</summary>
+        /// <summary>탭 판정: 몸통 원기둥 높이(몸 꼭대기). 머리 위 얼굴 구는 UnitOverhead 의 FaceHeight, FaceRadius(얼굴이 없으면 반지름 0).</summary>
         private float _pickBodyTop;
-        private float _pickFaceHeight;
-        private float _pickFaceRadius;
 
         /// <summary>
         /// 화면 탭의 레이가 이 유닛에 맞는지. 맞으면 레이 위 거리.
@@ -28,13 +26,14 @@ namespace MiniChess.Client.Units
                 return false;
 
             Vector3 foot = transform.position;
-            if (_pickFaceRadius > 0f)
+            float faceRadius = _overhead.FaceRadius;
+            if (faceRadius > 0f)
             {
                 // 얼굴 구: 레이 위에서 구 중심에 가장 가까운 점이 반지름 안이면 맞음(앞쪽 교차 거리).
-                Vector3 toFace = foot + Vector3.up * _pickFaceHeight - ray.origin;
+                Vector3 toFace = foot + Vector3.up * _overhead.FaceHeight - ray.origin;
                 float along = Vector3.Dot(toFace, ray.direction);
                 float squared = toFace.sqrMagnitude - along * along;
-                float radius = _pickFaceRadius * _pickFaceRadius;
+                float radius = faceRadius * faceRadius;
                 if (along >= 0f && squared <= radius)
                     distance = along - Mathf.Sqrt(radius - squared);
             }
