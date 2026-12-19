@@ -59,6 +59,11 @@ namespace MiniChess.Client.Tests
             @"^    (?:\[[^\n]*\]\s*)?(?:(?:public|internal|static|sealed|abstract|partial|readonly)\s+)*(?:class|struct|enum|interface)\s+(\w+)",
             RegexOptions.Multiline);
 
+        /// <summary>LobbyContent, BattleContent 의 자원 속성(자동 속성). 타입 이름을 잡는다.</summary>
+        private static readonly Regex ContentProperty = new Regex(@"^        public (\w+) \w+ \{ get; \}", RegexOptions.Multiline);
+
+        private static readonly Regex ResourcesLoad = new Regex(@"Resources\.Load<(\w+)>");
+
         /// <summary>클래스 바로 안(들여쓰기 8칸)의 메서드, 생성자, 속성 선언 줄. 이름을 잡는다.</summary>
         private static readonly Regex MemberLine = new Regex(
             @"^        (?:\[[^\]]*\]\s*)*(?:(?:public|private|protected|internal|static|override|virtual|abstract|async|sealed|new|extern|unsafe)\s+)+[\w<>\[\],.?() ]+?\s+(\w+)\s*\(");
@@ -123,6 +128,31 @@ namespace MiniChess.Client.Tests
 
         /// <summary>캐릭터 전용 코드(Characters/{캐릭터}/ 아래)인지.</summary>
         private static bool IsCharacterCode(SourceFile file) => file.Folder.Split('/').Contains("Characters");
+
+        /// <summary>
+        /// 게임 내용 자원(LobbyContent, BattleContent 에 있는 자원 타입)을 Resources 에서 바로 불러오는 곳은 GameContent 뿐이다.
+        /// 원격에서 받게 되면 이곳만 바꾸므로, 뷰는 GameSession 이 넘긴 것만 쓴다. 타입으로 가릴 수 없는 GameObject(토큰)는 보지 않는다.
+        /// </summary>
+        [Fact]
+        public void ContentAssets_AreLoadedOnlyByGameContent()
+        {
+            List<SourceFile> files = SourceFile.All().Where(file => !file.Path.StartsWith("Editor/")).ToList();
+            var contentTypes = new HashSet<string>(files
+                .Where(file => file.Path == "Bootstrap/LobbyContent.cs" || file.Path == "Bootstrap/BattleContent.cs")
+                .SelectMany(file => ContentProperty.Matches(file.Text).Select(match => match.Groups[1].Value))
+                .Where(type => type != "GameObject"));
+            Assert.Contains("CharacterVisualCatalog", contentTypes);
+            Assert.Contains("SharedShield", contentTypes);
+
+            var problems = new List<string>();
+            foreach (SourceFile file in files.Where(file => file.Path != "Bootstrap/GameContent.cs"))
+            {
+                foreach (Match load in ResourcesLoad.Matches(file.CodeWithoutComments).Where(load => contentTypes.Contains(load.Groups[1].Value)))
+                    problems.Add($"{file.Path}: {load.Groups[1].Value} 를 Resources 에서 바로 불러온다(GameContent 가 불러 GameSession 이 넘긴다)");
+            }
+
+            Assert.True(problems.Count == 0, string.Join("\n", problems));
+        }
 
         [Fact]
         public void RuntimeFilesAndMethods_StayWithinTheSizeLimits()
