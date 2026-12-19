@@ -33,16 +33,17 @@ namespace MiniChess.Client.Presentation
         private UnitsView _units;
         private BoardCoordinates _coordinates;
 
-        public void Initialize(EffectCasterRegistry casters, SkillEffectCatalog catalog, UnitsView units)
+        public void Initialize(EffectCasterRegistry casters, UnitsView units)
         {
             _casters = casters;
-            _catalog = catalog;
             _units = units;
         }
 
-        public void Build(BoardCoordinates coordinates)
+        /// <param name="catalog">스킬별 이펙트(전투 자원). null 이면 스킬 이펙트를 재생하지 않는다.</param>
+        public void Build(BoardCoordinates coordinates, SkillEffectCatalog catalog)
         {
             _coordinates = coordinates;
+            _catalog = catalog;
         }
 
         /// <summary>스킬 사용 연출. 이펙트가 없는 스킬이거나 범위가 한 칸뿐이면 재생하지 않는다.</summary>

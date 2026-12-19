@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using MiniChess.Client.Bootstrap;
 using MiniChess.Client.Common;
-using MiniChess.Client.Visuals;
 using MiniChess.Core.Common;
 using MiniChess.Core.Events;
 using MiniChess.Core.State;
@@ -185,9 +184,9 @@ namespace MiniChess.Client.UI
             // 하단은 유닛 패널과 AP 게이지가 쓰므로 턴 종료는 오른쪽 위(정보 바 아래)에 둔다.
             _endTurnButton = CreateFramedButton(root, "EndTurn", "턴 종료", 40f, OnEndTurnClicked);
             UiFactory.Place((RectTransform)_endTurnButton.transform, new Vector2(1f, 1f), new Vector2(-24f, -EndTurnTop), new Vector2(300f, 96f));
-            // 전투 정보 창은 정보 바의 버튼으로 여닫고, 열리면 턴 종료 버튼 위를 덮는다.
+            // 전투 정보 창은 정보 바의 버튼으로 여닫고, 열리면 턴 종료 버튼 위를 덮는다. 상태 설명은 로비 자원에서 읽는다.
             BattleInfoView battleInfo = BattleInfoView.Create(root, _session, _teamColor,
-                Resources.Load<StatusVisualCatalog>(StatusVisualCatalog.ResourcePath), new Vector2(-24f, -EndTurnTop));
+                _session.Content.Lobby.Statuses, new Vector2(-24f, -EndTurnTop));
 
             TopBarView topBar = CreatePrefabPanel<TopBarView>(TopBarView.ResourcePath);
             if (topBar != null)

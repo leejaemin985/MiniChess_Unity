@@ -31,8 +31,6 @@ namespace MiniChess.Client.Units
         /// <summary>머리 위 HP 바 크기(월드 단위).</summary>
         private const float HpBarWidth = 0.42f;
         private const float HpBarHeight = 0.06f;
-        /// <summary>실드가 있는 동안 몸을 감싸는 공용 실드 막(Resources).</summary>
-        private const string SharedShieldPath = "Effects/FX_SharedShield";
         /// <summary>그림자 소환물의 얼굴 색(보라 그림자 톤, 반투명).</summary>
         private static readonly Color SummonFaceTint = new Color(0.75f, 0.55f, 1f, 0.7f);
 
@@ -76,12 +74,13 @@ namespace MiniChess.Client.Units
         /// <param name="statusVisuals">상태 이름/색/아이콘. null 이면 상태를 기본 색과 이름 글자로 그린다.</param>
         /// <param name="statusStyle">상태 배지 모양(UnitsView 인스펙터 값, 공유). null 이면 기본값.</param>
         /// <param name="bodyPrefab">캐릭터 모델 프리팹. null 이면 캡슐.</param>
+        /// <param name="sharedShield">실드가 있는 동안 몸을 감싸는 공용 막 프리팹. null 이면 막 없이 HP 바로만 실드를 보인다.</param>
         /// <param name="ringColor">발밑 고리 색(팀 색). ringActedColor 는 이번 턴 행동을 마쳤을 때의 색.</param>
         /// <param name="facingYaw">몸체가 바라볼 방향(도, 0 = +z). 모델 프리팹은 +z 를 앞으로 만든다.</param>
         public static UnitView Create(
             Transform parent, Unit unit, Color teamColor, Color actedColor, Color ringColor, Color ringActedColor, float facingYaw,
             Sprite face, Sprite faceMask = null, Sprite frameShape = null,
-            StatusVisualCatalog statusVisuals = null, StatusBadgeStyle statusStyle = null, GameObject bodyPrefab = null)
+            StatusVisualCatalog statusVisuals = null, StatusBadgeStyle statusStyle = null, GameObject bodyPrefab = null, SharedShield sharedShield = null)
         {
             var root = new GameObject($"Unit {unit.Id} {unit.Team} {unit.Stats.Base.Id}");
             root.transform.SetParent(parent, false);
@@ -100,7 +99,7 @@ namespace MiniChess.Client.Units
             view._decor.SetParent(root.transform, false);
             view.ApplyYaw(facingYaw);
             view.CreateTeamRing();
-            view.CreateSharedShield(scale);
+            view.CreateSharedShield(sharedShield, scale);
             view._pickBodyTop = BodyHeight * scale;
             float labelHeight = BodyHeight * scale + FaceGap;
             view._iconHeight = labelHeight + IconSize * 0.5f;
@@ -175,9 +174,8 @@ namespace MiniChess.Client.Units
         }
 
         /// <summary>공용 실드 막을 몸에 붙인다(처음엔 숨김). 소환물은 몸 크기에 맞춰 줄인다. 프리팹이 없으면 막 없이 HP 바로만 실드를 보인다.</summary>
-        private void CreateSharedShield(float scale)
+        private void CreateSharedShield(SharedShield prefab, float scale)
         {
-            SharedShield prefab = Resources.Load<SharedShield>(SharedShieldPath);
             if (prefab == null)
                 return;
 

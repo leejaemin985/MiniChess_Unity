@@ -66,8 +66,6 @@ namespace MiniChess.Client.UI
         [SerializeField] private Transform statusContainer;
         [Tooltip("상태 칸 프리팹. 비우면 Resources/UI/StatusChip 을 불러온다.")]
         [SerializeField] private StatusChipView statusChipPrefab;
-        [Tooltip("상태 이름/색/아이콘. 비우면 Resources/StatusVisualCatalog 를 불러온다.")]
-        [SerializeField] private StatusVisualCatalog statusVisuals;
         [Tooltip("표시 데이터가 없는 상태의 색.")]
         [SerializeField] private Color fallbackStatusColor = new Color(1f, 0.82f, 0.3f);
 
@@ -84,14 +82,16 @@ namespace MiniChess.Client.UI
         [SerializeField] private Color activeBorderColor = new Color(0.95f, 0.75f, 0.35f, 1f);
         [Tooltip("사용할 수 없는 스킬(AP 부족 등, 정보만 보는 유닛의 스킬 포함) 그림에 곱할 색(어둡게).")]
         [SerializeField] private Color unusableArtColor = new Color(0.45f, 0.45f, 0.45f, 1f);
-        [Tooltip("스킬 설명(지정 중인 스킬 버튼 위 말풍선)과 스킬 그림. 비우면 Resources/SkillDescriptionCatalog 를 불러온다.")]
-        [SerializeField] private SkillDescriptionCatalog skillDescriptions;
         [Tooltip("평타 버튼 폭. 0 이면 스킬 버튼과 같은 폭(템플릿의 LayoutElement).")]
         [SerializeField, Min(0f)] private float attackButtonWidth;
 
         private GameSession _session;
         private BattleSelection _selection;
         private Func<Team, Color> _teamColor;
+        /// <summary>상태 이름/색/아이콘(로비 자원). 없으면 null.</summary>
+        private StatusVisualCatalog _statusVisuals;
+        /// <summary>스킬 설명(지정 중인 스킬 버튼 위 말풍선)과 스킬 그림(로비 자원). 없으면 null.</summary>
+        private SkillDescriptionCatalog _skillDescriptions;
 
         private readonly List<StatusChipView> _chips = new List<StatusChipView>();
         private readonly List<SkillButtonView> _skillButtons = new List<SkillButtonView>();
@@ -109,13 +109,10 @@ namespace MiniChess.Client.UI
             _session = session;
             _selection = session.Selection;
             _teamColor = teamColor;
-            if (statusVisuals == null)
-                statusVisuals = Resources.Load<StatusVisualCatalog>(StatusVisualCatalog.ResourcePath);
+            _statusVisuals = session.Content.Lobby.Statuses;
+            _skillDescriptions = session.Content.Lobby.SkillDescriptions;
             if (statusChipPrefab == null)
                 statusChipPrefab = Resources.Load<StatusChipView>(StatusChipPrefabPath);
-
-            if (skillDescriptions == null)
-                skillDescriptions = Resources.Load<SkillDescriptionCatalog>(SkillDescriptionCatalog.ResourcePath);
 
             KoreanFont.ApplyToDefaultTexts(gameObject);
             skillTemplate.gameObject.SetActive(false);
@@ -266,7 +263,7 @@ namespace MiniChess.Client.UI
                     continue;
 
                 (string id, string count) = entries[i];
-                StatusVisual visual = statusVisuals != null ? statusVisuals.Find(id) : null;
+                StatusVisual visual = _statusVisuals != null ? _statusVisuals.Find(id) : null;
                 _chips[i].Set(
                     visual != null ? visual.Icon : null,
                     visual != null ? visual.DisplayName : id,
@@ -289,7 +286,7 @@ namespace MiniChess.Client.UI
         /// <summary>유닛 얼굴. 소환물은 자기 데이터가 없으면 소환자 얼굴을 쓴다.</summary>
         private Sprite FindFace(Unit unit)
         {
-            CharacterVisualCatalog visuals = _session.CharacterVisuals;
+            CharacterVisualCatalog visuals = _session.Content.Lobby.Characters;
             if (visuals == null)
                 return null;
 

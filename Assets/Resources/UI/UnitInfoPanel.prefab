@@ -3013,7 +3013,6 @@ MonoBehaviour:
   shieldText: {fileID: 7310000000000000024}
   statusContainer: {fileID: 4564656845564095323}
   statusChipPrefab: {fileID: 0}
-  statusVisuals: {fileID: 0}
   fallbackStatusColor: {r: 1, g: 0.82, b: 0.3, a: 1}
   skillContainer: {fileID: 4893102275851221521}
   skillTemplate: {fileID: 4938841829958989}
@@ -3024,7 +3023,6 @@ MonoBehaviour:
   borderColor: {r: 1, g: 1, b: 1, a: 0.14}
   activeBorderColor: {r: 0.9490196, g: 0.7607843, b: 0.37254903, a: 1}
   unusableArtColor: {r: 0.45, g: 0.45, b: 0.45, a: 1}
-  skillDescriptions: {fileID: 0}
   attackButtonWidth: 0
 --- !u!1 &6182789313605450219
 GameObject:

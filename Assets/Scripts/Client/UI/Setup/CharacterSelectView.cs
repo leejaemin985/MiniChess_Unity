@@ -74,7 +74,6 @@ namespace MiniChess.Client.UI
         [Tooltip("\"|  ◆ 3 AP\" 처럼 스킬 이름 옆에 붙는 비용.")]
         [SerializeField] private TMP_Text skillCostText;
         [SerializeField] private TMP_Text skillDescriptionText;
-        [SerializeField] private SkillDescriptionCatalog skillDescriptions;
 
         [Header("Lineup")]
         [SerializeField] private TMP_Text lineupText;
@@ -90,7 +89,10 @@ namespace MiniChess.Client.UI
 
         private GameSession _session;
         private PlacementDraft _placement;
+        /// <summary>캐릭터 이름, 일러스트, 얼굴(로비 자원). 없으면 null.</summary>
         private CharacterVisualCatalog _visuals;
+        /// <summary>스킬 설명과 스킬 그림(로비 자원). 없으면 null.</summary>
+        private SkillDescriptionCatalog _skillDescriptions;
 
         private readonly List<(CharacterDefinition Character, CharacterCardView Card)> _cards = new List<(CharacterDefinition, CharacterCardView)>();
         private readonly List<CharacterCardView> _slots = new List<CharacterCardView>();
@@ -107,9 +109,8 @@ namespace MiniChess.Client.UI
         {
             _session = session;
             _placement = session.Placement;
-            _visuals = session.CharacterVisuals;
-            if (skillDescriptions == null)
-                skillDescriptions = Resources.Load<SkillDescriptionCatalog>(SkillDescriptionCatalog.ResourcePath);
+            _visuals = session.Content.Lobby.Characters;
+            _skillDescriptions = session.Content.Lobby.SkillDescriptions;
 
             KoreanFont.ApplyToDefaultTexts(gameObject);
             cardTemplate.gameObject.SetActive(false);

@@ -74,7 +74,7 @@ namespace MiniChess.Client.UI
 
                 _skillTiles[i].Set(SkillName(character, ids[i]), string.Empty, null, skillColor, border);
                 float focus = 0.5f;
-                Sprite art = skillDescriptions != null ? skillDescriptions.FindIcon(ids[i], out focus) : null;
+                Sprite art = _skillDescriptions != null ? _skillDescriptions.FindIcon(ids[i], out focus) : null;
                 _skillTiles[i].SetArt(art, focus, Color.white);
             }
 
@@ -112,7 +112,7 @@ namespace MiniChess.Client.UI
             SkillDefinition definition = _session.State.Skills.Find(skillId);
             skillNameText.text = SkillName(character, skillId);
             skillCostText.text = CostLabel(definition?.ApCost != null ? _session.State.Rules.GetSkillCost(team, definition) : (int?)null);
-            skillDescriptionText.text = skillDescriptions != null ? skillDescriptions.Find(skillId) ?? string.Empty : string.Empty;
+            skillDescriptionText.text = _skillDescriptions != null ? _skillDescriptions.Find(skillId) ?? string.Empty : string.Empty;
         }
 
         private static string CostLabel(int? cost) =>

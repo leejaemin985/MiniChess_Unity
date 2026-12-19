@@ -3,6 +3,7 @@ using System.Linq;
 using MiniChess.Client.Bootstrap;
 using MiniChess.Client.Common;
 using MiniChess.Client.Interaction;
+using MiniChess.Client.Visuals;
 using MiniChess.Core.Common;
 using MiniChess.Core.Data;
 using TMPro;
@@ -33,6 +34,9 @@ namespace MiniChess.Client.UI
 
         private GameSession _session;
         private PlacementDraft _placement;
+
+        /// <summary>캐릭터 얼굴과 짧은 이름(로비 자원). 없으면 null.</summary>
+        private CharacterVisualCatalog Characters => _session.Content.Lobby.Characters;
 
         private RectTransform _root;
         private TextMeshProUGUI _title;
@@ -133,7 +137,7 @@ namespace MiniChess.Client.UI
                 Image face = UiFactory.CreatePanel(button.transform, "Face", Color.white);
                 face.raycastTarget = false;
                 face.preserveAspect = true;
-                face.sprite = _session.CharacterVisuals != null ? _session.CharacterVisuals.FindFace(id) : null;
+                face.sprite = Characters != null ? Characters.FindFace(id) : null;
                 face.enabled = face.sprite != null;
                 face.rectTransform.anchorMin = Vector2.zero;
                 face.rectTransform.anchorMax = Vector2.one;
@@ -157,7 +161,7 @@ namespace MiniChess.Client.UI
         private string CharacterName(IReadOnlyList<CharacterDefinition> characters, string characterId)
         {
             string coreName = characters.FirstOrDefault(c => c.Id == characterId)?.Name ?? characterId;
-            return _session.CharacterVisuals != null ? _session.CharacterVisuals.FindShortName(characterId, coreName) : coreName;
+            return Characters != null ? Characters.FindShortName(characterId, coreName) : coreName;
         }
     }
 }

@@ -29,6 +29,8 @@ namespace MiniChess.Client.Bootstrap
         /// <summary>
         /// 경기 화면을 연다. 판은 맵 씬의 칸을 쓰므로 맵이 아직 올라오지 않았으면 기다렸다가(OnMapLoaded) 시작한다.
         /// 맵 씬이 코어 보드와 맞지 않으면(칸/벽 위치 등) 보이는 판과 판정이 어긋나므로 시작하지 않는다.
+        /// 경기 화면의 뷰는 여기서 전투 자원(GameContent.PrepareBattle)을 넘겨받는다. 지금은 바로 준비되고,
+        /// 원격에서 받게 되면 맵처럼 준비가 끝날 때까지 기다렸다가 연다.
         /// </summary>
         private void BeginGame(GameController game)
         {
@@ -44,6 +46,8 @@ namespace MiniChess.Client.Bootstrap
                 return;
             }
 
+            BattleContent battle = _content.PrepareBattle();
+
             // 이전 경기의 유닛을 계속 붙잡고 있지 않도록 먼저 해제한다. 이전 경기의 남은 연출도 버린다.
             Selection.Deselect();
             presenter.Clear();
@@ -51,19 +55,21 @@ namespace MiniChess.Client.Bootstrap
             _match.Begin(game);
             Coordinates = coordinates;
 
+            // 보드는 칸 효과를 그릴 때 장판 이펙트가 있는 종류인지 장판 뷰에 묻는다(HasFieldVisual). 그래서 장판 뷰를 먼저 준비한다.
+            fieldEffectsView.Build(Coordinates, battle.FieldEffects);
             boardView.Build(State.Board, Coordinates, mapLoader.Current);
             boardView.SyncEffects(State.Board);
             boardView.SyncStrikes(State);
             _effectCasters.Clear();
-            fieldEffectsView.Build(Coordinates);
             fieldEffectsView.Sync(State);
-            tokensView.Build(Coordinates);
+            tokensView.Build(Coordinates, battle.HpToken, battle.ApToken);
             tokensView.Sync(State);
             // 몸체는 자기 시작 구역에서 상대 쪽(보드 중심 방향)을 본다 = 그 팀 화면의 카메라 방향.
-            unitsView.Build(State, Coordinates, characterVisuals, GetViewYaw);
+            unitsView.Build(State, Coordinates, battle.Characters, battle.Statuses, battle.SharedShield, GetViewYaw);
             attackEffectsView.Build(Coordinates);
-            skillEffectsView.Build(Coordinates);
-            presenter.Build(Coordinates);
+            skillEffectsView.Build(Coordinates, battle.SkillEffects);
+            statusEffectsView.Build(battle.Statuses);
+            presenter.Build(Coordinates, battle.Characters);
             CameraSettings cameraSettings = gameOptions.Camera;
             cameraRig.Frame(Coordinates, cameraSettings, cameraSettings.FaceLocalTeam ? GetViewYaw(_match.ViewTeam) : 0f);
             cameraInput.Initialize(cameraRig, cameraSettings, boardInput);

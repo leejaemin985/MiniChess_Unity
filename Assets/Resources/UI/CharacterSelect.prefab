@@ -146,7 +146,6 @@ MonoBehaviour:
   skillNameText: {fileID: 342007497419330539}
   skillCostText: {fileID: 7196390544603296380}
   skillDescriptionText: {fileID: 4248978322827940204}
-  skillDescriptions: {fileID: 11400000, guid: 0cc5ac3e44ba92e4d94e429bb75f293a, type: 2}
   lineupText: {fileID: 6430600173727330502}
   slotContainer: {fileID: 4370389887704873504}
   slotTemplate: {fileID: 7116904831247866071}

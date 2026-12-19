@@ -54,7 +54,7 @@ namespace MiniChess.Client.UI
                     active ? activeColor : usable ? usableColor : unusableColor, active ? activeBorderColor : borderColor);
 
                 float artFocus = 0.5f;
-                Sprite art = skillDescriptions != null ? skillDescriptions.FindIcon(skill.Id, out artFocus) : null;
+                Sprite art = _skillDescriptions != null ? _skillDescriptions.FindIcon(skill.Id, out artFocus) : null;
                 _skillButtons[i].SetArt(art, artFocus, usable || active ? Color.white : unusableArtColor);
             }
 
@@ -87,7 +87,7 @@ namespace MiniChess.Client.UI
             bool usable = own && (game.GetAttackTargets(unit.Id).Count > 0 || game.GetAttackableObstacles(unit.Id).Count > 0);
             bool active = own && _selection.IsAttackPending;
             _attackButton.Button.interactable = own;
-            _attackButton.Set("평타", string.Empty, _session.CharacterVisuals?.BasicAttackIcon,
+            _attackButton.Set("평타", string.Empty, _session.Content.Lobby.Characters?.BasicAttackIcon,
                 active ? activeColor : usable ? usableColor : unusableColor, active ? activeBorderColor : borderColor);
         }
 
@@ -122,7 +122,7 @@ namespace MiniChess.Client.UI
                 index = pending != null ? _skillIds.IndexOf(pending) : -1;
             }
 
-            string description = IsShownSkill(index) && skillDescriptions != null ? skillDescriptions.Find(_skillIds[index]) : null;
+            string description = IsShownSkill(index) && _skillDescriptions != null ? _skillDescriptions.Find(_skillIds[index]) : null;
             if (description == null)
             {
                 _tooltip.Hide();
@@ -142,7 +142,7 @@ namespace MiniChess.Client.UI
             if (index < 0 || index >= _chips.Count || _chipStatusIds[index] == null || !_chips[index].gameObject.activeInHierarchy)
                 return false;
 
-            StatusVisual visual = statusVisuals != null ? statusVisuals.Find(_chipStatusIds[index]) : null;
+            StatusVisual visual = _statusVisuals != null ? _statusVisuals.Find(_chipStatusIds[index]) : null;
             if (visual == null || string.IsNullOrWhiteSpace(visual.Description))
                 return false;
 

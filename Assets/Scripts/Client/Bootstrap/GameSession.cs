@@ -25,6 +25,7 @@ namespace MiniChess.Client.Bootstrap
     /// 한 경기의 진입점(Unity 쪽). 뷰를 만들어 서로 잇고, 경기 진행(MatchSession)의 결과를 연출(BattlePresenter)에 넘긴다.
     /// 클라이언트는 Game.State 를 읽어 그리기만 하고, 변경은 이 클래스의 Try* 를 거쳐 명령 메시지(Protocol)로만 한다.
     /// 표시용 조회는 Game 의 Get* 를 직접 쓴다. 뷰 참조가 비어 있으면 자식 오브젝트로 직접 만든다.
+    /// 게임 내용 자원(카탈로그, 전투 프리팹)은 GameContent 가 불러오고, 여기서 뷰마다 필요한 것만 넘긴다.
     /// 경기 방식별 진행(로컬: LocalMatchHost, 온라인: OnlineMatchClient), 명령 만들기, 보이는 경기와 경기 번호, 조작 팀, 대기방 상태는
     /// Unity 를 모르는 MatchSession 이 맡는다. 여기서는 인스펙터 설정, 뷰, 맵, 연출, 앱 생명주기를 잇는다.
     /// 상대에게 숨겨진 정보(상대 덫, 포격 조준 칸)는 시점 경기에 없으므로 이 클라이언트도 알 수 없다.
@@ -72,13 +73,6 @@ namespace MiniChess.Client.Bootstrap
         [SerializeField, CoreId(CoreIdKind.Character)] private List<string> player1Lineup = new List<string>();
         [SerializeField, CoreId(CoreIdKind.Character)] private List<string> player2Lineup = new List<string>();
 
-        [Header("Visuals (비우면 Resources/CharacterVisualCatalog 를 불러옴)")]
-        [SerializeField] private CharacterVisualCatalog characterVisuals;
-        [Tooltip("장판 종류별 이펙트 프리팹. 비우면 Resources/FieldEffectCatalog 를 불러온다.")]
-        [SerializeField] private FieldEffectCatalog fieldEffects;
-        [Tooltip("스킬별 범위 이펙트(일자 베기 등) 프리팹. 비우면 Resources/SkillEffectCatalog 를 불러온다.")]
-        [SerializeField] private SkillEffectCatalog skillEffects;
-
         [Header("Options (비우면 Resources/GameOptions 를 불러오고, 그것도 없으면 코드 기본값)")]
         [SerializeField] private GameOptions gameOptions;
 
@@ -114,6 +108,9 @@ namespace MiniChess.Client.Bootstrap
         /// <summary>경기 진행(진행 창구, 명령, 보이는 경기, 조작 팀, 대기방 상태). Awake 에서 만든다.</summary>
         private MatchSession _match;
 
+        /// <summary>게임 내용 자원(로비, 전투). Awake 에서 로비 자원을 불러오고, 전투 자원은 경기 화면을 열 때 준비한다.</summary>
+        private GameContent _content;
+
         /// <summary>방 목록 조회(HTTP). 로비 연결과 따로 돈다.</summary>
         private readonly RoomListClient _roomList = new RoomListClient();
 
@@ -136,8 +133,8 @@ namespace MiniChess.Client.Bootstrap
         public BattleSelection Selection => selection.Model;
         /// <summary>배치 단계의 편성과 확정 전 배치. Start 전에는 null.</summary>
         public PlacementDraft Placement => placement.Model;
-        /// <summary>캐릭터 얼굴 등 시각 데이터. 없으면 null.</summary>
-        public CharacterVisualCatalog CharacterVisuals => characterVisuals;
+        /// <summary>게임 내용 자원. 캐릭터 선택과 HUD 는 Lobby 를 읽고, 경기 화면의 뷰는 BeginGame 에서 Battle 의 것을 넘겨받는다. Awake 전에는 null.</summary>
+        public GameContent Content => _content;
 
         /// <summary>서버에 접속해 대전하는 중인지.</summary>
         public bool IsOnline => online;
@@ -217,11 +214,9 @@ namespace MiniChess.Client.Bootstrap
             client.MatchStarted += OnOnlineMatchStarted;
             client.Closed += OnOnlineClosed;
 
-            if (characterVisuals == null) characterVisuals = Resources.Load<CharacterVisualCatalog>(CharacterVisualCatalog.ResourcePath);
+            _content = GameContent.Load();
             if (gameOptions == null) gameOptions = Resources.Load<GameOptions>(GameOptions.ResourcePath);
             if (gameOptions == null) gameOptions = ScriptableObject.CreateInstance<GameOptions>();
-            if (fieldEffects == null) fieldEffects = Resources.Load<FieldEffectCatalog>(FieldEffectCatalog.ResourcePath);
-            if (skillEffects == null) skillEffects = Resources.Load<SkillEffectCatalog>(SkillEffectCatalog.ResourcePath);
             if (mapLoader == null) mapLoader = CreateChild<MapLoader>("MapLoader");
             if (boardView == null) boardView = CreateChild<BoardView>("BoardView");
             if (fieldEffectsView == null) fieldEffectsView = CreateChild<FieldEffectsView>("FieldEffectsView");
@@ -249,19 +244,19 @@ namespace MiniChess.Client.Bootstrap
             placement.Initialize(this, boardInput, boardView);
             placementPreview.Initialize(
                 placement.Model, () => Coordinates, unitsView.GetTeamColor, id => Game?.State.Characters.Find(id)?.Name ?? id,
-                id => characterVisuals?.Find(id)?.BodyPrefab, GetViewYaw);
+                id => _content.Battle?.Characters?.Find(id)?.BodyPrefab, GetViewYaw);
             hud.Initialize(this, unitsView.GetTeamColor);
             botDriver.Initialize(this);
             _effectPools = EffectPoolSystem.Create();
             _effectCasters = new EffectCasterRegistry(_effectPools);
-            fieldEffectsView.Initialize(_effectCasters, fieldEffects);
+            fieldEffectsView.Initialize(_effectCasters);
             attackEffectsView.Initialize(_effectCasters, unitsView);
             damageNumbersView.Initialize(unitsView);
-            skillEffectsView.Initialize(_effectCasters, skillEffects, unitsView);
+            skillEffectsView.Initialize(_effectCasters, unitsView);
             statusEffectsView.Initialize(_effectCasters, unitsView);
             presenter.Initialize(
                 unitsView, boardView, fieldEffectsView, skillEffectsView, statusEffectsView, attackEffectsView, damageNumbersView,
-                characterVisuals, () => State);
+                () => State);
             presenter.PresentingStarted += () => StatusChanged?.Invoke();
             boardView.HasFieldVisual = fieldEffectsView.HasVisual;
 

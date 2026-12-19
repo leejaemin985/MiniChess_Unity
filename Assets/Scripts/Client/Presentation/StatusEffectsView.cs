@@ -12,32 +12,35 @@ namespace MiniChess.Client.Presentation
     /// </summary>
     public class StatusEffectsView : MonoBehaviour
     {
-        [Tooltip("상태별 이펙트. 비우면 Resources/StatusVisualCatalog 를 불러온다.")]
-        [SerializeField] private StatusVisualCatalog statusVisuals;
         [Tooltip("유닛 한 명이 상태 이펙트별로 미리 만들어 두는 수. 모자라면 늘어난다.")]
         [SerializeField, Min(1)] private int poolSize = 1;
 
         private EffectCasterRegistry _casters;
         private UnitsView _units;
+        private StatusVisualCatalog _statusVisuals;
 
         public void Initialize(EffectCasterRegistry casters, UnitsView units)
         {
             _casters = casters;
             _units = units;
-            if (statusVisuals == null)
-                statusVisuals = Resources.Load<StatusVisualCatalog>(StatusVisualCatalog.ResourcePath);
+        }
+
+        /// <param name="statusVisuals">상태별 이펙트(전투 자원). null 이면 상태 이펙트를 재생하지 않는다.</param>
+        public void Build(StatusVisualCatalog statusVisuals)
+        {
+            _statusVisuals = statusVisuals;
         }
 
         /// <summary>상태가 새로 걸린 순간의 이펙트를 걸린 유닛 자리에서 재생한다(봉인 → 마법석 문양과 돌가루). 이펙트가 없거나 유닛이 보드에 없으면 재생하지 않는다.</summary>
         public void PlayApplied(string statusId, int targetId)
         {
-            PlayOnUnit(statusVisuals != null ? statusVisuals.Find(statusId)?.ApplyEffect : null, targetId);
+            PlayOnUnit(_statusVisuals != null ? _statusVisuals.Find(statusId)?.ApplyEffect : null, targetId);
         }
 
         /// <summary>상태가 풀린 순간의 이펙트를 걸렸던 유닛 자리에서 재생한다(봉인 → 마법석 파편).</summary>
         public void PlayRemoved(string statusId, int targetId)
         {
-            PlayOnUnit(statusVisuals != null ? statusVisuals.Find(statusId)?.RemoveEffect : null, targetId);
+            PlayOnUnit(_statusVisuals != null ? _statusVisuals.Find(statusId)?.RemoveEffect : null, targetId);
         }
 
         private void PlayOnUnit(CastEffect prefab, int targetId)
@@ -56,7 +59,7 @@ namespace MiniChess.Client.Presentation
         /// </summary>
         public float PlayReaction(string statusId, int targetId, int sourceId)
         {
-            LineEffect prefab = statusVisuals != null ? statusVisuals.Find(statusId)?.ReactionEffect : null;
+            LineEffect prefab = _statusVisuals != null ? _statusVisuals.Find(statusId)?.ReactionEffect : null;
             if (prefab == null || _casters == null || _units == null)
                 return 0f;
             if (!_units.TryGetView(targetId, out UnitView target) || !_units.TryGetView(sourceId, out UnitView source))

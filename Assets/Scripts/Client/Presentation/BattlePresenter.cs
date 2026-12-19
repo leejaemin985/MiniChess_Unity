@@ -91,7 +91,7 @@ namespace MiniChess.Client.Presentation
         public void Initialize(
             UnitsView units, BoardView board, FieldEffectsView fieldEffects, SkillEffectsView skillEffects,
             StatusEffectsView statusEffects, AttackEffectsView attackEffects, DamageNumbersView damageNumbers,
-            CharacterVisualCatalog characterVisuals, Func<GameState> state)
+            Func<GameState> state)
         {
             _units = units;
             _board = board;
@@ -100,13 +100,14 @@ namespace MiniChess.Client.Presentation
             _statusEffects = statusEffects;
             _attackEffects = attackEffects;
             _damageNumbers = damageNumbers;
-            _characterVisuals = characterVisuals;
             _state = state;
         }
 
-        public void Build(BoardCoordinates coordinates)
+        /// <param name="characterVisuals">캐릭터별 기본 공격 이펙트와 행동 아이콘(전투 자원). null 이면 그 연출만 빠진다.</param>
+        public void Build(BoardCoordinates coordinates, CharacterVisualCatalog characterVisuals)
         {
             _coordinates = coordinates;
+            _characterVisuals = characterVisuals;
         }
 
         private GameState State => _state?.Invoke();

@@ -42,10 +42,9 @@ namespace MiniChess.Client.Board
         private BoardCoordinates _coordinates;
         private GameState _state;
 
-        public void Initialize(EffectCasterRegistry casters, FieldEffectCatalog catalog)
+        public void Initialize(EffectCasterRegistry casters)
         {
             _casters = casters;
-            _catalog = catalog;
         }
 
         /// <summary>이 종류의 칸 효과를 이펙트로 그리는지(그리면 칸 색조는 쓰지 않고, 덫 표식은 테두리로 줄인다).</summary>
@@ -61,10 +60,12 @@ namespace MiniChess.Client.Board
         }
 
         /// <summary>새 경기: 이전 경기의 이펙트 기록을 지운다(풀은 EffectCasterRegistry.Clear 로 함께 지운다).</summary>
-        public void Build(BoardCoordinates coordinates)
+        /// <param name="catalog">장판 종류별 이펙트(전투 자원). null 이면 장판을 이펙트 없이 칸 색으로만 그린다.</param>
+        public void Build(BoardCoordinates coordinates, FieldEffectCatalog catalog)
         {
             Clear();
             _coordinates = coordinates;
+            _catalog = catalog;
         }
 
         /// <summary>
