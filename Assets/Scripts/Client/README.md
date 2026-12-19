@@ -50,7 +50,7 @@
 7. **이름 끝말.** `View`(상태를 그리는 MonoBehaviour, 판단 없음), `Controller`(입력을 받아 Logic 에 넘기는 연결), `Catalog`(Resources 의 표시 데이터 목록), `Effect`(풀링 이펙트), `Text`(화면 문구 만들기, Logic), `Menu`/`Builder`/`Baker`(에디터 도구).
 8. **공용 수식은 `Common/` 의 도우미를 쓴다.** 이징(`Ease`), 렌더러 기본 색 적용(`RendererColor`), 곡선(`Spline`), 팀 고리(`TeamRing`) 같은 것을 파일마다 다시 쓰지 않는다. UI 색은 `HudPalette`.
 9. **게임 내용 자원은 `GameContent` 만 불러온다.**
-   - 대상: 카탈로그(캐릭터, 스킬 이펙트, 칸 효과, 상태, 스킬 설명)와 전투 공용 프리팹(실드 막, 토큰). `Bootstrap/GameContent` 가 불러오고, `GameSession` 이 뷰마다 필요한 것만 넘긴다. 뷰는 넘겨받은 것만 쓰고 `Resources` 에서 직접 꺼내지 않는다.
+   - 대상: 카탈로그(캐릭터, 스킬 이펙트, 칸 효과, 상태, 스킬 설명)와 전투 공용 프리팹(실드 막, 토큰). `Bootstrap/GameContent` 가 불러온다. 로비 자원은 UI 가 `GameSession.Content` 로 읽고, 전투 자원은 `BattleScreen` 이 뷰마다 필요한 것만 넘긴다. 뷰는 넘겨받은 것만 쓰고 `Resources` 에서 직접 꺼내지 않는다.
    - 로비 자원(`LobbyContent`: 이름, 그림, 아이콘, 설명)은 앱을 켤 때 준비되고, 캐릭터 선택과 HUD 가 읽는다. 전투 자원(`BattleContent`: 몸체, 이펙트, 토큰)은 경기 화면을 열 때(`PrepareBattle`) 준비되고, 경기 화면의 뷰가 `Build` 에서 받는다. 캐릭터와 상태 카탈로그는 지금 한 에셋이라 양쪽이 같은 에셋을 가리킨다.
    - 늘 앱에 들어 있는 기본 자원(글꼴, 재질, UI 프리팹, `GameOptions`)은 쓰는 곳이 바로 불러온다.
    - 나중에 원격(S3)에서 받게 되면 `GameContent` 만 바꾸고, 경기 화면은 맵처럼 준비가 끝난 뒤에 연다. `ClientStructureTests` 가 확인한다.
@@ -59,7 +59,7 @@
 
 | 폴더 | 책임 | 먼저 볼 타입 |
 |---|---|---|
-| `Bootstrap/`, `Logic/Bootstrap/` | 경기의 진입점. 뷰를 만들어 잇고(`GameSession`: 인스펙터 설정, 뷰, 맵, 연출, 앱 생명주기), 게임 내용 자원을 불러 뷰에 넘기고(`GameContent`: 로비, 전투), 경기 방식(로컬, 온라인)을 시작하고 명령을 보낸다. 진행 창구 고르기, 명령 만들기(봇 행동 포함), 보이는 경기와 경기 번호, 조작 팀과 화면을 볼 팀, 배치 순서, 대기방 상태는 Logic(`MatchSession`) | `GameSession`, `GameContent`, `MatchSession` |
+| `Bootstrap/`, `Logic/Bootstrap/` | 경기의 진입점. 경기 진행과 조작을 잇고(`GameSession`: 인스펙터 설정, 경기 화면을 열고 결과를 반영하는 때, 선택·배치·HUD·봇, 앱 생명주기), 경기 화면의 뷰를 만들어 잇고(`BattleScreen`: 맵, 판·유닛·이펙트 뷰, 연출, 카메라, 판 입력), 게임 내용 자원을 불러 넘기고(`GameContent`: 로비, 전투), 경기 방식(로컬, 온라인)을 시작하고 명령을 보낸다. 진행 창구 고르기, 명령 만들기(봇 행동 포함), 보이는 경기와 경기 번호, 조작 팀과 화면을 볼 팀, 배치 순서, 대기방 상태는 Logic(`MatchSession`) | `GameSession`, `BattleScreen`, `GameContent`, `MatchSession` |
 | `Logic/Channels/` | 경기를 진행하는 쪽의 공통 창구. 로컬은 실제 경기(`Authority`)를 바로 실행한다 | `IMatchChannel`, `LocalMatchHost` |
 | `Logic/Network/`, `Network/` | 서버 연결, 대기방, 재접속, 상태 차이 적용, 서버 주소와 닉네임 검사(Logic), 방 목록(HTTP, Unity 웹 요청) | `OnlineMatchClient`, `IServerConnection`, `ServerConnection`, `ServerAddress`, `RoomListClient` |
 | `Interaction/`, `Logic/Interaction/` | 입력: 칸 선택, 후보 고르기와 확정, 배치와 배치 미리보기, 카메라 조작. 전투 선택과 배치(편성, 확정 전 배치)의 판단과 칠할 칸은 Logic(`BattleSelection`, `PlacementDraft`, 경기 쪽은 `ISelectionHost`, `IPlacementHost`), Unity 쪽은 입력 연결과 그리기(`SelectionController`, `PlacementController`) | `BattleSelection`, `PlacementDraft`, `SelectionController`, `PlacementController`, `BoardInput`, `BoardCameraInput` |
@@ -76,15 +76,15 @@
 ## 4. 처리 흐름
 
 ### 시작
-`GameSession` 이 `Awake` 에서 로비 자원을 불러오고(`GameContent.Load`) 뷰를 만들어(인스펙터 참조가 비어 있으면 자식으로 만든다) `Start` 에서 서로 잇는다. 맵 씬은 시작 화면에서부터 미리 불러 둔다.
-접속 패널(`ConnectPanelView`)에서 로컬(`StartLocal`)이나 온라인(`StartOnline`)을 고르면 경기를 만든다. `BeginGame` 은 맵 씬의 칸이 코어 보드와 맞는지 보고(`MapSceneSettings.Validate`) 전투 자원을 준비한 뒤(`GameContent.PrepareBattle`) 뷰를 만들며 넘긴다.
+`GameSession` 이 `Awake` 에서 로비 자원을 불러오고(`GameContent.Load`) 경기 화면(`BattleScreen`, 그 아래 판·유닛·이펙트 뷰와 연출, 카메라)과 조작(선택, 배치, HUD, 봇)을 만들어(인스펙터 참조가 비어 있으면 자식으로 만든다) `Start` 에서 서로 잇는다. 맵 씬은 시작 화면에서부터 미리 불러 둔다.
+접속 패널(`ConnectPanelView`)에서 로컬(`StartLocal`)이나 온라인(`StartOnline`)을 고르면 경기를 만든다. `BeginGame` 은 맵 씬의 칸이 코어 보드와 맞는지 보고(`MapSceneSettings.Validate`) 전투 자원을 준비한 뒤(`GameContent.PrepareBattle`) 경기 화면을 연다(`BattleScreen.Open`: 뷰를 지으며 전투 자원을 넘긴다).
 
 ### 명령 하나
 1. `BattleSelection`(입력은 `SelectionController` 가 넘기고, 칠할 칸도 그것이 보드에 그린다): 클릭 → 후보 → 확정 → `GameSession.TryMove` / `TryAttack` / `TryUseSkill` 등
 2. `MatchSession.Submit`(요청 팀과 턴 번호를 채운다) → `IMatchChannel.Submit`. 로컬은 `LocalMatchHost` 가 `CommandExecutor` 로 바로 실행하고, 온라인은 `OnlineMatchClient` 가 서버로 보낸다.
-3. 반영되면 `Updated(시점 경기, 보이는 이벤트)` → `GameSession.OnMatchUpdated` → `BattlePresenter.Present`
+3. 반영되면 `Updated(시점 경기, 보이는 이벤트)` → `GameSession.OnMatchUpdated` → `BattleScreen.Present` → `BattlePresenter.Present`
 4. 기본 공격과 타격 이벤트가 있는 스킬은 모션을 먼저 시작하고, 타격 시점까지 나머지 연출과 반영을 미룬다. 그동안 온 갱신은 차례를 기다린다.
-5. `ApplyView` → 뷰 `Sync` → `StateChanged` → 선택, 배치, HUD, 봇이 다시 그린다.
+5. `ApplyView` → `BattleScreen.Sync`(뷰 `Rebind`, `Sync`) → `StateChanged` → 선택, 배치, HUD, 봇이 다시 그린다.
 
 `StateChanged` 는 보이는 경기가 바뀔 때(새 경기, 결과 반영, 경기 화면 닫기)만 울린다. 연결과 대기방, 서버 결과 대기, 연출 시작 같은 진행 상태는 `StatusChanged` 로 따로 알리고, 버튼과 접속 화면(HUD, 유닛 정보 패널, 접속 패널, 상단 바)만 받는다. 선택은 행동을 보낼 때 후보를 지우고, 경기 상태가 바뀔 때만 다시 맞춘다(안내나 재접속으로 고르던 스킬 대상이 지워지지 않는다).
 
@@ -131,7 +131,7 @@
 ### 새 카탈로그나 전투 공용 프리팹
 1. 정보(이름, 그림, 아이콘, 설명)면 `LobbyContent`, 경기 화면이 쓰는 모델과 이펙트면 `BattleContent` 에 속성을 더한다.
 2. `GameContent` 의 `Load`(로비) 또는 `PrepareBattle`(전투)에서 불러온다.
-3. `GameSession` 이 쓰는 뷰에 넘긴다(전투 자원은 `BeginGame` 에서 뷰의 `Build` 로). 뷰에서 `Resources` 로 직접 불러오지 않는다(3장 9번).
+3. 쓰는 곳에 넘긴다. 로비 자원은 UI 가 `GameSession.Content.Lobby` 로 읽고, 전투 자원은 `BattleScreen.Open` 이 뷰의 `Build` 로 넘긴다. 뷰에서 `Resources` 로 직접 불러오지 않는다(3장 9번).
 
 ### 서버와 주고받는 것을 바꿀 때
 Core 의 Protocol 을 먼저 바꾸고(`ProtocolInfo.Version`, Core README 4장), 서버, 클라이언트 `Logic/Network/` 순으로 맞추고 `Tests/MiniChess.Client.Logic.Tests` 의 온라인 테스트도 고친다. Core 를 바꾸면 이 저장소와 서버의 서브모듈 포인터를 같은 커밋으로 올린다.
