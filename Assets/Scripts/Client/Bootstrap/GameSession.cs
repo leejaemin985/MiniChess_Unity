@@ -1,16 +1,12 @@
 using System;
 using System.Collections.Generic;
 using MiniChess.Bot;
-using MiniChess.Client.Board;
 using MiniChess.Client.Common;
 using MiniChess.Client.Interaction;
 using MiniChess.Client.Network;
 using MiniChess.Client.Players;
-using MiniChess.Client.Presentation;
 using MiniChess.Client.UI;
-using MiniChess.Client.Units;
 using MiniChess.Client.Visuals;
-using MiniChess.Client.Visuals.Effects;
 using MiniChess.Core.Actions;
 using MiniChess.Core.Common;
 using MiniChess.Core.Controller;
@@ -22,16 +18,17 @@ using UnityEngine;
 namespace MiniChess.Client.Bootstrap
 {
     /// <summary>
-    /// 한 경기의 진입점(Unity 쪽). 뷰를 만들어 서로 잇고, 경기 진행(MatchSession)의 결과를 연출(BattlePresenter)에 넘긴다.
+    /// 한 경기의 진입점(Unity 쪽). 경기 화면(BattleScreen)과 조작(선택, 배치, HUD, 봇)을 만들어 잇고, 경기 진행(MatchSession)의 결과를 경기 화면의 연출에 넘긴다.
     /// 클라이언트는 Game.State 를 읽어 그리기만 하고, 변경은 이 클래스의 Try* 를 거쳐 명령 메시지(Protocol)로만 한다.
     /// 표시용 조회는 Game 의 Get* 를 직접 쓴다. 뷰 참조가 비어 있으면 자식 오브젝트로 직접 만든다.
-    /// 게임 내용 자원(카탈로그, 전투 프리팹)은 GameContent 가 불러오고, 여기서 뷰마다 필요한 것만 넘긴다.
+    /// 게임 내용 자원(카탈로그, 전투 프리팹)은 GameContent 가 불러온다. 로비 자원은 UI 가 Content 로 읽고, 전투 자원은 경기 화면을 열 때 BattleScreen 에 넘긴다.
     /// 경기 방식별 진행(로컬: LocalMatchHost, 온라인: OnlineMatchClient), 명령 만들기, 보이는 경기와 경기 번호, 조작 팀, 대기방 상태는
-    /// Unity 를 모르는 MatchSession 이 맡는다. 여기서는 인스펙터 설정, 뷰, 맵, 연출, 앱 생명주기를 잇는다.
+    /// Unity 를 모르는 MatchSession 이 맡는다. 판과 유닛과 이펙트의 뷰, 맵, 연출, 카메라는 BattleScreen 이 맡는다.
+    /// 여기서는 인스펙터 설정, 경기 화면을 열고 결과를 반영하는 때, 조작, 앱 생명주기를 잇는다.
     /// 상대에게 숨겨진 정보(상대 덫, 포격 조준 칸)는 시점 경기에 없으므로 이 클라이언트도 알 수 없다.
-    /// 결과(시점 경기 + 이벤트)는 BattlePresenter 가 연출하고, 타격 시점에 화면을 새 시점 경기로 바꾼다(ApplyView).
+    /// 결과(시점 경기 + 이벤트)는 BattleScreen 의 BattlePresenter 가 연출하고, 타격 시점에 화면을 새 시점 경기로 바꾼다(ApplyView).
     /// 부분 파일: 로컬 경기 설정 접근자는 GameSession.LocalSettings, 온라인 접속과 대기방은 GameSession.Online,
-    /// 경기 화면 열기와 결과 반영(연출 → ApplyView)은 GameSession.MatchView.
+    /// 경기 화면을 여는 때와 결과 반영(연출 → ApplyView)은 GameSession.MatchView.
     /// </summary>
     public partial class GameSession : MonoBehaviour, ISelectionHost, IPlacementHost
     {
@@ -78,32 +75,14 @@ namespace MiniChess.Client.Bootstrap
 
         [Header("Map (판/섬/석조물/하늘/조명을 담은 맵 씬. 비우면 MapLoader 의 기본 맵)")]
         [SerializeField] private string mapScene;
-        [SerializeField] private MapLoader mapLoader;
 
         [Header("View")]
-        [SerializeField] private BoardView boardView;
-        [SerializeField] private FieldEffectsView fieldEffectsView;
-        [SerializeField] private TokensView tokensView;
-        [SerializeField] private SkillEffectsView skillEffectsView;
-        [SerializeField] private StatusEffectsView statusEffectsView;
-        [SerializeField] private UnitsView unitsView;
-        [SerializeField] private AttackEffectsView attackEffectsView;
-        [SerializeField] private DamageNumbersView damageNumbersView;
-        [SerializeField] private BattlePresenter presenter;
-        [SerializeField] private BoardCameraRig cameraRig;
-        [SerializeField] private BoardCameraInput cameraInput;
-        [SerializeField] private BoardInput boardInput;
+        [SerializeField] private BattleScreen screen;
         [SerializeField] private SelectionController selection;
         [SerializeField] private PlacementController placement;
         [SerializeField] private PlacementPreviewView placementPreview;
         [SerializeField] private HudView hud;
         [SerializeField] private BotDriver botDriver;
-
-        /// <summary>이펙트 풀 오브젝트의 최상단 부모(씬 루트).</summary>
-        private EffectPoolSystem _effectPools;
-
-        /// <summary>유닛별 이펙트 풀 묶음(장판/평타가 함께 쓴다). 새 경기마다 비운다.</summary>
-        private EffectCasterRegistry _effectCasters;
 
         /// <summary>경기 진행(진행 창구, 명령, 보이는 경기, 조작 팀, 대기방 상태). Awake 에서 만든다.</summary>
         private MatchSession _match;
@@ -128,12 +107,14 @@ namespace MiniChess.Client.Bootstrap
 
         /// <summary>읽기 전용 경기 상태(Game.State).</summary>
         public GameState State => Game?.State;
-        public BoardCoordinates Coordinates { get; private set; }
+
+        /// <summary>판 좌표(BattleScreen.Coordinates). 경기 화면을 열기 전에는 null.</summary>
+        public BoardCoordinates Coordinates => screen != null ? screen.Coordinates : null;
         /// <summary>전투 단계의 선택(선택 유닛, 후보, 스킬 지정). Start 전에는 null.</summary>
         public BattleSelection Selection => selection.Model;
         /// <summary>배치 단계의 편성과 확정 전 배치. Start 전에는 null.</summary>
         public PlacementDraft Placement => placement.Model;
-        /// <summary>게임 내용 자원. 캐릭터 선택과 HUD 는 Lobby 를 읽고, 경기 화면의 뷰는 BeginGame 에서 Battle 의 것을 넘겨받는다. Awake 전에는 null.</summary>
+        /// <summary>게임 내용 자원. 캐릭터 선택과 HUD 는 Lobby 를 읽고, 경기 화면(BattleScreen)은 BeginGame 에서 Battle 을 넘겨받는다. Awake 전에는 null.</summary>
         public GameContent Content => _content;
 
         /// <summary>서버에 접속해 대전하는 중인지.</summary>
@@ -169,7 +150,7 @@ namespace MiniChess.Client.Bootstrap
         public bool IsAwaitingServer => _match != null && _match.IsAwaitingServer;
 
         /// <summary>행동 연출(공격 모션 → 타격)을 재생하는 중인지. 그동안 화면은 이전 상태를 보여 주므로 새 입력을 받지 않는다.</summary>
-        public bool IsPresenting => presenter != null && presenter.IsPresenting;
+        public bool IsPresenting => screen != null && screen.IsPresenting;
 
         /// <summary>새 입력을 받지 않는 중인지(서버 결과 대기 또는 행동 연출 중).</summary>
         public bool IsBusy => IsAwaitingServer || IsPresenting;
@@ -217,19 +198,7 @@ namespace MiniChess.Client.Bootstrap
             _content = GameContent.Load();
             if (gameOptions == null) gameOptions = Resources.Load<GameOptions>(GameOptions.ResourcePath);
             if (gameOptions == null) gameOptions = ScriptableObject.CreateInstance<GameOptions>();
-            if (mapLoader == null) mapLoader = CreateChild<MapLoader>("MapLoader");
-            if (boardView == null) boardView = CreateChild<BoardView>("BoardView");
-            if (fieldEffectsView == null) fieldEffectsView = CreateChild<FieldEffectsView>("FieldEffectsView");
-            if (tokensView == null) tokensView = CreateChild<TokensView>("TokensView");
-            if (skillEffectsView == null) skillEffectsView = CreateChild<SkillEffectsView>("SkillEffectsView");
-            if (statusEffectsView == null) statusEffectsView = CreateChild<StatusEffectsView>("StatusEffectsView");
-            if (unitsView == null) unitsView = CreateChild<UnitsView>("UnitsView");
-            if (attackEffectsView == null) attackEffectsView = CreateChild<AttackEffectsView>("AttackEffectsView");
-            if (damageNumbersView == null) damageNumbersView = CreateChild<DamageNumbersView>("DamageNumbersView");
-            if (presenter == null) presenter = CreateChild<BattlePresenter>("BattlePresenter");
-            if (cameraRig == null) cameraRig = CreateChild<BoardCameraRig>("CameraRig");
-            if (cameraInput == null) cameraInput = CreateChild<BoardCameraInput>("CameraInput");
-            if (boardInput == null) boardInput = CreateChild<BoardInput>("BoardInput");
+            if (screen == null) screen = CreateChild<BattleScreen>("BattleScreen");
             if (selection == null) selection = CreateChild<SelectionController>("Selection");
             if (placement == null) placement = CreateChild<PlacementController>("Placement");
             if (placementPreview == null) placementPreview = CreateChild<PlacementPreviewView>("PlacementPreview");
@@ -240,28 +209,18 @@ namespace MiniChess.Client.Bootstrap
         private void Start()
         {
             // 둘 다 보드 하이라이트를 쓰므로, 상태 변경 시 선택(지우기) → 배치(다시 그리기) 순으로 처리되도록 이 순서로 초기화한다.
-            selection.Initialize(this, boardInput, boardView);
-            placement.Initialize(this, boardInput, boardView);
+            selection.Initialize(this, screen.BoardInput, screen.BoardView);
+            placement.Initialize(this, screen.BoardInput, screen.BoardView);
             placementPreview.Initialize(
-                placement.Model, () => Coordinates, unitsView.GetTeamColor, id => Game?.State.Characters.Find(id)?.Name ?? id,
-                id => _content.Battle?.Characters?.Find(id)?.BodyPrefab, GetViewYaw);
-            hud.Initialize(this, unitsView.GetTeamColor);
+                placement.Model, () => Coordinates, screen.UnitsView.GetTeamColor, id => Game?.State.Characters.Find(id)?.Name ?? id,
+                id => _content.Battle?.Characters?.Find(id)?.BodyPrefab, screen.GetViewYaw);
+            hud.Initialize(this, screen.UnitsView.GetTeamColor);
             botDriver.Initialize(this);
-            _effectPools = EffectPoolSystem.Create();
-            _effectCasters = new EffectCasterRegistry(_effectPools);
-            fieldEffectsView.Initialize(_effectCasters);
-            attackEffectsView.Initialize(_effectCasters, unitsView);
-            damageNumbersView.Initialize(unitsView);
-            skillEffectsView.Initialize(_effectCasters, unitsView);
-            statusEffectsView.Initialize(_effectCasters, unitsView);
-            presenter.Initialize(
-                unitsView, boardView, fieldEffectsView, skillEffectsView, statusEffectsView, attackEffectsView, damageNumbersView,
-                () => State);
-            presenter.PresentingStarted += () => StatusChanged?.Invoke();
-            boardView.HasFieldVisual = fieldEffectsView.HasVisual;
+            screen.Initialize(() => Game);
+            screen.PresentingStarted += () => StatusChanged?.Invoke();
 
             // 맵 씬은 시작 화면에서부터 미리 불러 둔다(배경으로 보이고, 경기 시작을 기다리게 하지 않게).
-            StartCoroutine(mapLoader.Load(mapScene, OnMapLoaded));
+            screen.LoadMap(mapScene, OnMapLoaded);
 
             // 경기는 시작 화면의 접속 패널에서 방식을 고르면 시작한다(StartOnline / StartLocal).
             StatusChanged?.Invoke();
@@ -278,10 +237,6 @@ namespace MiniChess.Client.Bootstrap
         private void Update()
         {
             _match?.Online.Tick();
-
-            // 죽은 유닛의 이펙트 풀은 남은 이펙트(장판 등)가 모두 사라진 뒤 지운다.
-            if (State != null)
-                _effectCasters?.DisposeIdle(unitId => !(State.FindUnit(unitId)?.IsAlive ?? false));
         }
 
         /// <summary>앱이 백그라운드로 가거나 돌아왔다(모바일). 오래 멈춰 있었으면 온라인 연결을 같은 좌석으로 새로 잇는다.</summary>
@@ -301,8 +256,6 @@ namespace MiniChess.Client.Bootstrap
         {
             _match?.Online.Dispose();
             _roomList.Dispose();
-            if (_effectPools != null)
-                Destroy(_effectPools.gameObject);
         }
 
         /// <summary>

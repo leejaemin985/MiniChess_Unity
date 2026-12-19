@@ -20,7 +20,7 @@ namespace MiniChess.Client.Bootstrap
 {
     /// <summary>
     /// 경기 진행의 Unity 를 모르는 쪽. 경기 방식(로컬, 온라인)에 맞는 진행 창구로 명령을 만들어 보내고,
-    /// 보이는 경기(Game)와 경기 번호, 누가 조작하는 팀인지, 배치할 팀, 대기방 상태를 답한다. 화면(뷰, 연출, 맵)은 GameSession 이 맡는다.
+    /// 보이는 경기(Game)와 경기 번호, 누가 조작하는 팀인지, 배치할 팀, 대기방 상태를 답한다. 화면(뷰, 연출, 맵)은 Unity 쪽 GameSession 과 BattleScreen 이 맡는다.
     /// 경기 방식과 팀 조작은 GameSession 의 설정(인스펙터, 설정 창이 바꾼 값)을 함수로 읽는다.
     ///   로컬: LocalMatchHost 가 명령을 실제 경기(Authority, 서버 역할)에 바로 실행한다. 요청 팀은 현재 턴의 팀(한 화면 교대 플레이) 또는 봇 팀이다.
     ///   온라인: OnlineMatchClient 가 명령을 서버에 보내기만 하고, 서버가 보낸 내 팀 시점 스냅샷으로 만든 경기를 화면에 쓴다.

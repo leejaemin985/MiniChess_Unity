@@ -96,7 +96,7 @@ namespace MiniChess.Client.Bootstrap
             _pendingBegin = null;
             Selection.Deselect();
             // 남은 연출이 끝나며 이전 경기 화면을 다시 걸지 않게(ApplyView) 버린다.
-            presenter.Clear();
+            screen.ClearPresentation();
             _match.Clear();
         }
 
