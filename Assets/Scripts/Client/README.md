@@ -15,7 +15,8 @@
 | `Assets/Scripts/Client/Editor/` | 에디터 메뉴와 도구(`MiniChess.Client.Editor.asmdef`): 캐릭터와 상태 표시 데이터 만들기, 몸체 프리팹, 맵 메시와 텍스처 굽기, WebGL 빌드 |
 | `Assets/Scripts/Bot/` | 로컬 대전 봇(`MiniChess.Bot`). Core 만 참조하고, `Players/BotDriver` 가 부른다 |
 | `Tests/` | .NET 테스트. `MiniChess.Client.Logic`, `MiniChess.Bot` 이 Logic 폴더와 봇 소스를 Unity 와 같은 조건(netstandard2.1, C# 9)으로 컴파일하고, `*.Tests` 가 테스트한다 |
-| `.github/workflows/ci.yml` | main 에 push 하면 클라이언트 로직과 봇을 빌드(경고도 실패)하고 테스트한다. 표시 데이터(카탈로그, 캐릭터와 상태 표시 에셋)가 가리키는 코어 Id 와 3장의 폴더·참조 규칙(`ClientStructureTests`)도 확인한다. Unity 가 필요한 나머지 클라이언트 코드의 컴파일은 확인하지 못한다 |
+| `.github/workflows/ci.yml` | main 에 push 하면 클라이언트 로직과 봇을 빌드(경고도 실패)하고 테스트한다. 표시 데이터(카탈로그, 캐릭터와 상태 표시 에셋)가 가리키는 코어 Id 와 3장의 폴더·참조 규칙(`ClientStructureTests`)도 확인한다. Unity 가 필요한 나머지 클라이언트 코드의 컴파일은 확인하지 못한다(개인용 Unity 라이선스는 CI 에서 활성화가 불안정하다). 그것은 push 전 hook 이 이 PC 에서 확인한다 |
+| `.githooks/pre-push` | push 전 확인: 클라이언트 컴파일(Unity 가 만든 csproj, 에디터 어셈블리 포함)과 CI 와 같은 로직·봇 빌드·테스트. 저장소를 받은 뒤 한 번 `git config core.hooksPath .githooks` 로 켠다 |
 | `Assets/Scenes/Battle.unity` | 실행 씬. `GameSession` 하나가 나머지를 만든다 |
 | `Assets/Scenes/RuinsMap.unity` | 맵 씬(판, 섬, 석조물, 하늘, 조명). `MapLoader` 가 additive 로 불러온다. `Scenes/Test/` 는 시험용 |
 | `Assets/Resources/` | 표시 데이터 카탈로그(캐릭터, 스킬 이펙트, 칸 효과, 상태, 스킬 설명), `GameOptions`, UI 프리팹, 토큰 프리팹, 한글 폰트. 카탈로그와 전투 프리팹은 `GameContent` 만 불러온다(3장 9번) |
@@ -24,6 +25,7 @@
 확인:
 - 컴파일: 저장소 루트에서 `dotnet build MiniChess.Client.csproj`(Unity 를 열지 않아도 된다). 이 csproj 는 Unity 가 만든 것이라 소스 목록이 고정돼 있다. .cs 파일을 추가, 삭제, 이름 변경했으면 Unity Editor 에서 새로고침하고 콘솔 에러를 확인한다(unity-mcp, 연결은 `.claude/unity-mcp-setup.md`).
 - 테스트: `dotnet test Tests/MiniChess.Client.Logic.Tests`(클라이언트 로직), `dotnet test Tests/MiniChess.Bot.Tests`(봇).
+- push 하면 `.githooks/pre-push` 가 위 둘을 돌린다. csproj 의 소스 목록이 지금 파일과 다르면(Unity 가 아직 다시 만들지 않았으면) 새로고침하라고 알리고 멈춘다. 급하면 `git push --no-verify`.
 
 ## 2. 깨면 안 되는 규칙
 

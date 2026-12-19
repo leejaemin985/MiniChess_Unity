@@ -1,5 +1,6 @@
 # main 에 push 하거나 PR 을 올리면 Unity 없이 도는 코드(클라이언트 로직, 봇)를 빌드하고 테스트한다.
-# 빌드 경고도 실패로 본다. Unity 가 필요한 나머지 클라이언트 코드(MiniChess.Client)의 컴파일은 여기서 확인하지 못한다.
+# 빌드 경고도 실패로 본다. Unity 가 필요한 나머지 클라이언트 코드(MiniChess.Client)의 컴파일은 여기서 확인하지 못한다
+# (개인용 Unity 라이선스는 CI 에서 활성화가 불안정하다). 그것은 로컬 push 전 hook(.githooks/pre-push)이 확인한다.
 # 아트 에셋이 커서 스크립트, 테스트, 표시 데이터(카탈로그, 캐릭터와 상태 표시 에셋) 폴더만 받는다(sparse checkout + 필요한 파일만 내려받기).
 # 표시 데이터는 코어 Id 검사(VisualCatalogTests)가 읽는다. Core 는 서브모듈로 받는다.
 name: CI
