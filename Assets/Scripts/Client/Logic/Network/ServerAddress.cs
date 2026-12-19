@@ -4,7 +4,7 @@ using MiniChess.Protocol;
 namespace MiniChess.Client.Network
 {
     /// <summary>
-    /// 접속 패널에 입력한 서버 주소를 로비 주소(ws, wss)로 바꾸고, 로비 주소에서 같은 서버의 방 목록 주소(http, https)를 만든다.
+    /// 접속 패널에 입력한 서버 주소를 로비 주소(ws, wss)로 바꾸고, 로비 주소에서 같은 서버의 HTTP 주소(http, https. 방 목록, 계정 API)를 만든다.
     /// 주소가 잘못되었을 때의 안내 문구도 여기서 정한다.
     /// </summary>
     public static class ServerAddress
@@ -68,10 +68,16 @@ namespace MiniChess.Client.Network
         /// <summary>로비 주소(ws, wss)에 대한 방 목록 주소(http, https, ProtocolInfo.RoomsPath). 로비 주소가 아니면 null.</summary>
         public static Uri RoomListUri(string lobbyUrl)
         {
-            if (!TryGetLobbyUri(lobbyUrl, out Uri lobby))
-                return null;
+            return TryGetLobbyUri(lobbyUrl, out Uri lobby) ? HttpUri(lobby, ProtocolInfo.RoomsPath) : null;
+        }
 
-            return new UriBuilder(new Uri(lobby, ProtocolInfo.RoomsPath)) { Scheme = lobby.Scheme == "wss" ? "https" : "http" }.Uri;
+        /// <summary>
+        /// 로비 주소(ws, wss)와 같은 서버의 HTTP 주소(http, https). path 는 로비 주소에 대한 상대 경로다(ProtocolInfo.RoomsPath, GuestSignUpPath 등).
+        /// 로비가 ws://host:5055/ws 면 http://host:5055/{path}.
+        /// </summary>
+        public static Uri HttpUri(Uri lobby, string path)
+        {
+            return new UriBuilder(new Uri(lobby, path)) { Scheme = lobby.Scheme == "wss" ? "https" : "http" }.Uri;
         }
     }
 }

@@ -126,7 +126,7 @@ namespace MiniChess.Client.UI
             }
 
             _opponentText.text = _showOpponentTag
-                ? $"VS {opponent.Nickname}<color=#B8B8B8>#{PlayerKeys.Tag(opponent.PlayerId)}</color>"
+                ? $"VS {opponent.Nickname}<color=#B8B8B8>#{PlayerIds.Tag(opponent.PlayerId)}</color>"
                 : $"VS {opponent.Nickname}";
         }
 

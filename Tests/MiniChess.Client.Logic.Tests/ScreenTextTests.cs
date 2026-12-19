@@ -27,8 +27,8 @@ namespace MiniChess.Client.Tests
             string[] lines = LobbyText.Room(room).Split('\n');
 
             Assert.Equal("방 Id <b>ABC123</b>", lines[0]);
-            Assert.Equal($"상대#{PlayerKeys.Tag("p1-0000000000")}  -  준비", lines[1]);
-            Assert.Equal($"나#{PlayerKeys.Tag("p2-0000000000")} (나)  -  대기", lines[2]);
+            Assert.Equal($"상대#{PlayerIds.Tag("p1-0000000000")}  -  준비", lines[1]);
+            Assert.Equal($"나#{PlayerIds.Tag("p2-0000000000")} (나)  -  대기", lines[2]);
             Assert.Equal("둘 다 준비하면 경기를 시작합니다", lines[3]);
         }
 

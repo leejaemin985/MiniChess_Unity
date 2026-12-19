@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using MiniChess.Protocol;
+using MiniChess.Protocol.Accounts;
 using MiniChess.Protocol.Connection;
 
 namespace MiniChess.Client.Network
@@ -32,7 +33,7 @@ namespace MiniChess.Client.Network
                 case ConnectionErrors.TooManyConnections: return "같은 곳에서 접속한 연결이 너무 많습니다. 잠시 후 다시 시도하세요";
                 case ConnectionErrors.Maintenance:
                     return LocalTeam.HasValue && IsInGame ? "서버 점검으로 경기가 무효 처리되었습니다" : "서버 점검 중입니다. 잠시 후 다시 접속하세요";
-                case ConnectionErrors.InvalidNickname: return NicknameInput.Rule;
+                case ConnectionErrors.LoginRequired: return AccountClient.FailureText(401, AccountErrors.LoginRequired);
                 case ConnectionErrors.RoomNotFound:
                     // 방으로 돌아갈 때 거절되면 돌아오는 시간이 지나 자리가 비워졌거나 방이 사라진 것이다.
                     return _returningToRoom ? "대기방이 사라졌습니다. 다시 접속하세요" : "방을 찾을 수 없습니다. 방 Id 를 확인하세요";

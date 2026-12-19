@@ -14,6 +14,7 @@ namespace MiniChess.Client.Network
     /// <summary>
     /// 온라인 경기의 서버 쪽 창구. 접속, 받은 메시지 처리(메인 스레드 Tick), 보낸 명령의 결과 기다리기(시간 제한), 턴 마감 시각을 맡는다.
     /// 로비 연결로 대기방에 들어가(Room) 준비하고, 두 사람이 모두 준비해 경기가 배정되면 인게임 연결로 옮겨 가 경기를 한다(연결은 늘 하나).
+    /// 대기방 참가에는 계정의 접속 토큰(Account)을 싣는다. 서버가 토큰을 거절하면(LoginRequired) 다시 로그인해 같은 참가를 한 번 더 한다.
     /// 경기에 들어간 뒤 연결이 끊기면(서버가 닫는다고 알리지 않았고 경기가 끝나지 않았으면) 같은 좌석 토큰으로 다시 들어간다.
     /// 경기가 끝나면(취소, 무효 포함. 서버 점검은 빼고) 방 토큰으로 같은 대기방에 바로 돌아간다(화면이 결과를 보여 주는 동안).
     /// 서버는 상태가 바뀔 때마다 내 팀 시점의 스냅샷을 보내므로, 받을 때마다 경기를 새로 만들어(GameController.Restore) Updated 로 넘긴다.
@@ -27,12 +28,6 @@ namespace MiniChess.Client.Network
         /// <summary>명령 결과를 이 시간(초) 안에 받지 못하면 기다리기를 그만두고 입력을 다시 받는다(늦게 온 결과는 무시된다).</summary>
         private const float CommandResultTimeoutSeconds = 10f;
 
-        /// <summary>
-        /// 이 앱 실행의 플레이어 키(PlayerKeys). 앱을 켜 둔 동안 같은 값이라 서버가 같은 PlayerId 를 준다(다른 경기의 상대가 태그로 알아볼 수 있다).
-        /// 기기에 저장하지 않으므로 앱을 끄면 사라진다. 남에게 보이지 않게 다룬다(로그에 남기지 않는다).
-        /// </summary>
-        private static readonly string PlayerKey = PlayerKeys.NewKey();
-
         private readonly Func<bool> _logEnabled;
         private readonly IClientLog _log;
         private readonly Func<float> _clock;
@@ -42,9 +37,6 @@ namespace MiniChess.Client.Network
 
         /// <summary>접속한 로비 주소. 경기가 배정되면 이 주소 기준의 인게임 경로로 옮겨 가고, 끝나면 이 주소로 방에 돌아온다.</summary>
         private Uri _lobbyUri;
-
-        /// <summary>이번 접속의 닉네임(Nicknames.Normalize 한 값). 방에 돌아올 때도 보낸다.</summary>
-        private string _nickname;
 
         /// <summary>
         /// 들어간 대기방의 Id 와 내 자리 토큰(마지막 방 상태에서 받음). 경기 동안에도 남겨 두고, 경기가 끝나면 이것으로 방에 돌아간다.
@@ -94,16 +86,21 @@ namespace MiniChess.Client.Network
         /// <param name="log">로그를 남길 곳.</param>
         /// <param name="clock">지금 시각(초). 앱이 멈춰도 흐르는 시계여야 한다(Unity 는 Time.realtimeSinceStartup). 명령 결과 시간 제한, 재접속 간격, 턴 마감에 쓴다.</param>
         /// <param name="createConnection">새 서버 연결을 만든다(Unity 는 ServerConnection, 테스트는 가짜 연결).</param>
-        public OnlineMatchClient(Func<bool> logEnabled, IClientLog log, Func<float> clock, Func<IServerConnection> createConnection)
+        /// <param name="account">대기방 참가에 쓸 접속 토큰을 주는 계정 로그인.</param>
+        public OnlineMatchClient(Func<bool> logEnabled, IClientLog log, Func<float> clock, Func<IServerConnection> createConnection, AccountClient account)
         {
             _logEnabled = logEnabled;
             _log = log ?? throw new ArgumentNullException(nameof(log));
             _clock = clock ?? throw new ArgumentNullException(nameof(clock));
             _createConnection = createConnection ?? throw new ArgumentNullException(nameof(createConnection));
+            Account = account ?? throw new ArgumentNullException(nameof(account));
         }
 
-        /// <summary>서버 연결이 있는지(접속 시도와 재접속 중 포함).</summary>
-        public bool HasConnection => _connection != null || IsReconnecting;
+        /// <summary>계정 로그인. 대기방에 들어가기 전에 로그인해 두고(MatchSession.ConnectLobby), 참가 메시지에 그 접속 토큰을 싣는다.</summary>
+        public AccountClient Account { get; }
+
+        /// <summary>서버 연결이 있는지(접속 시도, 재접속 중, 참가가 거절되어 다시 로그인하는 중 포함).</summary>
+        public bool HasConnection => _connection != null || IsReconnecting || _relogging;
 
         /// <summary>보낸 명령의 서버 결과를 기다리는 중인지.</summary>
         public bool IsAwaitingResult => _pendingCommand != null;
@@ -168,6 +165,8 @@ namespace MiniChess.Client.Network
             _roomId = null;
             _roomToken = null;
             _returningToRoom = false;
+            _join = null;
+            _relogging = false;
             Room = null;
             ResetMatch();
         }
@@ -288,7 +287,9 @@ namespace MiniChess.Client.Network
             _closedByServer |= ConnectionErrors.ClosesConnection(error.Code);
             _lastErrorCode = error.Code;
             _errorSinceLastState = ErrorText(error);
-            Notice?.Invoke(_errorSinceLastState);
+            // 접속 토큰 거절은 연결이 닫힐 때 다시 로그인해 처리하므로, 다시 할 수 없을 때만 닫힌 이유로 알린다.
+            if (error.Code != ConnectionErrors.LoginRequired)
+                Notice?.Invoke(_errorSinceLastState);
             Changed?.Invoke();
         }
 
@@ -326,6 +327,10 @@ namespace MiniChess.Client.Network
                 ReturnToRoom();
                 return;
             }
+
+            // 대기방 참가(방 복귀 포함)가 접속 토큰 문제로 거절됐으면 다시 로그인해 한 번 더 참가한다.
+            if (_lastErrorCode == ConnectionErrors.LoginRequired && TryRelogin())
+                return;
 
             IsReconnecting = false;
             _turnDeadline = null;

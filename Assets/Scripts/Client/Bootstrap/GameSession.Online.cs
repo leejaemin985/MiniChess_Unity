@@ -9,13 +9,14 @@ using UnityEngine;
 
 namespace MiniChess.Client.Bootstrap
 {
-    // 온라인: 접속 패널의 주소와 닉네임으로 대기방에 들어가기, 방 목록, 준비, 방으로 돌아가기, 경기 시작과 연결 끊김 알림.
+    // 온라인: 접속 패널의 주소와 닉네임으로 로그인해 대기방에 들어가기, 방 목록, 준비, 방으로 돌아가기, 경기 시작과 연결 끊김 알림.
     public partial class GameSession
     {
         /// <summary>
-        /// 입력한 서버 주소로 접속해 온라인 경기를 시작한다. "IP:포트"(예: 192.168.100.23:5055) 또는 "IP"(포트는 serverUrl 의 것).
+        /// 입력한 서버 주소로 로그인하고 접속해 온라인 경기를 시작한다. "IP:포트"(예: 192.168.100.23:5055) 또는 "IP"(포트는 serverUrl 의 것).
         /// 경로(/ws)와 스킴은 serverUrl 을 따른다. "ws://" / "wss://" 로 시작하는 전체 주소(예: 터널 주소)는 그대로 쓴다.
-        /// mode: 빠른 입장, 방 만들기, 방 입장(roomId 의 방). nickname: 이번 접속에서 쓸 이름(Nicknames 규칙).
+        /// mode: 빠른 입장, 방 만들기, 방 입장(roomId 의 방).
+        /// nickname: 그 서버의 게스트 계정 닉네임(Nicknames 규칙). 계정이 없으면 이 닉네임으로 만들고, 계정 닉네임과 다르면 바꾼다.
         /// </summary>
         public void StartOnline(string address, string nickname, MatchMode mode, string roomId = null)
         {
@@ -58,10 +59,10 @@ namespace MiniChess.Client.Bootstrap
             _roomList.Cancel();
         }
 
-        /// <summary>대기방에서 나가(또는 들어가기를 그만두고) 접속 화면으로 돌아간다. 연결을 끊으면 서버가 그 자리를 비운다.</summary>
+        /// <summary>대기방에서 나가(또는 로그인이나 들어가기를 그만두고) 접속 화면으로 돌아간다. 연결을 끊으면 서버가 그 자리를 비운다.</summary>
         public void CancelOnline()
         {
-            _match.Online.Reset();
+            _match.LeaveOnline();
             StatusChanged?.Invoke();
         }
 
@@ -81,13 +82,15 @@ namespace MiniChess.Client.Bootstrap
             StateChanged?.Invoke();
         }
 
-        /// <summary>서버에 접속해 고른 방식대로 대기방에 들어간다. 이전 경기 화면과 로컬 경기는 버린다.</summary>
+        /// <summary>그 서버에 로그인한 뒤 접속해 고른 방식대로 대기방에 들어간다(MatchSession.ConnectLobby). 이전 경기 화면과 로컬 경기는 버린다.</summary>
         private void Connect()
         {
             _match.Online.Reset();
             ClearMatchView();
             StateChanged?.Invoke();
             _match.ConnectLobby(serverUrl);
+            // 로그인하는 동안도 연결이 있는 것으로 보인다(HasConnection). 접속 화면이 들어가는 중으로 바뀌게 알린다.
+            StatusChanged?.Invoke();
         }
 
         /// <summary>보이던 경기 화면(온라인 경기, 로컬 경기)과 기다리던 경기 시작을 버린다.</summary>
@@ -105,6 +108,14 @@ namespace MiniChess.Client.Bootstrap
             BeginGame(game);
             string opponent = _match.Online.PlayerOf(TurnSystem.GetOpponent(team))?.Nickname ?? "상대";
             ReportFailure($"경기 시작: {opponent} 님과 대전 ({TeamText.Name(team)})");
+        }
+
+        /// <summary>대기방에 들어가기 전의 로그인이 끝났다. 실패면 이유를 띄운다(접속하지 않았으므로 접속 화면이 다시 보인다).</summary>
+        private void OnLoginFinished(string error)
+        {
+            if (error != null)
+                ReportFailure(error);
+            StatusChanged?.Invoke();
         }
 
         /// <summary>서버 연결이 끊겼다. 경기가 끝나 닫힌 것이면 안내(message) 없이 화면만 갱신한다.</summary>

@@ -25,7 +25,8 @@ namespace MiniChess.Client.Tests
             Assert.Equal(MatchMode.Quick, join.Mode);
             Assert.Equal(ProtocolInfo.Version, join.ProtocolVersion);
             Assert.Equal(OnlineMatch.ConfigHash(), join.ConfigHash);
-            Assert.Equal("테스터", join.Nickname);
+            Assert.NotNull(join.AccessToken);
+            Assert.Equal(h.Account.AccessToken, join.AccessToken);
             Assert.Equal(OnlineHarness.RoomId, h.Client.Room.RoomId);
 
             lobby.Receive(new GameAssignedMessage { SessionId = OnlineHarness.SessionId, SessionToken = OnlineHarness.SeatToken });
@@ -48,14 +49,79 @@ namespace MiniChess.Client.Tests
         }
 
         [Fact]
-        public void Connect_WithInvalidNickname_DoesNotConnect()
+        public void JoinRefusedForTheToken_LogsInAgain_AndRejoinsOnceWithTheNewToken()
         {
             var h = new OnlineHarness();
+            h.LogIn();
+            h.Client.Connect(OnlineHarness.LobbyUrl, MatchMode.JoinRoom, OnlineHarness.RoomId);
+            string oldToken = Assert.IsType<JoinMatchMessage>(Assert.Single(h.Last.Sent)).AccessToken;
 
-            h.Client.Connect(OnlineHarness.LobbyUrl, MatchMode.Quick, "a");
+            // 서버가 토큰을 거절하고 닫는다(만료 등): 다시 로그인해 같은 참가를 새 토큰으로 한다
+            h.AccountServer.ExpireTokens();
+            h.Last.Receive(new ErrorMessage { Code = ConnectionErrors.LoginRequired });
+            h.Tick();
+            h.Last.Close();
+            h.Tick();
 
-            Assert.Empty(h.Connections);
-            Assert.Equal(NicknameInput.Rule, h.Notices.Last());
+            Assert.Equal(2, h.Connections.Count);
+            var rejoin = Assert.IsType<JoinMatchMessage>(Assert.Single(h.Last.Sent));
+            Assert.Equal(MatchMode.JoinRoom, rejoin.Mode);
+            Assert.Equal(OnlineHarness.RoomId, rejoin.RoomId);
+            Assert.NotEqual(oldToken, rejoin.AccessToken);
+            Assert.Equal(h.Account.AccessToken, rejoin.AccessToken);
+            Assert.Empty(h.ClosedNotices);
+            Assert.DoesNotContain(h.Notices, notice => notice.Contains("로그인이 만료"));
+
+            // 새 토큰도 거절되면 더 하지 않고 닫혔다고 알린다
+            h.Last.Receive(new ErrorMessage { Code = ConnectionErrors.LoginRequired });
+            h.Tick();
+            h.Last.Close();
+            h.Tick();
+
+            Assert.Equal(2, h.Connections.Count);
+            Assert.Equal("로그인이 만료되었습니다. 다시 접속하세요", Assert.Single(h.ClosedNotices));
+            Assert.False(h.Client.HasConnection);
+        }
+
+        [Fact]
+        public void ReturnToRoomRefusedForTheToken_LogsInAgain_AndReturnsWithTheRoomToken()
+        {
+            var h = new OnlineHarness();
+            h.StartMatch();
+            h.Last.Receive(h.Update(h.Server.Abort()));
+            h.Tick();
+            h.Last.Close();
+            h.Tick();
+
+            h.Last.Receive(new ErrorMessage { Code = ConnectionErrors.LoginRequired });
+            h.Tick();
+            h.Last.Close();
+            h.Tick();
+
+            var join = Assert.IsType<JoinMatchMessage>(Assert.Single(h.Last.Sent));
+            Assert.Equal(MatchMode.ReturnToRoom, join.Mode);
+            Assert.Equal(OnlineHarness.RoomToken, join.RoomToken);
+            Assert.Equal(h.Account.AccessToken, join.AccessToken);
+            Assert.Empty(h.ClosedNotices);
+        }
+
+        [Fact]
+        public void ReloginFailure_ClosesWithTheReason()
+        {
+            var h = new OnlineHarness();
+            h.LogIn();
+            h.Client.Connect(OnlineHarness.LobbyUrl, MatchMode.Quick);
+
+            // 서버에서 계정이 지워졌다: 다시 로그인하지 못하고, 그 키는 버린다(다음 접속이 새 계정을 만든다)
+            h.AccountServer.ForgetAccounts();
+            h.Last.Receive(new ErrorMessage { Code = ConnectionErrors.LoginRequired });
+            h.Tick();
+            h.Last.Close();
+            h.Tick();
+
+            Assert.Equal("계정을 찾을 수 없습니다. 다시 접속하세요", Assert.Single(h.ClosedNotices));
+            Assert.False(h.Client.HasConnection);
+            Assert.Empty(h.Keys.Keys);
         }
 
         [Fact]

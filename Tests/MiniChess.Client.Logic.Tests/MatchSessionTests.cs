@@ -28,7 +28,7 @@ namespace MiniChess.Client.Tests
 
         private MatchSession Create(OnlineMatchClient online = null)
         {
-            online ??= new OnlineMatchClient(() => false, new TestLog(), () => 0f, () => new FakeServerConnection(0f));
+            online ??= OnlineHarness.CreateUnusedClient();
             var match = new MatchSession(online, () => _online, team => team == Team.Player1 ? _player1 : _player2, new TestLog());
             match.Rejected += _rejected.Add;
             match.Updated += (game, events) => _updated.Add(game);
@@ -236,18 +236,66 @@ namespace MiniChess.Client.Tests
             Assert.Null(error);
             Assert.Equal(MatchMode.JoinRoom, match.OnlineMatchMode);
 
+            string login = "no answer";
+            match.LoginFinished += error => login = error;
             match.ConnectLobby(OnlineHarness.LobbyUrl);
 
+            // 그 서버에 먼저 로그인하고(계정이 없으면 닉네임으로 만든다) 받은 토큰으로 참가한다
+            Assert.Null(login);
+            Assert.Equal("10.0.0.1:6000", Assert.Single(h.AccountServer.Requests).Uri.Authority);
+            Assert.Equal("테스터", h.Account.Profile.Nickname);
             Assert.Equal(new Uri("ws://10.0.0.1:6000/ws"), h.Last.Uri);
             var join = Assert.IsType<JoinMatchMessage>(Assert.Single(h.Last.Sent));
             Assert.Equal(MatchMode.JoinRoom, join.Mode);
             Assert.Equal("ABC123", join.RoomId);
-            Assert.Equal("테스터", join.Nickname);
+            Assert.Equal(h.Account.AccessToken, join.AccessToken);
 
             // 방 Id 는 한 번만 쓴다: 다시 접속하려 하면 들어갈 방이 없어 접속하지 않는다
             int connections = h.Connections.Count;
             match.ConnectLobby(OnlineHarness.LobbyUrl);
             Assert.Equal(connections, h.Connections.Count);
+        }
+
+        [Fact]
+        public void LoginFailure_IsReported_AndDoesNotConnect()
+        {
+            _online = true;
+            var h = new OnlineHarness();
+            MatchSession match = Create(h.Client);
+            h.AccountServer.Hold = true;
+            string login = "no answer";
+            match.LoginFinished += error => login = error;
+            Assert.True(match.TryPrepareOnline(OnlineHarness.LobbyUrl, "10.0.0.1:6000", "테스터", MatchMode.Quick, null, out _));
+
+            match.ConnectLobby(OnlineHarness.LobbyUrl);
+
+            // 로그인하는 동안은 연결이 있는 것으로 본다(접속 화면이 들어가는 중으로 바뀐다)
+            Assert.True(match.HasConnection);
+            Assert.Empty(h.Connections);
+
+            h.AccountServer.Override = _ => (429, "{\"Code\":\"TooManyRequests\"}");
+            h.AccountServer.Release();
+
+            Assert.Equal("계정을 만드는 요청이 너무 많습니다. 잠시 후 다시 시도하세요", login);
+            Assert.False(match.HasConnection);
+            Assert.Empty(h.Connections);
+        }
+
+        [Fact]
+        public void LeavingWhileLoggingIn_CancelsTheLogin_AndDoesNotConnect()
+        {
+            _online = true;
+            var h = new OnlineHarness();
+            MatchSession match = Create(h.Client);
+            h.AccountServer.Hold = true;
+            Assert.True(match.TryPrepareOnline(OnlineHarness.LobbyUrl, "10.0.0.1:6000", "테스터", MatchMode.Quick, null, out _));
+            match.ConnectLobby(OnlineHarness.LobbyUrl);
+
+            match.LeaveOnline();
+            h.AccountServer.Release();
+
+            Assert.False(match.HasConnection);
+            Assert.Empty(h.Connections);
         }
     }
 }

@@ -1,17 +1,13 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using MiniChess.Bot;
 using MiniChess.Client.Channels;
 using MiniChess.Client.Common;
 using MiniChess.Client.Network;
 using MiniChess.Client.UI;
-using MiniChess.Core.Actions;
 using MiniChess.Core.Common;
 using MiniChess.Core.Controller;
 using MiniChess.Core.Data;
 using MiniChess.Core.Events;
-using MiniChess.Core.Skills.Areas;
 using MiniChess.Core.State;
 using MiniChess.Core.Turns;
 using MiniChess.Protocol;
@@ -25,8 +21,10 @@ namespace MiniChess.Client.Bootstrap
     ///   로컬: LocalMatchHost 가 명령을 실제 경기(Authority, 서버 역할)에 바로 실행한다. 요청 팀은 현재 턴의 팀(한 화면 교대 플레이) 또는 봇 팀이다.
     ///   온라인: OnlineMatchClient 가 명령을 서버에 보내기만 하고, 서버가 보낸 내 팀 시점 스냅샷으로 만든 경기를 화면에 쓴다.
     /// 어느 쪽이든 결과(시점 경기 + 보이는 이벤트)는 Updated 로, 거부 이유는 Rejected(화면 문구)로 알린다.
+    /// 온라인은 대기방에 들어가기 전에 그 서버의 계정에 로그인한다(ConnectLobby, Online.Account).
+    /// 부분 파일: 명령 만들기와 보내기(사람 입력, 봇 행동)는 MatchSession.Commands.
     /// </summary>
-    public sealed class MatchSession
+    public sealed partial class MatchSession
     {
         private readonly Func<bool> _isOnline;
         private readonly Func<Team, PlayerControl> _control;
@@ -38,13 +36,13 @@ namespace MiniChess.Client.Bootstrap
         /// <summary>접속 패널에 입력한 주소로 만든 로비 주소. 주소를 만드는 기준(GameSession.serverUrl)은 바꾸지 않는다.</summary>
         private string _lobbyUrl;
 
-        /// <summary>접속 패널에서 입력한 닉네임(Nicknames.Normalize 한 값).</summary>
+        /// <summary>접속 패널에서 입력한 닉네임(Nicknames.Normalize 한 값). 그 서버의 계정을 만들 때와 계정 닉네임을 맞출 때 쓴다.</summary>
         private string _nickname;
 
         /// <summary>방 입장(MatchMode.JoinRoom)으로 들어갈 방 Id. 접속할 때 한 번 쓰고 비운다.</summary>
         private string _roomIdToJoin;
 
-        /// <param name="online">온라인 경기의 서버 창구. 경기 방식과 상관없이 하나를 계속 쓴다(접속할 때마다 연결만 새로 만든다).</param>
+        /// <param name="online">온라인 경기의 서버 창구와 그 계정 로그인(Online.Account). 경기 방식과 상관없이 하나를 계속 쓴다(접속할 때마다 연결만 새로 만든다).</param>
         /// <param name="isOnline">지금 경기 방식이 온라인인지.</param>
         /// <param name="control">팀을 누가 조작하는지(로컬 설정).</param>
         public MatchSession(OnlineMatchClient online, Func<bool> isOnline, Func<Team, PlayerControl> control, IClientLog log)
@@ -84,8 +82,11 @@ namespace MiniChess.Client.Bootstrap
         /// <summary>대기방에 들어간 방식(마지막으로 고른 것).</summary>
         public MatchMode OnlineMatchMode { get; private set; }
 
-        /// <summary>서버 연결이 있는지(접속 시도 중 포함).</summary>
-        public bool HasConnection => Online.HasConnection;
+        /// <summary>서버 연결이 있는지(접속 전 로그인과 접속 시도 중 포함).</summary>
+        public bool HasConnection => Online.HasConnection || Online.Account.IsBusy;
+
+        /// <summary>대기방에 들어가기 전의 로그인(ConnectLobby)이 끝났다. 실패면 화면에 띄울 안내, 성공이면 null.</summary>
+        public event Action<string> LoginFinished;
 
         /// <summary>온라인에서 이 클라이언트의 팀. 로컬이거나 아직 경기가 정해지지 않았으면 null.</summary>
         public Team? LocalTeam => Online.LocalTeam;
@@ -212,7 +213,8 @@ namespace MiniChess.Client.Bootstrap
         }
 
         /// <summary>
-        /// 준비한 방식대로 서버에 접속해 대기방에 들어간다. 준비한 주소가 없으면 fallbackUrl.
+        /// 준비한 방식대로 그 서버에 로그인한 뒤(AccountClient.LogIn: 필요하면 닉네임으로 계정을 만들고, 계정 닉네임을 맞춘다) 접속해 대기방에 들어간다.
+        /// 준비한 주소가 없으면 fallbackUrl. 로그인 결과는 LoginFinished 로 알리고, 실패하면 접속하지 않는다.
         /// 방 입장인데 들어갈 방 Id 가 없으면(한 번 쓴 방 Id 로 다시 접속하는 경우) 접속하지 않는다.
         /// </summary>
         public void ConnectLobby(string fallbackUrl)
@@ -222,7 +224,22 @@ namespace MiniChess.Client.Bootstrap
             if (OnlineMatchMode == MatchMode.JoinRoom && roomId == null)
                 return;
 
-            Online.Connect(_lobbyUrl ?? fallbackUrl, OnlineMatchMode, _nickname, roomId);
+            string url = _lobbyUrl ?? fallbackUrl;
+            MatchMode mode = OnlineMatchMode;
+            Online.Account.LogIn(url, _nickname, error =>
+            {
+                // 로그인하는 사이 로컬 경기로 바꿨으면 접속하지 않는다(나가기는 로그인을 그만두게 해 여기에 오지 않는다).
+                if (error == null && _isOnline())
+                    Online.Connect(url, mode, roomId);
+                LoginFinished?.Invoke(error);
+            });
+        }
+
+        /// <summary>대기방에서 나가거나 들어가기를 그만둔다: 진행 중인 로그인을 그만두고 연결과 대기방 정보를 버린다.</summary>
+        public void LeaveOnline()
+        {
+            Online.Account.Cancel();
+            Online.Reset();
         }
 
         /// <summary>
@@ -296,94 +313,6 @@ namespace MiniChess.Client.Bootstrap
         private void OnRejected(CommandMessage command, string reason)
         {
             Rejected?.Invoke(FailReasonText.Describe(command, reason));
-        }
-
-        #endregion
-
-        #region Commands
-
-        /// <summary>한 팀의 배치를 확정한다. 두 팀이 모두 확정하면 코어가 Battle 을 시작한다.</summary>
-        public bool TryPlaceUnits(Team team, IReadOnlyList<UnitPlacement> placements)
-        {
-            return Submit(team, new PlaceUnitsMessage
-            {
-                Placements = placements.Select(p => new PlacementEntry { CharacterId = p.CharacterId, Position = p.Position }).ToList(),
-            });
-        }
-
-        public bool TryMove(Unit unit, Position destination)
-        {
-            return SubmitAsActor(new MoveMessage { UnitId = unit.Id, Destination = destination });
-        }
-
-        public bool TryAttack(Unit attacker, Unit target)
-        {
-            return SubmitAsActor(new AttackMessage { UnitId = attacker.Id, TargetUnitId = target.Id });
-        }
-
-        /// <summary>기본 공격으로 장애물을 친다.</summary>
-        public bool TryAttackObstacle(Unit attacker, Position target)
-        {
-            return SubmitAsActor(new AttackObstacleMessage { UnitId = attacker.Id, Target = target });
-        }
-
-        /// <summary>스킬을 사용한다. 지정 칸은 지정 순, rotation 은 회전하는 범위의 스킬에만 의미가 있다.</summary>
-        public bool TryUseSkill(Unit caster, string skillId, IReadOnlyList<Position> targets, AreaRotation rotation = AreaRotation.R0)
-        {
-            return SubmitAsActor(new UseSkillMessage { UnitId = caster.Id, SkillId = skillId, Targets = targets.ToList(), Rotation = rotation });
-        }
-
-        public bool TryEndTurn()
-        {
-            return SubmitAsActor(new EndTurnMessage());
-        }
-
-        /// <summary>봇이 고른 행동을 사람 입력과 같은 명령으로 보낸다. 요청 팀은 행동의 팀이다.</summary>
-        public bool TrySubmitBotAction(BotAction action)
-        {
-            switch (action.Kind)
-            {
-                case BotActionKind.Move:
-                    return Submit(action.Team, new MoveMessage { UnitId = action.UnitId, Destination = action.Cell });
-                case BotActionKind.Attack:
-                    return Submit(action.Team, new AttackMessage { UnitId = action.UnitId, TargetUnitId = action.TargetUnitId });
-                case BotActionKind.AttackObstacle:
-                    return Submit(action.Team, new AttackObstacleMessage { UnitId = action.UnitId, Target = action.Cell });
-                case BotActionKind.UseSkill:
-                    return Submit(action.Team, new UseSkillMessage
-                    {
-                        UnitId = action.UnitId, SkillId = action.SkillId, Targets = action.Targets.ToList(), Rotation = action.Rotation,
-                    });
-                case BotActionKind.EndTurn:
-                    return Submit(action.Team, new EndTurnMessage());
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(action), action.Kind, null);
-            }
-        }
-
-        /// <summary>
-        /// 명령을 지금 경기 방식의 진행 쪽으로 보낸다(턴 번호는 보이는 경기의 것). 로컬은 바로 실행해 성공 여부를 돌려준다.
-        /// 온라인은 서버로 보내고 true 를 돌려준다(결과는 나중에 온다: 실패는 Rejected, 성공은 Updated).
-        /// 보이는 경기가 없으면 보내지 않는다.
-        /// </summary>
-        public bool Submit(Team team, CommandMessage command)
-        {
-            if (Game == null)
-                return false;
-
-            command.TurnNumber = Game.State.TurnNumber;
-            IMatchChannel channel = IsOnline ? (IMatchChannel)Online : _local;
-            return channel != null && channel.Submit(team, command);
-        }
-
-        /// <summary>사람 입력의 요청 팀으로 보낸다: 로컬은 현재 턴의 팀, 온라인은 내 팀(서버가 연결 기준으로 다시 정한다).</summary>
-        private bool SubmitAsActor(CommandMessage command)
-        {
-            if (Game == null)
-                return false;
-
-            Team team = IsOnline && LocalTeam.HasValue ? LocalTeam.Value : Game.State.CurrentTeam;
-            return Submit(team, command);
         }
 
         #endregion

@@ -93,6 +93,9 @@ namespace MiniChess.Client.Bootstrap
         /// <summary>방 목록 조회(HTTP). 로비 연결과 따로 돈다.</summary>
         private readonly RoomListClient _roomList = new RoomListClient();
 
+        /// <summary>계정 API 의 HTTP 요청(AccountClient 가 쓴다). 끝날 때 보내는 중인 요청을 그만둔다.</summary>
+        private readonly UnityHttpTransport _http = new UnityHttpTransport();
+
         /// <summary>앱이 백그라운드로 간 시각(UTC). 돌아왔을 때 멈춰 있던 시간을 잰다(Unity 시간은 멈춘 동안 흐르지 않을 수 있다).</summary>
         private DateTime _pausedAt;
 
@@ -186,10 +189,12 @@ namespace MiniChess.Client.Bootstrap
 
         private void Awake()
         {
-            var client = new OnlineMatchClient(() => logNetwork, UnityClientLog.Instance, () => Time.realtimeSinceStartup, () => new ServerConnection());
+            var account = new AccountClient(() => logNetwork, UnityClientLog.Instance, () => Time.realtimeSinceStartup, _http, new PlayerPrefsGuestKeys());
+            var client = new OnlineMatchClient(() => logNetwork, UnityClientLog.Instance, () => Time.realtimeSinceStartup, () => new ServerConnection(), account);
             _match = new MatchSession(client, () => online, GetControl, UnityClientLog.Instance);
             _match.Updated += OnMatchUpdated;
             _match.Rejected += ReportFailure;
+            _match.LoginFinished += OnLoginFinished;
             client.Changed += () => StatusChanged?.Invoke();
             client.Notice += ReportFailure;
             client.MatchStarted += OnOnlineMatchStarted;
@@ -256,6 +261,7 @@ namespace MiniChess.Client.Bootstrap
         {
             _match?.Online.Dispose();
             _roomList.Dispose();
+            _http.Dispose();
         }
 
         /// <summary>

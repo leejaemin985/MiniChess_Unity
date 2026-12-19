@@ -26,8 +26,7 @@ namespace MiniChess.Client.Tests
 
         private PlacementDraft Start()
         {
-            var online = new OnlineMatchClient(() => false, new TestLog(), () => 0f, () => new FakeServerConnection(0f));
-            _match = new MatchSession(online, () => false, team => team == Team.Player1 ? _player1 : _player2, new TestLog());
+            _match = new MatchSession(OnlineHarness.CreateUnusedClient(),() => false, team => team == Team.Player1 ? _player1 : _player2, new TestLog());
             GameController view = _match.StartLocal(new LocalMatchSettings
             {
                 Player1IsBot = _player1 == PlayerControl.Bot,

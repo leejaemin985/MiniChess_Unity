@@ -22,12 +22,13 @@ namespace MiniChess.Client.Tests.Support
 
         public OnlineHarness()
         {
+            Account = new AccountClient(() => true, Log, () => Now, AccountServer, Keys);
             Client = new OnlineMatchClient(() => true, Log, () => Now, () =>
             {
                 var connection = new FakeServerConnection(Now);
                 Connections.Add(connection);
                 return connection;
-            });
+            }, Account);
             Client.Notice += Notices.Add;
             Client.Closed += ClosedNotices.Add;
             Client.MatchStarted += (game, team) => Starts.Add((game, team));
@@ -35,11 +36,23 @@ namespace MiniChess.Client.Tests.Support
             Client.Rejected += (command, reason) => Rejections.Add((command, reason));
         }
 
+        /// <summary>쓰지 않는 온라인 창구(로컬 경기 테스트용). 연결과 계정 서버는 가짜다.</summary>
+        public static OnlineMatchClient CreateUnusedClient()
+        {
+            var account = new AccountClient(() => false, new TestLog(), () => 0f, new FakeAccountServer(), new MemoryGuestKeys());
+            return new OnlineMatchClient(() => false, new TestLog(), () => 0f, () => new FakeServerConnection(0f), account);
+        }
+
         /// <summary>테스트 시계(초). Advance 로 흐르게 한다.</summary>
         public float Now { get; private set; }
 
         public OnlineMatchClient Client { get; }
         public TestLog Log { get; } = new TestLog();
+
+        /// <summary>계정 로그인과 그 가짜 계정 서버(바로 답한다), 게스트 키 저장소.</summary>
+        public AccountClient Account { get; }
+        public FakeAccountServer AccountServer { get; } = new FakeAccountServer();
+        public MemoryGuestKeys Keys { get; } = new MemoryGuestKeys();
         public List<FakeServerConnection> Connections { get; } = new List<FakeServerConnection>();
         public List<string> Notices { get; } = new List<string>();
         public List<string> ClosedNotices { get; } = new List<string>();
@@ -67,10 +80,20 @@ namespace MiniChess.Client.Tests.Support
             Client.Tick();
         }
 
-        /// <summary>로비에 접속해 대기방에 들어간다(서버가 방 상태를 보냄).</summary>
+        /// <summary>로비 서버의 계정에 로그인한다(없으면 닉네임으로 만든다). 실패하면 예외.</summary>
+        public void LogIn(string nickname = "테스터")
+        {
+            string error = "no answer";
+            Account.LogIn(LobbyUrl, nickname, e => error = e);
+            if (error != null)
+                throw new InvalidOperationException($"로그인 실패: {error}");
+        }
+
+        /// <summary>로그인하고 로비에 접속해 대기방에 들어간다(서버가 방 상태를 보냄).</summary>
         public void JoinRoom()
         {
-            Client.Connect(LobbyUrl, MatchMode.Quick, "테스터");
+            LogIn();
+            Client.Connect(LobbyUrl, MatchMode.Quick);
             Last.Receive(new RoomStateMessage
             {
                 RoomId = RoomId,

@@ -27,7 +27,7 @@ namespace MiniChess.Client.UI
 
                 RoomMember member = members[i];
                 string state = !member.InRoom ? "돌아오는 중" : member.Ready ? "준비" : "대기";
-                lines.Add($"{member.Nickname}#{PlayerKeys.Tag(member.PlayerId)}{(i == room.YourIndex ? " (나)" : "")}  -  {state}");
+                lines.Add($"{member.Nickname}#{PlayerIds.Tag(member.PlayerId)}{(i == room.YourIndex ? " (나)" : "")}  -  {state}");
             }
 
             lines.Add(room.SessionQueuePosition > 0 ? $"서버 자리를 기다리는 중 ({room.SessionQueuePosition}번째)"
