@@ -20,6 +20,7 @@ namespace MiniChess.Client.Units
         private enum Transition { None, Petrify, Shatter }
 
         private readonly List<Renderer> _overlays = new List<Renderer>();
+        private readonly List<Renderer> _overlaySources = new List<Renderer>();
         private MaterialPropertyBlock _overlayBlock;
         private Material _overlaySource;
         private Material _overlayMaterial;
@@ -114,13 +115,16 @@ namespace MiniChess.Client.Units
             if (_overlayBlock == null)
                 CreateOverlays();
 
-            foreach (Renderer overlay in _overlays)
+            for (int index = 0; index < _overlays.Count; index++)
             {
+                Renderer overlay = _overlays[index];
                 var materials = new Material[overlay.sharedMaterials.Length];
                 for (int i = 0; i < materials.Length; i++)
                     materials[i] = _overlayMaterial;
                 overlay.sharedMaterials = materials;
-                overlay.gameObject.SetActive(true);
+                // 꺼 둔 렌더러(평타 때만 나타나는 무기 등)는 덧그리지 않는다.
+                Renderer source = _overlaySources[index];
+                overlay.gameObject.SetActive(source != null && source.enabled);
             }
 
             _transition = transition;
@@ -176,6 +180,7 @@ namespace MiniChess.Client.Units
                 overlay.receiveShadows = source.receiveShadows;
                 overlay.gameObject.SetActive(false);
                 _overlays.Add(overlay);
+                _overlaySources.Add(source);
             }
         }
     }

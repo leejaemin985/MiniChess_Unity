@@ -47,6 +47,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   hand: 0
   offHandGrip: {fileID: 0}
+  showWindows:
+  - state: 2
+    from: 0
+    to: 33
+    fadeIn: 4
+    fadeOut: 8
+    flash: 8
 --- !u!1001 &1080295976053726480
 PrefabInstance:
   m_ObjectHideFlags: 0

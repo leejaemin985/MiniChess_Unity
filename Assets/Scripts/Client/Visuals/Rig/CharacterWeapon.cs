@@ -89,6 +89,42 @@ namespace MiniChess.Client.Visuals
     }
 
     /// <summary>
+    /// 평소 숨겨 둔 무기가 한 동작 안에서 보이는 구간(동작 때만 꺼내 쓰는 무기). 프레임은 OffHandRelease 와 같은 기준(그 상태 클립의 애니메이션 창 번호).
+    ///   from 부터 fadeIn 프레임 동안 디졸브로 차오르며 나타나고(나타나기 시작할 때 번쩍였다가 flash 프레임 동안 원래대로), to 부터 fadeOut 프레임 동안 디졸브로 사라진다.
+    ///   to 가 음수면 동작이 끝날 때까지 보인다. 동작이 먼저 끝나거나 끊기면 fadeOut 빠르기로 시간을 세어 이어서 사라진다.
+    /// </summary>
+    [Serializable]
+    public struct ShowWindow
+    {
+        public UnitAnimState state;
+        [Tooltip("나타나기 시작하는 프레임.")]
+        [Min(0)] public int from;
+        [Tooltip("사라지기 시작하는 프레임. 음수면 동작 끝까지 보인다.")]
+        public int to;
+        [Tooltip("디졸브로 다 나타나기까지 프레임 수. 0 이면 바로.")]
+        [Min(0)] public int fadeIn;
+        [Tooltip("디졸브로 다 사라지기까지 프레임 수. 0 이면 바로.")]
+        [Min(0)] public int fadeOut;
+        [Tooltip("나타나기 시작할 때 몸 전체가 발광 색으로 번쩍였다가 원래대로 돌아오기까지 프레임 수. 0 이면 번쩍이지 않는다.")]
+        [Min(0)] public int flash;
+
+        /// <summary>frame 에서 보이는 정도(0 = 숨김, 1 = 다 보임).</summary>
+        public float Visibility(float frame)
+        {
+            if (frame < from)
+                return 0f;
+            float shown = fadeIn > 0 ? Mathf.Clamp01((frame - from) / fadeIn) : 1f;
+            if (to < 0 || frame < to)
+                return shown;
+            float hidden = fadeOut > 0 ? Mathf.Clamp01((frame - to) / fadeOut) : 1f;
+            return Mathf.Min(shown, 1f - hidden);
+        }
+
+        /// <summary>frame 에서 번쩍임(0~1): 나타나기 시작할 때 1, flash 프레임 동안 0 으로 준다.</summary>
+        public float Flash(float frame) => flash > 0 && frame >= from ? 1f - Mathf.Clamp01((frame - from) / flash) : 0f;
+    }
+
+    /// <summary>
     /// 캐릭터가 손에 쥐는 무기(무기 프리팹 루트에 붙인다). CharacterHandRig 가 hand 쪽 손 소켓에 붙이고, 반대손은 offHandGrip 을 IK 로 잡는다.
     ///   - 루트 = 쥐는 손의 손잡이 지점(스케일 1). 무기마다 다른 크기/각도/위치는 자식 모델 노드에서만 맞춘다(포인트가 모델 스케일을 타지 않게).
     ///   - 손 지점 축(루트, offHandGrip 공통): +X = 손가락 방향(손목 → 손가락 끝), +Y = 손잡이를 따라 엄지 쪽(칼끝 방향), +Z = X × Y.
@@ -96,6 +132,9 @@ namespace MiniChess.Client.Visuals
     ///   - 반대손은 기본으로 내내 쥐고, offHandReleases 에 적은 동작 구간에서만 뗀다(시전하는 손을 뻗을 때 등).
     ///   - trailWindows 를 적으면 무기 안의 WeaponTrail(수동 모드)을 그 동작 구간에서만 켠다(때리는 순간만 궤적). 비우면 손대지 않는다(자동 모드 그대로).
     ///   - hideWindows 를 적으면 그 동작 구간에서 무기 렌더러를 끈다(던진 약병이 날아가는 동안 손을 비우는 등). 비우면 손대지 않는다.
+    ///   - showWindows 를 적으면 평소 렌더러를 꺼 두고 그 동작 구간에서만 디졸브로 나타났다 사라진다(평타 때만 꺼내는 조각가 끌/망치).
+    ///     머티리얼이 CharacterToon 디졸브(_DISSOLVE)를 켜 둬야 한다. 나타나고 사라지는 동안만 _Dissolve/_DissolveFlash 를 MaterialPropertyBlock 으로 매 프레임 넣고,
+    ///     다 보이면 머티리얼 값(_Dissolve 0, 머티리얼의 상시 발광)으로 둔다(몸체 색 칠하기가 블록을 지워도 그대로 보이게).
     /// </summary>
     public class CharacterWeapon : MonoBehaviour
     {
@@ -114,12 +153,22 @@ namespace MiniChess.Client.Visuals
         [SerializeField] private TrailWindow[] trailWindows = Array.Empty<TrailWindow>();
         [Tooltip("무기를 숨기는 동작 구간(렌더러를 끈다). 비우면 늘 보인다.")]
         [SerializeField] private HideWindow[] hideWindows = Array.Empty<HideWindow>();
+        [Tooltip("평소 숨겨 두고 디졸브로 나타나 보이게 할 동작 구간. 적으면 이 구간 밖에서는 렌더러를 끈다(머티리얼이 CharacterToon 디졸브를 켜 둬야 한다). 비우면 늘 보인다.")]
+        [SerializeField] private ShowWindow[] showWindows = Array.Empty<ShowWindow>();
+
+        private static readonly int DissolveId = Shader.PropertyToID("_Dissolve");
+        private static readonly int DissolveFlashId = Shader.PropertyToID("_DissolveFlash");
 
         private readonly List<AnimatorClipInfo> _clips = new List<AnimatorClipInfo>();
         private WeaponTrail[] _trails;
         private Renderer[] _renderers;
         private bool _hidden;
         private Animator _animator;
+        private MaterialPropertyBlock _block;
+        private float[] _baseFlash;
+        private float _shown;
+        private float _flash;
+        private float _fadeOutSpeed = float.PositiveInfinity;
 
         public WeaponHand Hand => hand;
         public WeaponHand OffHand => Opposite(hand);
@@ -162,6 +211,29 @@ namespace MiniChess.Client.Visuals
         }
 
         /// <summary>
+        /// Animator 상태(stateHash)의 진행 frame(클립 프레임)에서 보이는 정도(0~1)와 번쩍임(flash, 0~1). 그 상태의 보이는 구간 밖이면 0.
+        /// fadeOutSpeed 는 그 구간이 사라지는 빠르기(초당 보이는 정도, frameRate = 클립 프레임레이트). 구간이 없으면 0.
+        /// </summary>
+        public float GetShown(int stateHash, float frame, float frameRate, out float flash, out float fadeOutSpeed)
+        {
+            float shown = 0f;
+            flash = 0f;
+            fadeOutSpeed = 0f;
+            foreach (ShowWindow window in showWindows)
+            {
+                if (stateHash != StateHashes[(int)window.state])
+                    continue;
+                float visibility = window.Visibility(frame);
+                if (visibility <= shown)
+                    continue;
+                shown = visibility;
+                flash = window.Flash(frame);
+                fadeOutSpeed = window.fadeOut > 0 ? frameRate / window.fadeOut : float.PositiveInfinity;
+            }
+            return shown;
+        }
+
+        /// <summary>
         /// 지금 따라갈 상태(전환 중이면 들어가는 상태)와 그 상태의 진행 프레임(클립 프레임, 애니메이션 창 번호).
         /// 진행 프레임은 클립 길이로 구한다(상태 길이는 Animator 속도를 타서 멈추면 무한대가 된다). 반복 상태(대기)는 한 바퀴 안의 프레임이다.
         /// </summary>
@@ -184,27 +256,48 @@ namespace MiniChess.Client.Visuals
         {
             if (trailWindows.Length > 0)
                 _trails = GetComponentsInChildren<WeaponTrail>(true);
-            if (hideWindows.Length > 0)
+            if (hideWindows.Length > 0 || showWindows.Length > 0)
                 _renderers = GetComponentsInChildren<Renderer>(true);
+            if (showWindows.Length > 0)
+            {
+                // 평소 숨김: 다 보일 때 돌아갈 상시 발광(머티리얼 값)을 기억하고 렌더러를 꺼 둔다.
+                _block = new MaterialPropertyBlock();
+                _baseFlash = new float[_renderers.Length];
+                for (int i = 0; i < _renderers.Length; i++)
+                {
+                    Material material = _renderers[i].sharedMaterial;
+                    _baseFlash[i] = material != null && material.HasProperty(DissolveFlashId) ? material.GetFloat(DissolveFlashId) : 0f;
+                }
+                _hidden = true;
+                SetRenderersEnabled(false);
+            }
         }
 
         // 궤적이 기록하기(LateUpdate) 전에 켜고 끈다. 무기는 몸체 손 소켓 아래에 붙으므로 Animator 는 부모에서 찾는다.
         private void Update()
         {
             bool hasTrails = _trails != null && _trails.Length > 0;
-            bool hasHide = _renderers != null && _renderers.Length > 0;
-            if (!hasTrails && !hasHide)
+            bool hasRenderers = _renderers != null && _renderers.Length > 0;
+            if (!hasTrails && !hasRenderers)
                 return;
             if (_animator == null)
                 _animator = GetComponentInParent<Animator>();
 
             bool on = false;
             bool hidden = false;
+            float shown = 0f;
+            float flash = 0f;
+            float fadeOutSpeed = 0f;
             if (_animator != null && _animator.isActiveAndEnabled && _animator.runtimeAnimatorController != null)
             {
                 GetStateFrame(_animator, _clips, out int stateHash, out float frame);
                 on = IsTrailOn(stateHash, frame);
                 hidden = IsHidden(stateHash, frame);
+                if (showWindows.Length > 0)
+                {
+                    float frameRate = _clips.Count > 0 && _clips[0].clip != null ? _clips[0].clip.frameRate : 30f;
+                    shown = GetShown(stateHash, frame, frameRate, out flash, out fadeOutSpeed);
+                }
             }
 
             if (hasTrails)
@@ -213,15 +306,63 @@ namespace MiniChess.Client.Visuals
                     trail.Emitting = on;
             }
 
+            if (showWindows.Length > 0)
+            {
+                UpdateShown(hidden ? 0f : shown, flash, fadeOutSpeed);
+                return;
+            }
+
             // 바뀔 때만 건드린다(다른 연출이 렌더러를 끄고 켜는 것과 매 프레임 다투지 않게).
-            if (hasHide && hidden != _hidden)
+            if (hasRenderers && hidden != _hidden)
             {
                 _hidden = hidden;
-                foreach (Renderer r in _renderers)
-                {
-                    if (r != null)
-                        r.enabled = !hidden;
-                }
+                SetRenderersEnabled(!hidden);
+            }
+        }
+
+        /// <summary>
+        /// 보이는 정도를 따라간다(showWindows). 구간 안에서는 프레임대로 따르고, 동작이 먼저 끝나거나 끊겨 갑자기 줄면 마지막 구간의 fadeOut 빠르기로 이어서 사라진다.
+        /// 다 사라지면 렌더러를 끄고, 값이 바뀌는 동안(나타남/번쩍임/사라짐)만 디졸브와 발광을 블록에 넣는다. 다 보이면 마지막에 머티리얼 값과 같게 넣고 더 건드리지 않는다.
+        /// </summary>
+        private void UpdateShown(float target, float flash, float fadeOutSpeed)
+        {
+            if (fadeOutSpeed > 0f)
+                _fadeOutSpeed = fadeOutSpeed;
+            float shown = target >= _shown ? target : Mathf.Max(target, _shown - _fadeOutSpeed * Time.deltaTime);
+            if (shown > target)
+                flash = 0f;
+
+            bool changed = shown != _shown || flash != _flash;
+            _shown = shown;
+            _flash = flash;
+
+            bool hidden = shown <= 0f;
+            if (hidden != _hidden)
+            {
+                _hidden = hidden;
+                SetRenderersEnabled(!hidden);
+            }
+            if (hidden || !changed)
+                return;
+
+            for (int i = 0; i < _renderers.Length; i++)
+            {
+                Renderer r = _renderers[i];
+                if (r == null)
+                    continue;
+                r.GetPropertyBlock(_block);
+                _block.SetFloat(DissolveId, 1f - shown);
+                _block.SetFloat(DissolveFlashId, Mathf.Max(_baseFlash[i], flash));
+                r.SetPropertyBlock(_block);
+            }
+        }
+
+        private void SetRenderersEnabled(bool enabled)
+        {
+            foreach (Renderer r in _renderers)
+            {
+                if (r != null)
+                    r.enabled = enabled;
             }
         }
 
