@@ -17,7 +17,8 @@
 | `Tests/` | .NET 테스트. `MiniChess.Client.Logic`, `MiniChess.Bot` 이 Logic 폴더와 봇 소스를 Unity 와 같은 조건(netstandard2.1, C# 9)으로 컴파일하고, `*.Tests` 가 테스트한다 |
 | `.github/workflows/ci.yml` | main 에 push 하면 클라이언트 로직과 봇을 빌드(경고도 실패)하고 테스트한다. 표시 데이터(카탈로그, 캐릭터와 상태 표시 에셋)가 가리키는 코어 Id 와 3장의 폴더·참조 규칙(`ClientStructureTests`)도 확인한다. Unity 가 필요한 나머지 클라이언트 코드의 컴파일은 확인하지 못한다(개인용 Unity 라이선스는 CI 에서 활성화가 불안정하다). 그것은 push 전 hook 이 이 PC 에서 확인한다 |
 | `.githooks/pre-push` | push 전 확인: 클라이언트 컴파일(Unity 가 만든 csproj, 에디터 어셈블리 포함)과 CI 와 같은 로직·봇 빌드·테스트. 저장소를 받은 뒤 한 번 `git config core.hooksPath .githooks` 로 켠다 |
-| `Assets/Scenes/Battle.unity` | 실행 씬. `GameSession` 하나가 나머지를 만든다 |
+| `Assets/Scenes/Login.unity` | 시작 씬(빌드 씬 목록의 맨 앞). 로그인 화면과 `LoginEntry` 만 있고, 로그인하면 경기 씬으로 바꾼다 |
+| `Assets/Scenes/Battle.unity` | 경기 씬. `GameSession` 하나가 나머지를 만든다. 에디터에서 이 씬으로 바로 플레이하면 로그인을 건너뛴다 |
 | `Assets/Scenes/RuinsMap.unity` | 맵 씬(판, 섬, 석조물, 하늘, 조명). `MapLoader` 가 additive 로 불러온다. `Scenes/Test/` 는 시험용 |
 | `Assets/Resources/` | 표시 데이터 카탈로그(캐릭터, 스킬 이펙트, 칸 효과, 상태, 스킬 설명), `GameOptions`, UI 프리팹, 토큰 프리팹, 한글 폰트. 카탈로그와 전투 프리팹은 `GameContent` 만 불러온다(3장 9번) |
 | `Assets/Art/` | 모델, 애니메이션(`Animations/AC_Unit` 과 캐릭터별 오버라이드), 이펙트(`Effects/{이름}/`), 환경 |
@@ -61,12 +62,12 @@
 
 | 폴더 | 책임 | 먼저 볼 타입 |
 |---|---|---|
-| `Bootstrap/`, `Logic/Bootstrap/` | 경기의 진입점. 경기 진행과 조작을 잇고(`GameSession`: 인스펙터 설정, 경기 화면을 열고 결과를 반영하는 때, 선택·배치·HUD·봇, 앱 생명주기), 경기 화면의 뷰를 만들어 잇고(`BattleScreen`: 맵, 판·유닛·이펙트 뷰, 연출, 카메라, 판 입력), 게임 내용 자원을 불러 넘기고(`GameContent`: 로비, 전투), 경기 방식(로컬, 온라인)을 시작하고 명령을 보낸다. 진행 창구 고르기, 명령 만들기(봇 행동 포함), 보이는 경기와 경기 번호, 조작 팀과 화면을 볼 팀, 배치 순서, 대기방 상태는 Logic(`MatchSession`) | `GameSession`, `BattleScreen`, `GameContent`, `MatchSession` |
+| `Bootstrap/`, `Logic/Bootstrap/` | 앱과 경기의 진입점. 로그인 씬에서 로그인 화면을 잇고 로그인하면 경기 씬을 불러오며(`LoginEntry`), 경기 진행과 조작을 잇고(`GameSession`: 인스펙터 설정, 경기 화면을 열고 결과를 반영하는 때, 선택·배치·HUD·봇, 앱 생명주기), 경기 화면의 뷰를 만들어 잇고(`BattleScreen`: 맵, 판·유닛·이펙트 뷰, 연출, 카메라, 판 입력), 게임 내용 자원을 불러 넘기고(`GameContent`: 로비, 전투), 경기 방식(로컬, 온라인)을 시작하고 명령을 보낸다. 진행 창구 고르기, 명령 만들기(봇 행동 포함), 보이는 경기와 경기 번호, 조작 팀과 화면을 볼 팀, 배치 순서, 대기방 상태는 Logic(`MatchSession`) | `GameSession`, `BattleScreen`, `GameContent`, `MatchSession` |
 | `Logic/Channels/` | 경기를 진행하는 쪽의 공통 창구. 로컬은 실제 경기(`Authority`)를 바로 실행한다 | `IMatchChannel`, `LocalMatchHost` |
 | `Logic/Network/`, `Network/` | 서버 연결, 대기방, 재접속, 상태 차이 적용, 서버 주소와 닉네임 검사, 계정 로그인(게스트 계정 만들기, 게스트 키로 로그인, 닉네임 맞추기, 접속 토큰)은 Logic. Unity 쪽은 HTTP 요청(UnityWebRequest), 게스트 키 저장(PlayerPrefs, 서버마다), 방 목록 | `OnlineMatchClient`, `AccountClient`, `IServerConnection`, `ServerConnection`, `ServerAddress`, `UnityHttpTransport`, `RoomListClient` |
 | `Interaction/`, `Logic/Interaction/` | 입력: 칸 선택, 후보 고르기와 확정, 배치와 배치 미리보기, 카메라 조작. 전투 선택과 배치(편성, 확정 전 배치)의 판단과 칠할 칸은 Logic(`BattleSelection`, `PlacementDraft`, 경기 쪽은 `ISelectionHost`, `IPlacementHost`), Unity 쪽은 입력 연결과 그리기(`SelectionController`, `PlacementController`) | `BattleSelection`, `PlacementDraft`, `SelectionController`, `PlacementController`, `BoardInput`, `BoardCameraInput` |
 | `Players/` | 봇 팀 조작 | `BotDriver` |
-| `UI/`, `Logic/UI/` | `Hud/`(전투 중 HUD, 유닛 정보 패널, 상단 바), `Setup/`(캐릭터 선택, 배치 패널), `Lobby/`(접속 패널, 로컬 설정), `Widgets/`(UI 부품, 팔레트). 화면 문구(실패, 팀 이름, 대기방, 점령)는 Logic | `HudView`, `UnitInfoPanel`, `ConnectPanelView`, `FailReasonText`, `TeamText` |
+| `UI/`, `Logic/UI/` | `Hud/`(전투 중 HUD, 유닛 정보 패널, 상단 바), `Setup/`(캐릭터 선택, 배치 패널), `Lobby/`(로그인 화면, 접속 패널, 로컬 설정), `Widgets/`(UI 부품, 팔레트). 화면 문구(실패, 팀 이름, 대기방, 점령)는 Logic | `HudView`, `UnitInfoPanel`, `ConnectPanelView`, `FailReasonText`, `TeamText` |
 | `Presentation/`, `Logic/Presentation/` | 이벤트 연출과 타격 시점 반영, 한 번 재생하는 연출(스킬·상태 이펙트, 기본 공격 이펙트, 피해 숫자). 이벤트 해석(스킬 사용별 묶기, 유닛별 이동 경로, 덫과 호위 이벤트 찾기)은 Logic | `BattlePresenter`, `SkillEffectsView`, `StatusEffectsView`, `AttackEffectsView`, `DamageNumbersView`, `SkillCastGroup`, `MovePath` |
 | `Board/`, `Logic/Board/` | 맵 씬 불러오기, 칸 표시와 하이라이트(종류 `CellHighlight` 는 Logic), 경기 상태를 따라 그리는 칸 효과 이펙트, 토큰 | `MapLoader`, `MapSceneSettings`, `BoardView`, `FieldEffectsView`, `TokensView` |
 | `Units/`, `Logic/Units/` | 유닛 표시와 이동 연출(방식 `UnitMoveStyle` 은 Logic). 유닛 하나는 `UnitView` 가 바깥 창구이고 같은 오브젝트의 세 부분을 묶는다: 몸체(`UnitBody`: 모델, 동작, 재질 연출), 붙는 표시(`UnitOverhead`: 팀 고리, 얼굴 배지, HP 바, 상태 배지, 실드 막, 행동 아이콘), 움직임(`UnitMotion`: 칸 이동, 대시, 관문, 몸 돌리기) | `UnitsView`, `UnitView`, `UnitBody`, `UnitOverhead`, `UnitMotion` |
@@ -78,7 +79,8 @@
 ## 4. 처리 흐름
 
 ### 시작
-`GameSession` 이 `Awake` 에서 로비 자원을 불러오고(`GameContent.Load`) 경기 화면(`BattleScreen`, 그 아래 판·유닛·이펙트 뷰와 연출, 카메라)과 조작(선택, 배치, HUD, 봇)을 만들어(인스펙터 참조가 비어 있으면 자식으로 만든다) `Start` 에서 서로 잇는다. 맵 씬은 시작 화면에서부터 미리 불러 둔다.
+앱은 로그인 씬(`Login`)에서 시작한다. `LoginEntry` 가 로그인 화면(`LoginScreenView`, 경기 쪽을 모르고 로그인하면 `LoggedIn` 만 알린다)을 잇고, 로그인하면 경기 씬(`Battle`)을 불러와 로그인 씬과 바꾼다. 이메일 로그인은 서버에 아직 없어 입력을 검사하지 않는다(온라인 계정은 접속할 때 게스트로 만든다). 회원가입은 같은 화면 안에서 회원가입 패널로 바뀌고, 가입은 아직 준비 중 안내만 띄운다(약관 동의는 내용이 정해지지 않아 꺼 두었다).
+경기 씬에서는 `GameSession` 이 `Awake` 에서 로비 자원을 불러오고(`GameContent.Load`) 경기 화면(`BattleScreen`, 그 아래 판·유닛·이펙트 뷰와 연출, 카메라)과 조작(선택, 배치, HUD, 봇)을 만들어(인스펙터 참조가 비어 있으면 자식으로 만든다) `Start` 에서 서로 잇는다. 맵 씬은 시작 화면에서부터 미리 불러 둔다.
 접속 패널(`ConnectPanelView`)에서 로컬(`StartLocal`)이나 온라인(`StartOnline`)을 고르면 경기를 만든다. `BeginGame` 은 맵 씬의 칸이 코어 보드와 맞는지 보고(`MapSceneSettings.Validate`) 전투 자원을 준비한 뒤(`GameContent.PrepareBattle`) 경기 화면을 연다(`BattleScreen.Open`: 뷰를 지으며 전투 자원을 넘긴다).
 
 ### 명령 하나
