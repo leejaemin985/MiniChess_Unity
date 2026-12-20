@@ -136,7 +136,7 @@ namespace MiniChess.Bot.Rules
                 foreach (Unit enemy in _a.Enemies)
                 {
                     if (RangeCalculator.GetDistance(cell, enemy.Position.Value) <= reach)
-                        options.Add((skill.Id, enemy, damage, skill.ApCost ?? 0, false));
+                        options.Add((skill.Id, enemy, damage, _a.SkillCost(unit, skill), false));
                 }
             }
 
@@ -260,7 +260,7 @@ namespace MiniChess.Bot.Rules
             if (caster == null || skill == null)
                 return 0;
 
-            int cost = skill.ApCost ?? 0;
+            int cost = _a.SkillCost(caster, skill);
             var context = new SkillGuess(caster, skill, action, _a.Game.GetSkillArea(caster.Id, skill.Id, action.Targets[0], action.Rotation), _a.Ap - cost);
 
             // 예약 포격이 적을 하나도 노리지 않으면 부수 효과(설치 보호막 등)만 보고 쓰지 않는다.

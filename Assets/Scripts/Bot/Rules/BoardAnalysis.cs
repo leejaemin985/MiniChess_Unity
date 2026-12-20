@@ -95,6 +95,9 @@ namespace MiniChess.Bot.Rules
 
         public SkillDefinition FindSkill(string skillId) => State.Skills.Find(skillId);
 
+        /// <summary>unit 이 skill 을 쓸 때 내는 AP(조건부 비용 반영, 예: 포격은 설치 중이면 싸다). 위협도 캐시는 조건부 비용이 설치 여부로만 바뀐다고 본다.</summary>
+        public int SkillCost(Unit unit, SkillDefinition skill) => skill.GetApCost(State, unit) ?? 0;
+
         /// <summary>유닛이 한 턴에 줄 수 있는 피해(기본 공격과 피해 스킬을 한 번씩, 최대 AP 안에서). 유닛 자체의 위험성이라 지금 남은 AP 와는 무관하다.</summary>
         public double Threat(Unit unit)
         {
@@ -177,7 +180,7 @@ namespace MiniChess.Bot.Rules
             foreach (SkillFacts facts in SkillFactsOf(unit))
             {
                 if (facts.EnemyDamage > 0)
-                    hits.Add((facts.EnemyDamage, facts.Skill.ApCost ?? 0));
+                    hits.Add((facts.EnemyDamage, SkillCost(unit, facts.Skill)));
             }
 
             return BestWithinBudget(hits, State.GetPlayer(unit.Team).Ap.Max);
@@ -590,7 +593,7 @@ namespace MiniChess.Bot.Rules
                 foreach (SkillFacts facts in skills)
                 {
                     if (facts.EnemyDamage > 0)
-                        hits.Add(new EnemyHit { From = from, Mobility = mobility, Reach = facts.Reach, Damage = facts.EnemyDamage, Cost = facts.Skill.ApCost ?? 0, MoveCost = moveCost });
+                        hits.Add(new EnemyHit { From = from, Mobility = mobility, Reach = facts.Reach, Damage = facts.EnemyDamage, Cost = SkillCost(enemy, facts.Skill), MoveCost = moveCost });
                 }
             }
 

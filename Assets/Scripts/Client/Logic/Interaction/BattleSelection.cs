@@ -239,7 +239,7 @@ namespace MiniChess.Client.Interaction
             if (skillId == null || unit == null || state == null)
                 return 0;
 
-            return state.Rules.GetSkillCost(unit.Team, state.Skills.Find(skillId));
+            return state.Rules.GetSkillCost(state, unit, state.Skills.Find(skillId));
         }
     }
 }

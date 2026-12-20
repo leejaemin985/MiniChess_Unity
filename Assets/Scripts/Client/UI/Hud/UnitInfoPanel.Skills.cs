@@ -45,9 +45,9 @@ namespace MiniChess.Client.UI
                 bool usable = own && skill.Usable == SkillFailReason.None;
                 bool active = own && _selection.PendingSkillId == skill.Id;
                 _skillButtons[i].Button.interactable = own;
-                // 실제로 내는 AP(테스트 모드의 AP 무료 포함). AP 게이지 미리보기와 같은 값이다.
+                // 그 유닛이 실제로 내는 AP(설치 중 포격 같은 조건부 비용, 테스트 모드의 AP 무료 포함). AP 게이지 미리보기와 같은 값이다.
                 string cost = skill.Definition?.ApCost != null
-                    ? HudPalette.Ap(_session.State.Rules.GetSkillCost(unit.Team, skill.Definition))
+                    ? HudPalette.Ap(_session.State.Rules.GetSkillCost(_session.State, unit, skill.Definition))
                     : $"{HudPalette.Diamond} ?";
 
                 _skillButtons[i].Set(SkillText.Name(unit.Stats.Base.Id, skill.Id, skill.Definition), cost, null,
