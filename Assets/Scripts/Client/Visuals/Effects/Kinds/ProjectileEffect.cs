@@ -4,7 +4,7 @@ namespace MiniChess.Client.Visuals.Effects
 {
     /// <summary>
     /// 시전자 → 대상으로 날아가 명중하는 투사체 이펙트의 기반(장거리 조준 등). 끝나면 스스로 풀로 돌아간다.
-    /// projectile(하위 파티클 포함)이 일정 속도로 날아가고, 도착하면 방출을 멈추고 impact 를 대상 자리에서 재생한다.
+    /// projectile(하위 파티클 포함)이 일정 속도로 날아가고, 도착하면 방출을 멈추고 impact 를 대상 자리에서 재생한다. endOnArrive 의 입자는 도착할 때 수명을 끝낸다.
     /// LaunchDelay 가 있으면 Place 뒤 그만큼 기다렸다가 발사한다(그동안 모델은 숨긴다, 조준 연출 등).
     /// projectile 의 +Z 가 날아가는 방향이 되게 만든다. impact 는 +Z 가 시전자 쪽을 향한다.
     /// 날아가는 동안만 쓰는 부품(꼬리 tracer, 빛 glow, 도는 부분 spinner)은 넣은 것만 쓴다. 부품으로 되는 투사체는 이 컴포넌트를 그대로 붙이고,
@@ -27,6 +27,8 @@ namespace MiniChess.Client.Visuals.Effects
         [SerializeField] private ParticleSystem impact;
         [Tooltip("날아가는 모델의 렌더러(볼라 추/밧줄 등). 도착하면 숨기고, 다시 꺼낼 때 보인다. 파티클만 쓰면 비워 둔다.")]
         [SerializeField] private Renderer[] hideOnArrive = new Renderer[0];
+        [Tooltip("도착하면 입자의 수명을 바로 끝낼 파티클. 하위 이미터로 꼬리를 그리는 보이지 않는 입자처럼, 남겨 두면 도착한 뒤에도 움직이며 꼬리를 더 그리는 것을 넣는다. 이미 그려진 꼬리(하위 이미터의 입자)는 남아 서서히 사라진다.")]
+        [SerializeField] private ParticleSystem[] endOnArrive = new ParticleSystem[0];
 
         [Tooltip("날아가는 속도(월드 단위/초).")]
         [SerializeField, Min(0.1f)] private float speed = 18f;
@@ -57,6 +59,8 @@ namespace MiniChess.Client.Visuals.Effects
         [SerializeField] private float spinSpeed = 900f;
         [Tooltip("도는 축. Up: 월드 위쪽 축으로 수평으로 돈다(볼라). Side: 날아가는 방향의 오른쪽 축으로 앞뒤로 뒤집힌다(약병).")]
         [SerializeField] private SpinAxis spinAxis = SpinAxis.Up;
+
+        private static ParticleSystem.Particle[] _endBuffer;
 
         private ParticleSystem[] _projectileParticles;
         private Quaternion? _spinnerRest;
@@ -271,10 +275,32 @@ namespace MiniChess.Client.Visuals.Effects
             SetModelVisible(false);
             foreach (ParticleSystem particle in ProjectileParticles)
                 particle.Stop(false, ParticleSystemStopBehavior.StopEmitting);
+            foreach (ParticleSystem particle in endOnArrive)
+            {
+                if (particle != null)
+                    EndLifetimes(particle);
+            }
             StopFlightParts();
             if (impact != null)
                 impact.Play(true);
             OnArrived();
+        }
+
+        /// <summary>
+        /// 입자의 남은 수명을 0 으로 만들어 다음 갱신에 죽게 한다. Clear 는 하위 이미터가 이미 낸 입자(그려진 꼬리)까지 지워서 쓰지 않는다.
+        /// </summary>
+        private static void EndLifetimes(ParticleSystem system)
+        {
+            int count = system.particleCount;
+            if (count == 0)
+                return;
+
+            if (_endBuffer == null || _endBuffer.Length < count)
+                _endBuffer = new ParticleSystem.Particle[count];
+            count = system.GetParticles(_endBuffer, count);
+            for (int i = 0; i < count; i++)
+                _endBuffer[i].remainingLifetime = 0f;
+            system.SetParticles(_endBuffer, count);
         }
 
         /// <summary>발사 때 날아가는 동안의 부품을 켠다: 꼬리는 지난 궤적을 지우고 방출, 빛은 켜고, 도는 부분은 처음 각도로.</summary>

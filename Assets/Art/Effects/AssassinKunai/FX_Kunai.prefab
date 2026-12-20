@@ -9619,14 +9619,23 @@ MonoBehaviour:
   impact: {fileID: 9146213586017823479}
   hideOnArrive:
   - {fileID: 513001578151035266}
+  endOnArrive:
+  - {fileID: 6911660745091703794}
+  - {fileID: 6549733714120822101}
   speed: 14
   travelTime: 0
   launchHeight: 0.6
+  launchForward: 0
+  launchSide: 0
   hitHeight: 0.5
   hitPullback: 0.3
   arcHeight: 0
   arcPerDistance: 0
   tracer: {fileID: 0}
+  glow: {fileID: 0}
+  spinner: {fileID: 0}
+  spinSpeed: 900
+  spinAxis: 0
 --- !u!1 &3105927369623030266
 GameObject:
   m_ObjectHideFlags: 0
