@@ -11,7 +11,7 @@ namespace MiniChess.Client.Visuals.Effects
         protected override bool ReleaseWhenFinished => true;
 
         /// <param name="position">시전자 칸 윗면 중심(월드).</param>
-        /// <param name="caster">시전자 유닛 뷰. 시전자 몸체(설치물 등)를 따르는 연출이 쓴다. 없으면 null.</param>
+        /// <param name="caster">시전자 유닛 뷰(상태 이펙트는 상태가 걸린 유닛). 그 몸체(설치물, 굳기 경계 등)를 따르는 연출이 쓴다. 없으면 null.</param>
         public void Place(Vector3 position, Transform caster = null)
         {
             transform.SetPositionAndRotation(position, Quaternion.identity);

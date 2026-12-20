@@ -31,13 +31,13 @@ namespace MiniChess.Client.Presentation
             _statusVisuals = statusVisuals;
         }
 
-        /// <summary>상태가 새로 걸린 순간의 이펙트를 걸린 유닛 자리에서 재생한다(봉인 → 마법석 문양과 돌가루). 이펙트가 없거나 유닛이 보드에 없으면 재생하지 않는다.</summary>
+        /// <summary>상태가 새로 걸린 순간의 이펙트를 걸린 유닛 자리에서 재생한다(봉인 → 굳기 경계를 따라 오르는 연기 링과 돌가루). 이펙트가 없거나 유닛이 보드에 없으면 재생하지 않는다.</summary>
         public void PlayApplied(string statusId, int targetId)
         {
             PlayOnUnit(_statusVisuals != null ? _statusVisuals.Find(statusId)?.ApplyEffect : null, targetId);
         }
 
-        /// <summary>상태가 풀린 순간의 이펙트를 걸렸던 유닛 자리에서 재생한다(봉인 → 마법석 파편).</summary>
+        /// <summary>상태가 풀린 순간의 이펙트를 걸렸던 유닛 자리에서 재생한다(봉인 → 대리석 조각).</summary>
         public void PlayRemoved(string statusId, int targetId)
         {
             PlayOnUnit(_statusVisuals != null ? _statusVisuals.Find(statusId)?.RemoveEffect : null, targetId);
@@ -50,7 +50,8 @@ namespace MiniChess.Client.Presentation
             if (!_units.TryGetView(targetId, out UnitView target) || !target.Unit.IsPlaced)
                 return;
 
-            _casters.ForUnit(target.Unit).GetPool(prefab, poolSize).Get(target.transform.position).Place(target.transform.position);
+            // 걸린 유닛을 넘겨 그 몸체를 따르는 연출(굳기 경계를 따라 오르는 연기 링)이 몸체를 찾게 한다.
+            _casters.ForUnit(target.Unit).GetPool(prefab, poolSize).Get(target.transform.position).Place(target.transform.position, target.transform);
         }
 
         /// <summary>

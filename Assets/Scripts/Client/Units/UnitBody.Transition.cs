@@ -1,12 +1,14 @@
 using System.Collections.Generic;
 using MiniChess.Client.Common;
+using MiniChess.Client.Visuals.Effects;
 using UnityEngine;
 
 namespace MiniChess.Client.Units
 {
     // 머티리얼 교체 연출(PetrifyTo/ShatterFrom, 마법석 셰이더처럼 _FillHeight/_Crack/_Dissolve 를 가진 머티리얼만): 같은 메시를 겹쳐 그린 덧씌움 렌더러로
     // 원래 모습 위에 교체 머티리얼이 아래에서 위로 차오르거나(굳기), 교체를 먼저 걷어낸 뒤 덧씌움이 금 가며 조각나 사라진다(깨지기).
-    public partial class UnitBody
+    // 굳는 동안 경계 높이를 IPetrifyHeight 로 알려 준다(걸림 이펙트가 경계를 따라 올라감).
+    public partial class UnitBody : IPetrifyHeight
     {
         private static readonly int CrackId = Shader.PropertyToID("_Crack");
         private static readonly int DissolveId = Shader.PropertyToID("_Dissolve");
@@ -59,9 +61,7 @@ namespace MiniChess.Client.Units
             _overlayBlock.Clear();
             if (_transition == Transition.Petrify)
             {
-                GetHeightRange(out float bottom, out float top);
-                float eased = Ease.OutQuad(t);
-                _overlayBlock.SetFloat(FillHeightId, Mathf.Lerp(bottom - FillMargin, top + FillMargin, eased));
+                _overlayBlock.SetFloat(FillHeightId, PetrifyHeight(t));
             }
             else
             {
@@ -79,6 +79,24 @@ namespace MiniChess.Client.Units
             EndTransition();
             if (petrified != null)
                 SetOverride(petrified);
+        }
+
+        /// <summary>굳는 중(PetrifyTo)이면 지금 차오른 경계 높이(월드 y). 굳는 중이 아니면 false.</summary>
+        public bool TryGetPetrifyHeight(out float height)
+        {
+            height = 0f;
+            if (_transition != Transition.Petrify)
+                return false;
+
+            height = PetrifyHeight(Mathf.Clamp01(_transitionTime / _transitionDuration));
+            return true;
+        }
+
+        /// <summary>굳기 진행도 t(0~1)일 때 차오른 경계 높이(월드 y): 몸체 아래 → 위, ease-out.</summary>
+        private float PetrifyHeight(float t)
+        {
+            GetHeightRange(out float bottom, out float top);
+            return Mathf.Lerp(bottom - FillMargin, top + FillMargin, Ease.OutQuad(t));
         }
 
         private void BeginTransition(Transition transition, Material material, float duration)

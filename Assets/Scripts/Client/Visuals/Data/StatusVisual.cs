@@ -36,10 +36,10 @@ namespace MiniChess.Client.Visuals
         [Tooltip("켜면 몸체 머티리얼을 씌운 동안 애니메이션을 그 자세 그대로 멈춘다(예: 봉인 → 굳은 채 서 있음). 굳기가 시작될 때 멈추고 깨지기가 시작될 때 다시 움직인다. 몸체 머티리얼이 있는 상태만.")]
         [SerializeField] private bool freezeAnimation;
 
-        [Tooltip("상태가 새로 걸릴 때 걸린 유닛 자리에서 한 번 재생할 이펙트(예: 봉인 → 마법석 문양과 돌가루). 비우면 재생하지 않는다.")]
+        [Tooltip("상태가 새로 걸릴 때 걸린 유닛 자리에서 한 번 재생할 이펙트(예: 봉인 → 굳기 경계를 따라 오르는 연기 링과 돌가루). 비우면 재생하지 않는다.")]
         [SerializeField] private CastEffect applyEffect;
 
-        [Tooltip("상태가 풀릴 때 걸린 유닛 자리에서 한 번 재생할 이펙트(예: 봉인 → 마법석 파편). 비우면 재생하지 않는다.")]
+        [Tooltip("상태가 풀릴 때 걸린 유닛 자리에서 한 번 재생할 이펙트(예: 봉인 → 대리석 조각). 비우면 재생하지 않는다.")]
         [SerializeField] private CastEffect removeEffect;
 
         [Tooltip("상태가 반응할 때 재생할 이펙트(예: 호위 → 보호 대상이 맞을 피해를 호위자가 대신 받음). 상태가 걸린 유닛 → 상태를 건 유닛으로 재생한다. 비우면 재생하지 않는다.")]
