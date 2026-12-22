@@ -49,8 +49,6 @@ namespace MiniChess.Client.Bootstrap
         [Header("Online (켜면 서버에 접속해 상대와 대전. 봇/Quick Start 는 쓰지 않는다)")]
         [Tooltip("시작 화면의 접속 패널에서 고른 방식으로 바뀐다(연결 = 켬, 로컬 플레이 = 끔).")]
         [SerializeField] private bool online;
-        [Tooltip("접속 패널에 입력한 \"IP:포트\" 로 이 주소의 호스트/포트를 바꿔 쓴다(경로 /ws 유지). 포트를 생략하면 이 주소의 포트.")]
-        [SerializeField] private string serverUrl = "ws://localhost:5055/ws";
         [Tooltip("서버와 주고받는 메시지를 콘솔에 남긴다.")]
         [SerializeField] private bool logNetwork = true;
         [Tooltip("로비의 뒤로 가기로 돌아갈 로그인 씬 이름(빌드 씬 목록에 있어야 한다).")]

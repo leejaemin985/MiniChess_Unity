@@ -1,21 +1,14 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using MiniChess.Protocol;
 
 namespace MiniChess.Client.Network
 {
     // 재접속: 경기 중 끊기거나 앱이 오래 멈췄다 돌아오면 같은 좌석 토큰으로 다시 들어간다.
+    // 그만두는 시간과 시도 간격은 NetworkSettings(ReconnectWindowSeconds, ReconnectDelaysSeconds).
     public sealed partial class OnlineMatchClient
     {
-        /// <summary>
-        /// 재접속을 그만두는 시간(초). 서버의 재접속 유예(운영 설정)보다 넉넉히 잡는다.
-        /// 서버가 끊김을 늦게 알아챌 수 있고, 그 전에 경기가 끝났으면 서버가 입장을 거절(EntryDenied)해 일찍 끝난다.
-        /// </summary>
-        private const float ReconnectWindowSeconds = 30f;
-
-        /// <summary>재접속 시도 사이의 간격(초). 시도가 늘면 마지막 값을 계속 쓴다.</summary>
-        private static readonly float[] ReconnectDelays = { 0f, 1f, 2f, 4f, 5f };
-
         /// <summary>재접속을 그만두는 시각과 다음 시도 시각(_clock 기준), 시도 횟수. 재접속 중일 때만 쓴다.</summary>
         private float _reconnectUntil;
         private float _nextReconnectAt;
@@ -52,11 +45,12 @@ namespace MiniChess.Client.Network
             {
                 IsReconnecting = true;
                 _reconnectAttempts = 0;
-                _reconnectUntil = now + ReconnectWindowSeconds;
+                _reconnectUntil = now + NetworkSettings.ReconnectWindowSeconds;
                 Notice?.Invoke(notice);
             }
 
-            _nextReconnectAt = now + ReconnectDelays[Math.Min(_reconnectAttempts, ReconnectDelays.Length - 1)];
+            IReadOnlyList<float> delays = NetworkSettings.ReconnectDelaysSeconds;
+            _nextReconnectAt = now + delays[Math.Min(_reconnectAttempts, delays.Count - 1)];
             Changed?.Invoke();
         }
 

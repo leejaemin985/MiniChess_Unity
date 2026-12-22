@@ -321,7 +321,7 @@ namespace MiniChess.Client.Tests
             Assert.Equal("서버에 다시 접속하지 못했습니다", Assert.Single(h.ClosedNotices));
             Assert.False(h.Client.IsReconnecting);
             Assert.False(h.Client.HasConnection);
-            Assert.InRange(h.Now, 30f, 40f);
+            Assert.InRange(h.Now, NetworkSettings.ReconnectWindowSeconds, NetworkSettings.ReconnectWindowSeconds + 10f);
 
             // 시도 간격: 0, 1, 2, 4, 5, 5 ... 초(실패를 알아채는 데 한 프레임이 더 든다)
             float[] attempts = h.Connections.Skip(firstAttempt).Select(connection => connection.OpenedAt).ToArray();

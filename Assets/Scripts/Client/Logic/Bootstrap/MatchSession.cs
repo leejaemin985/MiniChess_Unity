@@ -33,7 +33,7 @@ namespace MiniChess.Client.Bootstrap
         /// <summary>로컬 경기의 진행 쪽(실제 경기). 온라인이거나 아직 로컬 경기를 만들지 않았으면 null.</summary>
         private LocalMatchHost _local;
 
-        /// <summary>접속 패널에 입력한 주소로 만든 로비 주소. 주소를 만드는 기준(GameSession.serverUrl)은 바꾸지 않는다.</summary>
+        /// <summary>접속 패널에 입력한 주소로 만든 로비 주소. 주소를 만드는 기준(기본 서버 NetworkSettings.ServerUrl)은 바꾸지 않는다.</summary>
         private string _lobbyUrl;
 
         /// <summary>접속 패널에서 입력한 닉네임(Nicknames.Normalize 한 값). 그 서버의 계정을 만들 때와 계정 닉네임을 맞출 때 쓴다.</summary>

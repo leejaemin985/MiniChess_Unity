@@ -11,15 +11,12 @@ namespace MiniChess.Client.Network
     /// </summary>
     public sealed class UnityHttpTransport : IHttpTransport, IDisposable
     {
-        /// <summary>이 시간(초) 안에 답이 오지 않으면 서버에 닿지 못한 것으로 본다.</summary>
-        private const int TimeoutSeconds = 10;
-
         /// <summary>보내는 중인 요청. 그만둔 요청은 빠지므로, 끝났을 때 여기에 없으면 답을 넘기지 않는다.</summary>
         private readonly HashSet<UnityWebRequest> _pending = new HashSet<UnityWebRequest>();
 
         public void Send(string method, Uri uri, string body, string accessToken, Action<int, string> done)
         {
-            var request = new UnityWebRequest(uri, method) { downloadHandler = new DownloadHandlerBuffer(), timeout = TimeoutSeconds };
+            var request = new UnityWebRequest(uri, method) { downloadHandler = new DownloadHandlerBuffer(), timeout = NetworkSettings.HttpTimeoutSeconds };
             if (body != null)
             {
                 request.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(body));

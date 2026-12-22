@@ -1,9 +1,10 @@
 using MiniChess.Client.Network;
+using MiniChess.Protocol;
 using Xunit;
 
 namespace MiniChess.Client.Tests
 {
-    /// <summary>입력한 서버 주소를 로비 주소로 바꾸기, 로비 주소에서 방 목록 주소 만들기, 닉네임 입력 검사.</summary>
+    /// <summary>입력한 서버 주소를 로비 주소로 바꾸기, 로비 주소에서 방 목록 주소 만들기, 기본 서버 주소(NetworkSettings), 닉네임 입력 검사.</summary>
     public class ServerAddressTests
     {
         private const string BaseUrl = "ws://localhost:5055/ws";
@@ -39,6 +40,21 @@ namespace MiniChess.Client.Tests
         {
             Assert.Equal(expected, ServerAddress.RoomListUri(lobbyUrl)?.ToString());
             Assert.Equal(expected != null, ServerAddress.TryGetLobbyUri(lobbyUrl, out _));
+        }
+
+        // 기본 서버(NetworkSettings)는 설정의 호스트, 포트와 서버의 로비 경로로 만든 로비 주소이고, 같은 서버의 HTTP 주소와 "IP" 입력의 기준이 된다.
+        [Fact]
+        public void DefaultServer_IsTheLobbyUrlOfTheSettings()
+        {
+            string http = NetworkSettings.Scheme == "wss" ? "https" : "http";
+
+            Assert.True(ServerAddress.TryGetLobbyUri(NetworkSettings.ServerUrl, out Uri lobby));
+            Assert.Equal((NetworkSettings.Host, NetworkSettings.Port, "/" + ProtocolInfo.LobbyPath), (lobby.Host, lobby.Port, lobby.AbsolutePath));
+            Assert.Equal($"{http}://{NetworkSettings.Host}:{NetworkSettings.Port}/{ProtocolInfo.PasswordLoginPath}",
+                ServerAddress.HttpUri(lobby, ProtocolInfo.PasswordLoginPath).ToString());
+
+            Assert.True(ServerAddress.TryResolve(NetworkSettings.ServerUrl, "192.168.100.23", out string lan));
+            Assert.Equal($"{NetworkSettings.Scheme}://192.168.100.23:{NetworkSettings.Port}/{ProtocolInfo.LobbyPath}", lan);
         }
 
         [Theory]

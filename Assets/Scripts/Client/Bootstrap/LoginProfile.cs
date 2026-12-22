@@ -14,12 +14,6 @@ namespace MiniChess.Client.Bootstrap
     /// </summary>
     public static class LoginProfile
     {
-        /// <summary>
-        /// 로그인할 서버의 로비 주소. 지금은 코드에 정해 둔다(나중에 설정 파일로 옮긴다).
-        /// 아이디/비밀번호로 로그인하면 로비도 이 서버에 들어간다(접속 토큰은 로그인한 서버에서만 쓴다).
-        /// </summary>
-        public const string ServerUrl = "ws://localhost:5055/ws";
-
         /// <summary>예전 접속 패널이 닉네임을 기억하던 키를 그대로 쓴다.</summary>
         private const string NicknamePrefKey = "MiniChess.Nickname";
 

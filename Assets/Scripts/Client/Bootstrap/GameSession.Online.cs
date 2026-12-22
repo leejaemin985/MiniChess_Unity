@@ -15,22 +15,20 @@ namespace MiniChess.Client.Bootstrap
     // 로그인 씬의 진행 중인 경기 알림에서 확인을 눌렀으면 시작하자마자 그 경기에 다시 들어간다(RejoinIfAsked).
     public partial class GameSession
     {
-        /// <summary>서버 주소를 비워 두면 쓰는 기본 서버 주소(인스펙터의 serverUrl).</summary>
-        public string DefaultServerUrl => serverUrl;
-
         /// <summary>아이디/비밀번호로 로그인한 서버의 로비 주소. 로비의 서버 주소 설정 대신 이 서버를 쓴다. 게스트면 null.</summary>
         public string LoginServerUrl => _match.Online.Account.Session?.LobbyUrl;
 
         /// <summary>
-        /// 서버 주소로 로그인하고 접속해 온라인 경기를 시작한다. "IP:포트"(예: 192.168.100.23:5055) 또는 "IP"(포트는 serverUrl 의 것).
-        /// 경로(/ws)와 스킴은 serverUrl 을 따른다. "ws://" / "wss://" 로 시작하는 전체 주소(예: 터널 주소)는 그대로 쓴다. 비어 있으면 serverUrl.
+        /// 서버 주소로 로그인하고 접속해 온라인 경기를 시작한다. "IP:포트"(예: 192.168.100.23:5055) 또는 "IP"(포트는 기본 서버의 것).
+        /// 경로와 스킴은 기본 서버(NetworkSettings.ServerUrl)를 따른다. "ws://" / "wss://" 로 시작하는 전체 주소(예: 터널 주소)는 그대로 쓴다.
+        /// 비어 있으면 기본 서버.
         /// mode: 빠른 입장, 방 만들기, 방 입장(roomId 의 방).
         /// nickname: 그 서버의 게스트 계정 닉네임(Nicknames 규칙). 계정이 없으면 이 닉네임으로 만들고, 계정 닉네임과 다르면 바꾼다.
         /// </summary>
         public void StartOnline(string address, string nickname, MatchMode mode, string roomId = null)
         {
-            // serverUrl 은 주소를 만드는 기준이라 바꾸지 않는다(바꾸면 다음 "IP:포트" 입력이 앞서 입력한 전체 주소의 스킴과 경로를 물려받는다).
-            if (!_match.TryPrepareOnline(serverUrl, OrDefaultServer(address), nickname, mode, roomId, out string error))
+            // 주소를 만드는 기준은 늘 기본 서버다(입력한 전체 주소를 기준으로 삼으면 다음 "IP:포트" 입력이 그 스킴과 경로를 물려받는다).
+            if (!_match.TryPrepareOnline(NetworkSettings.ServerUrl, OrDefaultServer(address), nickname, mode, roomId, out string error))
             {
                 ReportFailure(error);
                 return;
@@ -42,13 +40,13 @@ namespace MiniChess.Client.Bootstrap
         }
 
         /// <summary>
-        /// 서버 주소(StartOnline 과 같은 형식, 비어 있으면 serverUrl)의 방 목록을 받아 done 에 넘긴다. 실패하면 이유를 안내하고 null 을 넘긴다.
+        /// 서버 주소(StartOnline 과 같은 형식, 비어 있으면 기본 서버)의 방 목록을 받아 done 에 넘긴다. 실패하면 이유를 안내하고 null 을 넘긴다.
         /// 앞서 받던 목록은 버린다(그 done 은 불리지 않는다). 고른 방에는 StartOnline 의 방 입장으로 들어간다.
         /// </summary>
         public void FetchRoomList(string address, Action<RoomListResponse> done)
         {
             address = OrDefaultServer(address);
-            if (!ServerAddress.TryResolve(serverUrl, address, out string url))
+            if (!ServerAddress.TryResolve(NetworkSettings.ServerUrl, address, out string url))
             {
                 ReportFailure(ServerAddress.FormatErrorText(address));
                 done(null);
@@ -78,13 +76,13 @@ namespace MiniChess.Client.Bootstrap
             SceneManager.LoadScene(loginScene);
         }
 
-        /// <summary>들어갈 서버: 아이디/비밀번호로 로그인했으면 그 서버, 아니면 입력한 주소(비어 있으면 serverUrl).</summary>
+        /// <summary>들어갈 서버: 아이디/비밀번호로 로그인했으면 그 서버, 아니면 입력한 주소(비어 있으면 기본 서버 NetworkSettings.ServerUrl).</summary>
         private string OrDefaultServer(string address)
         {
             string loginServer = LoginServerUrl;
             if (loginServer != null)
                 return loginServer;
-            return string.IsNullOrWhiteSpace(address) ? serverUrl : address.Trim();
+            return string.IsNullOrWhiteSpace(address) ? NetworkSettings.ServerUrl : address.Trim();
         }
 
         /// <summary>
@@ -142,7 +140,7 @@ namespace MiniChess.Client.Bootstrap
             _match.Online.Reset();
             ClearMatchView();
             StateChanged?.Invoke();
-            _match.ConnectLobby(serverUrl);
+            _match.ConnectLobby(NetworkSettings.ServerUrl);
             // 로그인하는 동안도 연결이 있는 것으로 보인다(HasConnection). 접속 화면이 들어가는 중으로 바뀌게 알린다.
             StatusChanged?.Invoke();
         }

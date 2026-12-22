@@ -10,10 +10,10 @@ namespace MiniChess.Client.Network
     public static class ServerAddress
     {
         /// <summary>서버 주소를 입력하지 않았을 때의 안내.</summary>
-        public const string MissingText = "서버 주소를 입력하세요 (예: 192.168.100.23:5055)";
+        public static string MissingText => $"서버 주소를 입력하세요 (예: {NetworkSettings.AddressExample})";
 
         /// <summary>입력한 주소의 형식이 잘못되었을 때의 안내.</summary>
-        public static string FormatErrorText(string address) => $"주소 형식이 잘못되었습니다: {address} (예: 192.168.100.23:5055)";
+        public static string FormatErrorText(string address) => $"주소 형식이 잘못되었습니다: {address} (예: {NetworkSettings.AddressExample})";
 
         /// <summary>만든 주소가 로비 주소가 아닐 때의 안내.</summary>
         public static string InvalidUrlText(string url) => $"서버 주소가 잘못되었습니다: {url}";

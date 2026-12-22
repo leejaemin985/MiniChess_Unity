@@ -25,8 +25,6 @@ namespace MiniChess.Client.Network
     /// </summary>
     public sealed class ServerConnection : IServerConnection
     {
-        private const int ConnectTimeoutSeconds = 10;
-
         private readonly object _closeLock = new object();
         private volatile bool _isClosed;
 
@@ -75,7 +73,7 @@ namespace MiniChess.Client.Network
             var waited = Stopwatch.StartNew();
             while (WebSocketBridge_State(_id) == Connecting)
             {
-                if (waited.Elapsed.TotalSeconds >= ConnectTimeoutSeconds)
+                if (waited.Elapsed.TotalSeconds >= NetworkSettings.ConnectTimeoutSeconds)
                 {
                     Close("접속 시간 초과");
                     WebSocketBridge_Close(_id);
@@ -163,7 +161,7 @@ namespace MiniChess.Client.Network
         {
             using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(_cancel.Token))
             {
-                timeout.CancelAfter(TimeSpan.FromSeconds(ConnectTimeoutSeconds));
+                timeout.CancelAfter(TimeSpan.FromSeconds(NetworkSettings.ConnectTimeoutSeconds));
                 try
                 {
                     await _socket.ConnectAsync(uri, timeout.Token);

@@ -11,9 +11,6 @@ namespace MiniChess.Client.Network
     /// </summary>
     public sealed class RoomListClient : IDisposable
     {
-        /// <summary>이 시간(초) 안에 답이 오지 않으면 실패로 본다.</summary>
-        private const int TimeoutSeconds = 10;
-
         /// <summary>받는 중인 요청. 없으면 null.</summary>
         private UnityWebRequest _request;
 
@@ -32,7 +29,7 @@ namespace MiniChess.Client.Network
             }
 
             UnityWebRequest request = UnityWebRequest.Get(uri);
-            request.timeout = TimeoutSeconds;
+            request.timeout = NetworkSettings.HttpTimeoutSeconds;
             _request = request;
             request.SendWebRequest().completed += _ =>
             {

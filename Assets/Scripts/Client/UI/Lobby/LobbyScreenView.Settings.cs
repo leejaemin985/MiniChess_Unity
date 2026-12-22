@@ -6,7 +6,7 @@ namespace MiniChess.Client.UI
 {
     // 설정(위쪽 톱니, 개발용): 닉네임(보기만), 서버 주소, 로컬 플레이, 로컬 경기 설정.
     // 아이디/비밀번호로 로그인했으면 서버 주소는 로그인한 서버(GameSession.LoginServerUrl)를 보이기만 한다(토큰은 그 서버에서만 쓴다).
-    // 게스트면(에디터에서 경기 씬을 바로 실행) 서버 주소를 기기에 기억하고, 비워 두면 기본 서버(GameSession.DefaultServerUrl)다.
+    // 게스트면(에디터에서 경기 씬을 바로 실행) 서버 주소를 기기에 기억하고, 비워 두면 기본 서버(NetworkSettings.ServerUrl)다.
     // 웹 빌드는 페이지 주소의 ?server= 가 있으면 그것을 쓴다.
     // 대기방에서는 서버 주소와 로컬 플레이를 막는다(방에서 나가야 바꿀 수 있다). 닫으면 방 목록을 그 서버에서 다시 받는다.
     public partial class LobbyScreenView

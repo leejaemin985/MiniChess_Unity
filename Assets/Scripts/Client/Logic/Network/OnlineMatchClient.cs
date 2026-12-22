@@ -28,9 +28,6 @@ namespace MiniChess.Client.Network
     /// </summary>
     public sealed partial class OnlineMatchClient : IMatchChannel, IDisposable
     {
-        /// <summary>명령 결과를 이 시간(초) 안에 받지 못하면 기다리기를 그만두고 입력을 다시 받는다(늦게 온 결과는 무시된다).</summary>
-        private const float CommandResultTimeoutSeconds = 10f;
-
         private readonly Func<bool> _logEnabled;
         private readonly IClientLog _log;
         private readonly Func<float> _clock;
@@ -299,10 +296,10 @@ namespace MiniChess.Client.Network
         /// <summary>보낸 명령의 결과가 시간 안에 오지 않으면 기다리기를 그만두고 입력을 다시 받는다(늦게 온 결과는 무시된다).</summary>
         private void CheckResultTimeout()
         {
-            if (_pendingCommand == null || _clock() - _pendingSince <= CommandResultTimeoutSeconds)
+            if (_pendingCommand == null || _clock() - _pendingSince <= NetworkSettings.CommandResultTimeoutSeconds)
                 return;
 
-            Log($"no result for #{_pendingCommand.RequestId} in {CommandResultTimeoutSeconds}s");
+            Log($"no result for #{_pendingCommand.RequestId} in {NetworkSettings.CommandResultTimeoutSeconds}s");
             _pendingCommand = null;
             Notice?.Invoke("서버 응답이 없습니다");
             Changed?.Invoke();

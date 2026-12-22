@@ -8,8 +8,8 @@ using UnityEngine.SceneManagement;
 namespace MiniChess.Client.Bootstrap
 {
     /// <summary>
-    /// 앱의 진입점(로그인 씬 Login, 빌드 씬 목록의 맨 앞). 로그인 화면을 잇고, 아이디/비밀번호로 가입하거나 로그인하면(서버 LoginProfile.ServerUrl)
-    /// 로그인한 것을 LoginProfile 에 넘긴 뒤 경기 씬(GameSession 이 있는 Battle)을 불러와 로그인 씬과 바꾼다. 불러오는 동안 로그인 화면은 그대로 보인다.
+    /// 앱의 진입점(로그인 씬 Login, 빌드 씬 목록의 맨 앞). 로그인 화면을 잇고, 아이디/비밀번호로 가입하거나 로그인하면(기본 서버 NetworkSettings.ServerUrl.
+    /// 로비와 경기도 이 서버에 들어간다) 로그인한 것을 LoginProfile 에 넘긴 뒤 경기 씬(GameSession 이 있는 Battle)을 불러와 로그인 씬과 바꾼다. 불러오는 동안 로그인 화면은 그대로 보인다.
     /// 로그인했는데 이 계정의 경기가 진행 중이면(다른 곳에서 하던 경기, 앱을 껐다 켬) 진행 중인 경기 알림을 띄운다.
     /// 확인을 누르면 경기 씬에서 그 경기에 바로 다시 들어가고(LoginProfile.RejoinMatch), 닫기나 X 를 누르면 앱을 끈다.
     /// 경기 씬에서 로그인 만료 등으로 돌아왔으면 그 안내(LoginProfile.Notice)를 띄운다.
@@ -56,7 +56,7 @@ namespace MiniChess.Client.Bootstrap
         private void Submit(string loginId, string password, Action<string, string, string, Action<string>> send)
         {
             loginScreen.SetBusy(true);
-            send(LoginProfile.ServerUrl, loginId, password, error =>
+            send(NetworkSettings.ServerUrl, loginId, password, error =>
             {
                 if (error != null)
                 {
