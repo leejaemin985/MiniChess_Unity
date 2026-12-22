@@ -36,8 +36,10 @@ namespace MiniChess.Client.Network
                 case ConnectionErrors.LoginRequired: return AccountClient.FailureText(401, AccountErrors.LoginRequired);
                 case ConnectionErrors.LoggedInElsewhere: return AccountClient.FailureText(401, AccountErrors.LoggedInElsewhere);
                 case ConnectionErrors.RoomNotFound:
-                    // 방으로 돌아갈 때 거절되면 돌아오는 시간이 지나 자리가 비워졌거나 방이 사라진 것이다.
-                    return _returningToRoom ? "대기방이 사라졌습니다. 다시 접속하세요" : "방을 찾을 수 없습니다. 방 Id 를 확인하세요";
+                    // 방으로 돌아갈 때 거절되면 돌아오는 시간이 지나 자리가 비워졌거나 방이 사라진 것이다. 경기 다시 들어가기면 그사이 경기가 끝난 것이다.
+                    if (_returningToRoom)
+                        return "대기방이 사라졌습니다. 다시 접속하세요";
+                    return _join?.Mode == MatchMode.Rejoin ? "진행 중이던 경기가 이미 끝났습니다" : "방을 찾을 수 없습니다. 방 Id 를 확인하세요";
                 case ConnectionErrors.RoomFull: return "방이 가득 찼거나 경기 중입니다";
                 case ConnectionErrors.EntryDenied:
                     // 재접속 때 거절되면 끊긴 사이 경기가 끝나 세션이 없어진 것이다.

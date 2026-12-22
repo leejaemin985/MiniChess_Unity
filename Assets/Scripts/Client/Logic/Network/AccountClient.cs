@@ -15,6 +15,7 @@ namespace MiniChess.Client.Network
     ///   - 다시 로그인(Relogin): 서버가 토큰을 거절하면(LoginRequired) 간직한 게스트 키로 새 토큰을 받는다. 아이디/비밀번호로 로그인했으면 실패한다.
     ///   - 다른 곳에서 로그인(LoggedInElsewhere): 같은 계정이 다른 곳에서 로그인해 서버가 이 토큰을 무효로 했다. 토큰을 버리고 저절로 다시 로그인하지 않는다
     ///     (다시 로그인하면 다른 곳의 로그인을 밀어내 둘이 서로를 계속 밀어낸다). 아이디/비밀번호 로그인은 NeedsLogin 이 되고, 게스트는 다음에 접속할 때 다시 로그인한다.
+    ///   - 진행 중인 경기(RejoinTimeLeft): 로그인할 때 이 계정의 경기가 진행 중이었으면 서버가 그 경기에 다시 들어갈 수 있는 남은 시간을 알려 준다.
     /// 토큰은 받은 때부터 ExpiresInSeconds 동안 쓴다(기기 시계가 아니라 clock 으로 잰다). 비밀번호, 게스트 키, 접속 토큰은 로그에 남기지 않는다.
     /// 결과는 done(실패 안내, 성공이면 null)으로 알린다. 끝나기 전에 새로 로그인하거나 그만두면(Cancel) 앞 요청의 결과는 버린다.
     /// </summary>
@@ -36,6 +37,9 @@ namespace MiniChess.Client.Network
         /// <summary>접속 토큰과 만료 시각(_clock 기준). 로그인하지 않았으면 null.</summary>
         private string _accessToken;
         private float _expiresAt;
+
+        /// <summary>마지막 로그인 때 진행 중이던 경기에 다시 들어갈 수 있는 마감 시각(_clock 기준). 없었으면 null.</summary>
+        private float? _rejoinBy;
 
         /// <summary>요청 차례. 새로 로그인하거나 그만두면 늘어, 끝나지 않은 앞 요청의 결과를 버린다.</summary>
         private int _attempt;
@@ -61,6 +65,12 @@ namespace MiniChess.Client.Network
 
         /// <summary>로비 참가에 쓸 접속 토큰. 로그인하지 않았거나 만료됐으면 null.</summary>
         public string AccessToken => _accessToken != null && _clock() < _expiresAt ? _accessToken : null;
+
+        /// <summary>
+        /// 마지막 로그인 때 이 계정의 경기가 진행 중이었으면(다른 곳에서 하던 경기, 앱을 껐다 켬) 그 경기에 다시 들어갈 수 있는 남은 시간(초, 0 까지 줄어든다).
+        /// 없었으면 null. 그 안에 대기방 참가를 MatchMode.Rejoin 으로 하면 그 경기를 이어서 한다.
+        /// </summary>
+        public float? RejoinTimeLeft => _rejoinBy.HasValue ? Math.Max(0f, _rejoinBy.Value - _clock()) : (float?)null;
 
         /// <summary>
         /// lobbyUrl 서버에 로그인한다(차례는 클래스 설명). nickname 은 계정을 만들 때와 계정 닉네임을 맞출 때 쓴다(Nicknames 규칙).
@@ -253,18 +263,20 @@ namespace MiniChess.Client.Network
             done(error);
         }
 
-        /// <summary>로그인 답(계정과 토큰)을 받아 둔다.</summary>
+        /// <summary>로그인 답(계정, 토큰, 진행 중인 경기의 남은 시간)을 받아 둔다.</summary>
         private void Accept(LoginResponse login)
         {
             _accessToken = login.AccessToken;
             _expiresAt = _clock() + Math.Max(0, login.ExpiresInSeconds - ExpiryMarginSeconds);
+            _rejoinBy = login.RejoinSecondsLeft.HasValue ? _clock() + Math.Max(0, login.RejoinSecondsLeft.Value) : (float?)null;
             Profile = new AccountProfile { PlayerId = login.PlayerId, Nickname = login.Nickname };
         }
 
-        /// <summary>로그인한 것(토큰, 계정, 로그인 수단)을 버린다. 간직한 게스트 키는 그대로 둔다.</summary>
+        /// <summary>로그인한 것(토큰, 계정, 로그인 수단, 진행 중인 경기)을 버린다. 간직한 게스트 키는 그대로 둔다.</summary>
         private void Forget()
         {
             _accessToken = null;
+            _rejoinBy = null;
             Profile = null;
             _password = false;
         }

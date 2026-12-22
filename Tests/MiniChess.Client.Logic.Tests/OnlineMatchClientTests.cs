@@ -164,6 +164,83 @@ namespace MiniChess.Client.Tests
             Assert.Null(h.Account.AccessToken);
         }
 
+        // 경기 중에 다른 곳에서 로그인하면 경기는 그쪽이 이어받으므로 재접속도 방 복귀도 하지 않고, 토큰을 버린 채 닫혔다고 알린다.
+        [Fact]
+        public void SignedOutOfTheMatchByALoginElsewhere_NeitherReconnectsNorReturnsToTheRoom()
+        {
+            var h = new OnlineHarness();
+            h.StartMatch();
+            int connections = h.Connections.Count;
+
+            h.Last.Receive(new ErrorMessage { Code = ConnectionErrors.LoggedInElsewhere });
+            h.Tick();
+            h.Last.Close();
+            h.Tick();
+            h.Advance(5f);
+
+            Assert.Equal(connections, h.Connections.Count);
+            Assert.False(h.Client.IsReconnecting);
+            Assert.False(h.Client.HasConnection);
+            Assert.Equal("다른 곳에서 로그인되어 접속이 끊겼습니다", Assert.Single(h.ClosedNotices));
+            Assert.Null(h.Account.AccessToken);
+        }
+
+        // 경기 다시 들어가기: 참가 메시지는 방 없이 Rejoin 이고, 서버가 방 상태와 경기 배정을 이어서 보내면 인게임 연결로 옮겨 가 그때의 상태로 시작한다.
+        // 경기가 끝나면 받은 방 토큰으로 그 방에 돌아간다.
+        [Fact]
+        public void Rejoin_EntersTheMatchInProgress_AndReturnsToItsRoomAfterwards()
+        {
+            var h = new OnlineHarness();
+            h.LogIn();
+            h.Client.Connect(OnlineHarness.LobbyUrl, MatchMode.Rejoin);
+            var join = Assert.IsType<JoinMatchMessage>(Assert.Single(h.Last.Sent));
+            Assert.Equal((MatchMode.Rejoin, null, null, h.Account.AccessToken), (join.Mode, join.RoomId, join.RoomToken, join.AccessToken));
+
+            h.Last.Receive(new RoomStateMessage
+            {
+                RoomId = OnlineHarness.RoomId, RoomToken = OnlineHarness.RoomToken, YourIndex = 0,
+                Members = new List<RoomMember>
+                {
+                    new RoomMember { Nickname = "테스터", PlayerId = "P1", InRoom = true },
+                    new RoomMember { Nickname = "상대", PlayerId = "P2", InRoom = false },
+                },
+            });
+            h.Last.Receive(new GameAssignedMessage { SessionId = OnlineHarness.SessionId, SessionToken = "new-seat-token" });
+            h.Tick();
+
+            Assert.Equal(new Uri(OnlineHarness.GameUrl), h.Last.Uri);
+            Assert.Equal("new-seat-token", Assert.IsType<EnterGameMessage>(Assert.Single(h.Last.Sent)).SessionToken);
+            h.Last.Receive(h.Started());
+            h.Tick();
+            Assert.Equal(Team.Player1, Assert.Single(h.Starts).Team);
+
+            h.Last.Receive(h.Update(h.Server.Abort()));
+            h.Tick();
+            h.Last.Close();
+            h.Tick();
+
+            var back = Assert.IsType<JoinMatchMessage>(Assert.Single(h.Last.Sent));
+            Assert.Equal((MatchMode.ReturnToRoom, OnlineHarness.RoomId, OnlineHarness.RoomToken), (back.Mode, back.RoomId, back.RoomToken));
+        }
+
+        // 경기 다시 들어가기가 거절되면(그사이 경기가 끝남) 끝났다고 알리고 닫는다.
+        [Fact]
+        public void Rejoin_AfterTheMatchEnded_SaysItIsOver()
+        {
+            var h = new OnlineHarness();
+            h.LogIn();
+            h.Client.Connect(OnlineHarness.LobbyUrl, MatchMode.Rejoin);
+
+            h.Last.Receive(new ErrorMessage { Code = ConnectionErrors.RoomNotFound });
+            h.Tick();
+            h.Last.Close();
+            h.Tick();
+
+            Assert.Equal("진행 중이던 경기가 이미 끝났습니다", Assert.Single(h.ClosedNotices));
+            Assert.False(h.Client.HasConnection);
+            Assert.NotNull(h.Account.AccessToken);
+        }
+
         [Fact]
         public void Command_WaitsForOneResultAtATime_AndGivesUpAfterTimeout()
         {

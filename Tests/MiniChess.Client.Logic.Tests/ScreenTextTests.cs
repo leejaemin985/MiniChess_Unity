@@ -49,6 +49,16 @@ namespace MiniChess.Client.Tests
             Assert.Equal("1/2", LobbyText.MemberCount(room));
         }
 
+        // 진행 중인 경기 알림: 남은 시간은 초 단위로 올려 보이고, 다 되면 시간이 지났다고 한다.
+        [Theory]
+        [InlineData(17.2f, "18초 안에 들어가지 않으면 패배합니다")]
+        [InlineData(1f, "1초 안에 들어가지 않으면 패배합니다")]
+        [InlineData(0f, "들어갈 수 있는 시간이 지났습니다")]
+        public void MatchInProgress_CountsDownTheSecondsLeft(float secondsLeft, string expected)
+        {
+            Assert.Equal(expected, LobbyText.MatchInProgressBody(secondsLeft));
+        }
+
         [Theory]
         [InlineData(false, false, "둘 다 준비하면 경기를 시작해요")]
         [InlineData(true, false, "준비하면 경기를 시작해요")]

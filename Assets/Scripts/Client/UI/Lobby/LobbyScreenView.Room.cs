@@ -30,6 +30,7 @@ namespace MiniChess.Client.UI
                 roomCount.text = string.Empty;
                 roomStatus.text = _session.IsEnteringGame ? "경기에 입장하는 중..."
                     : _session.OnlineMatchMode == MatchMode.CreateRoom ? "방을 만드는 중..."
+                    : _session.OnlineMatchMode == MatchMode.Rejoin ? "진행 중인 경기에 다시 들어가는 중..."
                     : "방에 들어가는 중...";
                 return;
             }

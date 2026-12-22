@@ -31,6 +31,9 @@ namespace MiniChess.Client.Tests.Support
         /// <summary>로그인으로 주는 토큰의 남은 시간(초).</summary>
         public int ExpiresInSeconds { get; set; } = 86400;
 
+        /// <summary>로그인의 답에 싣는 진행 중인 경기의 남은 시간(초). null 이면 진행 중인 경기가 없다.</summary>
+        public int? RejoinSecondsLeft { get; set; }
+
         /// <summary>만든 계정 수(게스트와 아이디 계정).</summary>
         public int AccountCount => _accounts.Count;
 
@@ -153,7 +156,10 @@ namespace MiniChess.Client.Tests.Support
             string accessToken = $"access-token-{_issued}";
             _tokens[accessToken] = guestKey;
             AccountProfile account = _accounts[guestKey];
-            return new LoginResponse { PlayerId = account.PlayerId, Nickname = account.Nickname, AccessToken = accessToken, ExpiresInSeconds = ExpiresInSeconds };
+            return new LoginResponse
+            {
+                PlayerId = account.PlayerId, Nickname = account.Nickname, AccessToken = accessToken, ExpiresInSeconds = ExpiresInSeconds, RejoinSecondsLeft = RejoinSecondsLeft,
+            };
         }
 
         private static (int, string) Ok(object body) => (200, ProtocolJson.EncodeBody(body));

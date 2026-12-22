@@ -173,6 +173,25 @@ namespace MiniChess.Client.Tests
             Assert.Equal(new[] { "POST /" + ProtocolInfo.PasswordSignUpPath, "PUT /" + ProtocolInfo.NicknamePath }, Calls());
         }
 
+        // 로그인할 때 이 계정의 경기가 진행 중이었으면 다시 들어갈 수 있는 남은 시간을 받아 시계로 줄여 간다(0 에서 멈춘다). 없었으면 null 이다.
+        [Fact]
+        public void LogIn_WithAMatchInProgress_CountsDownTheTimeLeftToRejoin()
+        {
+            SignUp(Create(), "hong12", "secret pass");
+            AccountClient account = Create();
+            Assert.Null(LogIn(account, "hong12", "secret pass"));
+            Assert.Null(account.RejoinTimeLeft);
+
+            _server.RejoinSecondsLeft = 18;
+            Assert.Null(LogIn(account, "hong12", "secret pass"));
+
+            Assert.Equal(18f, account.RejoinTimeLeft);
+            _now += 5f;
+            Assert.Equal(13f, account.RejoinTimeLeft);
+            _now += 20f;
+            Assert.Equal(0f, account.RejoinTimeLeft);
+        }
+
         // 게스트로 로그인했으면 넘길 아이디 로그인이 없고(Session 이 null), 다시 로그인을 요구하지도 않는다(게스트 키로 다시 로그인한다).
         [Fact]
         public void Session_IsNullForGuests()

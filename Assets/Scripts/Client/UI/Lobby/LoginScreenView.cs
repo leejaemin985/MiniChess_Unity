@@ -15,6 +15,7 @@ namespace MiniChess.Client.UI
     /// 답을 기다리는 동안은 SetBusy 로 막고, 실패 안내는 ShowMessage 로 띄운다.
     ///   - 회원가입을 누르면 로고는 그대로 두고 입력 묶음만 회원가입으로 바뀐다(부분 파일 LoginScreenView.SignUp).
     ///   - 비밀번호 찾기는 준비 중 안내만 띄운다.
+    ///   - 진행 중인 경기 알림 창(MatchInProgress)이 화면 위에 숨어 있다. 띄우고 답을 받는 것은 LoginEntry 가 한다.
     /// </summary>
     public partial class LoginScreenView : MonoBehaviour
     {
@@ -55,6 +56,10 @@ namespace MiniChess.Client.UI
         [Tooltip("회원가입 입력 아래의 안내 문구(실패, 준비 중).")]
         [SerializeField] private TextMeshProUGUI signUpNotice;
 
+        [Header("Match In Progress")]
+        [Tooltip("로그인했는데 이 계정의 경기가 진행 중이면 띄우는 알림 창(화면 맨 위).")]
+        [SerializeField] private MatchInProgressPopupView matchInProgressPopup;
+
         private bool _busy;
         private TextMeshProUGUI _shownNotice;
         private float _noticeUntil = -1f;
@@ -64,6 +69,9 @@ namespace MiniChess.Client.UI
 
         /// <summary>가입을 눌렀고 아이디, 비밀번호, 비밀번호 확인이 규칙에 맞다. 다듬은 아이디와 비밀번호를 넘긴다.</summary>
         public event Action<string, string> SignUpRequested;
+
+        /// <summary>진행 중인 경기 알림 창. Bind 가 숨겨 둔다.</summary>
+        public MatchInProgressPopupView MatchInProgress => matchInProgressPopup;
 
         public void Bind()
         {
@@ -79,6 +87,7 @@ namespace MiniChess.Client.UI
             SetNoticeAlpha(notice, 0f);
 
             BindSignUp();
+            matchInProgressPopup.Bind();
         }
 
         /// <summary>답을 기다리는 동안 입력과 버튼을 막는다(회원가입 전환과 뒤로 가기도 막는다).</summary>

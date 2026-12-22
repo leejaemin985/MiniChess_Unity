@@ -234,6 +234,7 @@ namespace MiniChess.Client.Bootstrap
 
             // 경기는 시작 화면의 접속 패널에서 방식을 고르면 시작한다(StartOnline / StartLocal).
             StatusChanged?.Invoke();
+            RejoinIfAsked();
         }
 
         /// <summary>서버 없이 이 화면에서 경기를 시작한다(봇/한 화면 교대).</summary>

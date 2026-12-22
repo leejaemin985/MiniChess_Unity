@@ -16,13 +16,18 @@ namespace MiniChess.Client.Network
         /// <summary>이번 참가에서 이미 다시 로그인했는지. 대기방에 들어가면(방 상태를 받으면) 풀린다. 다시 로그인해도 거절되면 그만둔다.</summary>
         private bool _reloggedIn;
 
-        /// <summary>인게임 연결이 닫혔을 때(다시 들어갈 수 없으면) 대기방으로 돌아갈지: 경기에 들어갔고, 방 토큰이 있고, 서버 점검이 아니다.</summary>
-        private bool CanReturnToRoom => _entry != null && _roomToken != null && _lastErrorCode != ConnectionErrors.Maintenance;
+        /// <summary>
+        /// 인게임 연결이 닫혔을 때(다시 들어갈 수 없으면) 대기방으로 돌아갈지: 경기에 들어갔고, 방 토큰이 있고, 서버 점검이 아니고,
+        /// 다른 곳의 로그인에 경기를 넘겨준 것(LoggedInElsewhere)이 아니다.
+        /// </summary>
+        private bool CanReturnToRoom => _entry != null && _roomToken != null
+            && _lastErrorCode != ConnectionErrors.Maintenance && _lastErrorCode != ConnectionErrors.LoggedInElsewhere;
 
         /// <summary>
         /// serverUrl(로비 주소)로 접속해 mode 대로 대기방에 들어간다. 이전 연결은 버린다. 참가 메시지에 계정의 접속 토큰을 싣는다(로그인은 먼저 해 둔다).
         /// 방에 들어가면 서버가 방 상태를 보내 Room 이 정해진다. 방 입장이면 roomId 의 방에 들어간다(없거나 찬 방이면 서버가 거절하고 닫는다).
         /// 두 사람이 모두 준비(SetReady)하면 서버가 경기를 배정하고(GameAssignedMessage) 로비 연결을 닫으며, 이 클라이언트는 인게임 연결로 옮겨 간다(EnterGame).
+        /// 경기 다시 들어가기(MatchMode.Rejoin)면 방 상태에 이어 바로 경기 배정이 온다. 진행 중인 경기가 없으면 서버가 거절하고 닫는다(RoomNotFound).
         /// </summary>
         public void Connect(string serverUrl, MatchMode mode, string roomId = null)
         {
@@ -37,7 +42,7 @@ namespace MiniChess.Client.Network
             _reloggedIn = false;
             Notice?.Invoke("서버에 접속하는 중...");
             _join = JoinMessage(mode, roomId, null);
-            Open(uri, _join, mode == MatchMode.CreateRoom ? "방을 만드는 중..." : "방에 들어가는 중...");
+            Open(uri, _join, mode == MatchMode.CreateRoom ? "방을 만드는 중..." : mode == MatchMode.Rejoin ? "진행 중인 경기에 다시 들어가는 중..." : "방에 들어가는 중...");
         }
 
         /// <summary>로비 연결의 첫 메시지(대기방 참가). 지금 접속 토큰을 싣고, 방 복귀면 방 Id 와 내 방 토큰을 싣는다.</summary>

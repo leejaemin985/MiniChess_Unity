@@ -12,6 +12,7 @@ namespace MiniChess.Client.Bootstrap
 {
     // 온라인: 로비의 서버 주소와 닉네임으로 로그인해 대기방에 들어가기, 방 목록, 준비, 방으로 돌아가기, 경기 시작과 연결 끊김 알림, 로그인 씬으로 돌아가기.
     // 로그인 씬에서 아이디/비밀번호로 로그인했으면 그 서버(LoginServerUrl)에만 들어가고, 그 로그인이 끝나면(NeedsLogin) 로그인 씬으로 돌려보낸다.
+    // 로그인 씬의 진행 중인 경기 알림에서 확인을 눌렀으면 시작하자마자 그 경기에 다시 들어간다(RejoinIfAsked).
     public partial class GameSession
     {
         /// <summary>서버 주소를 비워 두면 쓰는 기본 서버 주소(인스펙터의 serverUrl).</summary>
@@ -99,6 +100,19 @@ namespace MiniChess.Client.Bootstrap
             return true;
         }
 
+        /// <summary>
+        /// 로그인 씬의 진행 중인 경기 알림에서 확인을 눌렀으면(LoginProfile.RejoinMatch) 로그인한 서버의 그 경기에 다시 들어간다(MatchMode.Rejoin). 한 번만 한다.
+        /// 그사이 경기가 끝났으면 서버가 거절하고, 그 안내와 함께 로비(방 목록)가 보인다.
+        /// </summary>
+        private void RejoinIfAsked()
+        {
+            if (!LoginProfile.RejoinMatch)
+                return;
+
+            LoginProfile.RejoinMatch = false;
+            StartOnline(null, LoginProfile.Nickname, MatchMode.Rejoin);
+        }
+
         /// <summary>대기방에서 나가(또는 로그인이나 들어가기를 그만두고) 접속 화면으로 돌아간다. 연결을 끊으면 서버가 그 자리를 비운다.</summary>
         public void CancelOnline()
         {
@@ -165,7 +179,7 @@ namespace MiniChess.Client.Bootstrap
 
         /// <summary>
         /// 서버 연결이 끊겼다. 경기가 끝나 닫힌 것이면 안내(message) 없이 화면만 갱신한다.
-        /// 아이디/비밀번호 로그인이 끝나서 닫혔으면(대기방 참가가 LoginRequired 로 거절됨, 다른 곳에서 로그인해 LoggedInElsewhere) 로그인 씬으로 돌아간다.
+        /// 아이디/비밀번호 로그인이 끝나서 닫혔으면(대기방 참가가 LoginRequired 로 거절됨, 다른 곳에서 로그인해 대기방이나 경기에서 LoggedInElsewhere) 로그인 씬으로 돌아간다.
         /// </summary>
         private void OnOnlineClosed(string message)
         {

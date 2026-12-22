@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using MiniChess.Protocol;
@@ -94,6 +95,16 @@ namespace MiniChess.Client.UI
             if (me.Ready)
                 return "상대의 준비를 기다리고 있어요";
             return other.Ready ? "준비하면 경기를 시작해요" : "둘 다 준비하면 경기를 시작해요";
+        }
+
+        /// <summary>로그인 직후 진행 중인 경기 알림 창의 제목.</summary>
+        public const string MatchInProgressTitle = "진행 중인 경기가 있습니다";
+
+        /// <summary>진행 중인 경기 알림 창의 본문: 다시 들어갈 수 있는 남은 시간(초, 올림). 다 됐으면 시간이 지났다는 안내.</summary>
+        public static string MatchInProgressBody(float secondsLeft)
+        {
+            int seconds = (int)Math.Ceiling(secondsLeft);
+            return seconds > 0 ? $"{seconds}초 안에 들어가지 않으면 패배합니다" : "들어갈 수 있는 시간이 지났습니다";
         }
 
         private static RoomMember Member(RoomStateMessage room, int seat)
