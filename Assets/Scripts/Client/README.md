@@ -11,14 +11,14 @@
 | 경로 | 내용 |
 |---|---|
 | `Assets/Scripts/Client/` | 런타임 코드(`MiniChess.Client.asmdef`). 이 문서의 대부분 |
-| `Assets/Scripts/Client/Logic/` | Unity 를 모르는 클라이언트 로직(`MiniChess.Client.Logic.asmdef`, Unity 참조 금지): 경기 진행(진행 창구, 명령, 조작 팀, 대기방 상태), 온라인 연결과 서버 주소, 계정 로그인(게스트), 전투 선택과 배치(클릭 판단과 하이라이트), 화면 문구(실패, 팀, 대기방, 점령), 연출이 읽는 이벤트 해석(스킬 이벤트 묶기, 이동 경로), 표시 데이터가 쓰는 코어 Id 목록. `MiniChess.Client` 가 참조하고, `Tests/` 에서 Unity 없이 테스트한다 |
+| `Assets/Scripts/Client/Logic/` | Unity 를 모르는 클라이언트 로직(`MiniChess.Client.Logic.asmdef`, Unity 참조 금지): 경기 진행(진행 창구, 명령, 조작 팀, 대기방 상태), 온라인 연결과 서버 주소, 계정 로그인(아이디/비밀번호, 게스트), 전투 선택과 배치(클릭 판단과 하이라이트), 화면 문구(실패, 팀, 대기방, 점령), 연출이 읽는 이벤트 해석(스킬 이벤트 묶기, 이동 경로), 표시 데이터가 쓰는 코어 Id 목록. `MiniChess.Client` 가 참조하고, `Tests/` 에서 Unity 없이 테스트한다 |
 | `Assets/Scripts/Client/Editor/` | 에디터 메뉴와 도구(`MiniChess.Client.Editor.asmdef`): 캐릭터와 상태 표시 데이터 만들기, 몸체 프리팹, 맵 메시와 텍스처 굽기, WebGL 빌드 |
 | `Assets/Scripts/Bot/` | 로컬 대전 봇(`MiniChess.Bot`). Core 만 참조하고, `Players/BotDriver` 가 부른다 |
 | `Tests/` | .NET 테스트. `MiniChess.Client.Logic`, `MiniChess.Bot` 이 Logic 폴더와 봇 소스를 Unity 와 같은 조건(netstandard2.1, C# 9)으로 컴파일하고, `*.Tests` 가 테스트한다 |
 | `.github/workflows/ci.yml` | main 에 push 하면 클라이언트 로직과 봇을 빌드(경고도 실패)하고 테스트한다. 표시 데이터(카탈로그, 캐릭터와 상태 표시 에셋)가 가리키는 코어 Id 와 3장의 폴더·참조 규칙(`ClientStructureTests`)도 확인한다. Unity 가 필요한 나머지 클라이언트 코드의 컴파일은 확인하지 못한다(개인용 Unity 라이선스는 CI 에서 활성화가 불안정하다). 그것은 push 전 hook 이 이 PC 에서 확인한다 |
 | `.githooks/pre-push` | push 전 확인: 클라이언트 컴파일(Unity 가 만든 csproj, 에디터 어셈블리 포함)과 CI 와 같은 로직·봇 빌드·테스트. 저장소를 받은 뒤 한 번 `git config core.hooksPath .githooks` 로 켠다 |
 | `Assets/Scenes/Login.unity` | 시작 씬(빌드 씬 목록의 맨 앞). 로그인 화면과 `LoginEntry` 만 있고, 로그인하면 경기 씬으로 바꾼다 |
-| `Assets/Scenes/Battle.unity` | 경기 씬. `GameSession` 하나가 나머지를 만든다. 에디터에서 이 씬으로 바로 플레이하면 로그인을 건너뛰고 마지막 로그인 아이디를 닉네임으로 쓴다 |
+| `Assets/Scenes/Battle.unity` | 경기 씬. `GameSession` 하나가 나머지를 만든다. 에디터에서 이 씬으로 바로 플레이하면 로그인을 건너뛰고 마지막 닉네임의 게스트 계정으로 들어간다 |
 | `Assets/Scenes/RuinsMap.unity` | 맵 씬(판, 섬, 석조물, 하늘, 조명). `MapLoader` 가 additive 로 불러온다. `Scenes/Test/` 는 시험용 |
 | `Assets/Resources/` | 표시 데이터 카탈로그(캐릭터, 스킬 이펙트, 칸 효과, 상태, 스킬 설명), `GameOptions`, UI 프리팹, 토큰 프리팹, 한글 폰트. 카탈로그와 전투 프리팹은 `GameContent` 만 불러온다(3장 9번) |
 | `Assets/Art/` | 모델, 애니메이션(`Animations/AC_Unit` 과 캐릭터별 오버라이드), 이펙트(`Effects/{이름}/`), 환경, UI(`UI/Brand` 게임 문양과 워드마크, `UI/Icons`, `UI/Login` 로그인 화면 프리팹, `UI/Lobby` 로비의 맵 그림(시안에서 자른 임시)과 그라데이션, `UI/Reference` 디자인 시안). 로비 프리팹은 HUD 가 불러오므로 `Resources/UI` 에 있다 |
@@ -62,9 +62,9 @@
 
 | 폴더 | 책임 | 먼저 볼 타입 |
 |---|---|---|
-| `Bootstrap/`, `Logic/Bootstrap/` | 앱과 경기의 진입점. 로그인 씬에서 로그인 화면을 잇고 로그인하면 아이디를 기억한 뒤(`LoginProfile`: 지금은 온라인 닉네임) 경기 씬을 불러오며(`LoginEntry`), 경기 진행과 조작을 잇고(`GameSession`: 인스펙터 설정, 경기 화면을 열고 결과를 반영하는 때, 선택·배치·HUD·봇, 앱 생명주기), 경기 화면의 뷰를 만들어 잇고(`BattleScreen`: 맵, 판·유닛·이펙트 뷰, 연출, 카메라, 판 입력), 게임 내용 자원을 불러 넘기고(`GameContent`: 로비, 전투), 경기 방식(로컬, 온라인)을 시작하고 명령을 보낸다. 진행 창구 고르기, 명령 만들기(봇 행동 포함), 보이는 경기와 경기 번호, 조작 팀과 화면을 볼 팀, 배치 순서, 대기방 상태는 Logic(`MatchSession`) | `GameSession`, `BattleScreen`, `GameContent`, `MatchSession` |
+| `Bootstrap/`, `Logic/Bootstrap/` | 앱과 경기의 진입점. 로그인 씬에서 로그인 화면을 잇고 아이디/비밀번호로 로그인하면 로그인한 것과 닉네임을 넘긴 뒤(`LoginProfile`) 경기 씬을 불러오며(`LoginEntry`), 경기 진행과 조작을 잇고(`GameSession`: 인스펙터 설정, 경기 화면을 열고 결과를 반영하는 때, 선택·배치·HUD·봇, 앱 생명주기), 경기 화면의 뷰를 만들어 잇고(`BattleScreen`: 맵, 판·유닛·이펙트 뷰, 연출, 카메라, 판 입력), 게임 내용 자원을 불러 넘기고(`GameContent`: 로비, 전투), 경기 방식(로컬, 온라인)을 시작하고 명령을 보낸다. 진행 창구 고르기, 명령 만들기(봇 행동 포함), 보이는 경기와 경기 번호, 조작 팀과 화면을 볼 팀, 배치 순서, 대기방 상태는 Logic(`MatchSession`) | `GameSession`, `BattleScreen`, `GameContent`, `MatchSession` |
 | `Logic/Channels/` | 경기를 진행하는 쪽의 공통 창구. 로컬은 실제 경기(`Authority`)를 바로 실행한다 | `IMatchChannel`, `LocalMatchHost` |
-| `Logic/Network/`, `Network/` | 서버 연결, 대기방, 재접속, 상태 차이 적용, 서버 주소와 닉네임 검사, 계정 로그인(게스트 계정 만들기, 게스트 키로 로그인, 닉네임 맞추기, 접속 토큰)은 Logic. Unity 쪽은 HTTP 요청(UnityWebRequest), 게스트 키 저장(PlayerPrefs, 서버마다), 방 목록 | `OnlineMatchClient`, `AccountClient`, `IServerConnection`, `ServerConnection`, `ServerAddress`, `UnityHttpTransport`, `RoomListClient` |
+| `Logic/Network/`, `Network/` | 서버 연결, 대기방, 재접속, 상태 차이 적용, 서버 주소와 닉네임 검사, 계정 로그인(아이디/비밀번호 가입과 로그인, 다른 씬으로 넘기기, 게스트 계정 만들기, 게스트 키로 로그인, 닉네임 맞추기, 접속 토큰)과 아이디/비밀번호 입력 검사(`LoginInput`)는 Logic. Unity 쪽은 HTTP 요청(UnityWebRequest), 게스트 키 저장(PlayerPrefs, 서버마다), 방 목록 | `OnlineMatchClient`, `AccountClient`, `IServerConnection`, `ServerConnection`, `ServerAddress`, `UnityHttpTransport`, `RoomListClient` |
 | `Interaction/`, `Logic/Interaction/` | 입력: 칸 선택, 후보 고르기와 확정, 배치와 배치 미리보기, 카메라 조작. 전투 선택과 배치(편성, 확정 전 배치)의 판단과 칠할 칸은 Logic(`BattleSelection`, `PlacementDraft`, 경기 쪽은 `ISelectionHost`, `IPlacementHost`), Unity 쪽은 입력 연결과 그리기(`SelectionController`, `PlacementController`) | `BattleSelection`, `PlacementDraft`, `SelectionController`, `PlacementController`, `BoardInput`, `BoardCameraInput` |
 | `Players/` | 봇 팀 조작 | `BotDriver` |
 | `UI/`, `Logic/UI/` | `Hud/`(전투 중 HUD, 유닛 정보 패널, 상단 바), `Setup/`(캐릭터 선택, 배치 패널), `Lobby/`(로그인 화면, 로비: 방 목록·대기방·개발용 설정, 로컬 설정), `Widgets/`(UI 부품, 팔레트). 화면 문구(실패, 팀 이름, 로비, 점령)와 방 목록 거르기는 Logic | `HudView`, `UnitInfoPanel`, `LobbyScreenView`, `LoginScreenView`, `FailReasonText`, `LobbyText` |
@@ -79,9 +79,9 @@
 ## 4. 처리 흐름
 
 ### 시작
-앱은 로그인 씬(`Login`)에서 시작한다. `LoginEntry` 가 로그인 화면(`LoginScreenView`, 경기 쪽을 모르고 로그인하면 `LoggedIn` 만 알린다)을 잇고, 로그인하면 경기 씬(`Battle`)을 불러와 로그인 씬과 바꾼다. 아이디 로그인은 서버에 아직 없어 입력을 검사하지 않는다(온라인 계정은 접속할 때 게스트로 만든다). 회원가입(아이디, 비밀번호, 비밀번호 확인)은 로고는 그대로 두고 입력 묶음만 바뀌며, 가입은 아직 준비 중 안내만 띄운다.
+앱은 로그인 씬(`Login`)에서 시작한다. `LoginEntry` 가 로그인 화면(`LoginScreenView`)을 잇는다. 화면은 서버를 모르고, 입력이 규칙(`LoginInput`)에 맞으면 `LogInRequested`, `SignUpRequested` 만 알린다. `LoginEntry` 가 그 서버(`LoginProfile.ServerUrl`, 지금은 코드에 정한 주소)에 아이디/비밀번호로 로그인하거나 가입하고(`AccountClient`, 답을 기다리는 동안 화면을 막고 실패하면 안내를 띄운다), 로그인한 것(`AccountSession`)과 닉네임을 `LoginProfile` 에 넘긴 뒤 경기 씬(`Battle`)을 불러와 로그인 씬과 바꾼다. 회원가입(아이디, 비밀번호, 비밀번호 확인)은 로고는 그대로 두고 입력 묶음만 바뀐다. 로그인은 기기에 기억하지 않는다(앱을 켤 때마다 로그인한다).
 경기 씬에서는 `GameSession` 이 `Awake` 에서 로비 자원을 불러오고(`GameContent.Load`) 경기 화면(`BattleScreen`, 그 아래 판·유닛·이펙트 뷰와 연출, 카메라)과 조작(선택, 배치, HUD, 봇)을 만들어(인스펙터 참조가 비어 있으면 자식으로 만든다) `Start` 에서 서로 잇는다. 맵 씬은 시작 화면에서부터 미리 불러 둔다.
-그 위를 로비(`LobbyScreenView`)가 덮는다. 방 목록에서 방 만들기, 빠른 입장, 방 입장을 고르면 온라인(`StartOnline`)으로, 위쪽 톱니의 개발용 설정(서버 주소, 로컬 플레이)에서 로컬 플레이를 고르면 로컬(`StartLocal`)로 경기를 만든다. 서버 주소를 비워 두면 `GameSession` 인스펙터의 기본 주소를 쓴다. 로비의 뒤로 가기는 방에서 나가거나(대기방) 로그인 씬으로 돌아간다(방 목록). `BeginGame` 은 맵 씬의 칸이 코어 보드와 맞는지 보고(`MapSceneSettings.Validate`) 전투 자원을 준비한 뒤(`GameContent.PrepareBattle`) 경기 화면을 연다(`BattleScreen.Open`: 뷰를 지으며 전투 자원을 넘긴다).
+그 위를 로비(`LobbyScreenView`)가 덮는다. 방 목록에서 방 만들기, 빠른 입장, 방 입장을 고르면 온라인(`StartOnline`)으로, 위쪽 톱니의 개발용 설정(서버 주소, 로컬 플레이)에서 로컬 플레이를 고르면 로컬(`StartLocal`)로 경기를 만든다. 아이디로 로그인했으면 서버는 로그인한 서버(`GameSession.LoginServerUrl`)이고 설정의 서버 주소는 보이기만 한다. 게스트(에디터에서 경기 씬을 바로 실행)면 설정의 서버 주소를 쓰고, 비워 두면 `GameSession` 인스펙터의 기본 주소를 쓴다. 로비의 뒤로 가기는 방에서 나가거나(대기방) 로그아웃하고 로그인 씬으로 돌아간다(방 목록). `BeginGame` 은 맵 씬의 칸이 코어 보드와 맞는지 보고(`MapSceneSettings.Validate`) 전투 자원을 준비한 뒤(`GameContent.PrepareBattle`) 경기 화면을 연다(`BattleScreen.Open`: 뷰를 지으며 전투 자원을 넘긴다).
 
 ### 명령 하나
 1. `BattleSelection`(입력은 `SelectionController` 가 넘기고, 칠할 칸도 그것이 보드에 그린다): 클릭 → 후보 → 확정 → `GameSession.TryMove` / `TryAttack` / `TryUseSkill` 등
@@ -102,8 +102,11 @@
 ### 온라인
 `OnlineMatchClient` 가 연결과 메시지를 맡는다(받은 메시지는 메인 스레드 `Tick` 에서 처리한다).
 로비 방 목록(빠른 입장, 방 만들기, 방 입장) → 로그인 → 대기방 → 두 사람이 준비 → 인게임 연결 → 받은 스냅샷으로 경기 복원. 서버에 방 제목, 방장 닉네임, 잠금, 맵 선택, 채팅이 아직 없어 로비는 방 Id 를 제목으로 쓰고 모든 방이 같은 맵이다.
-- 로그인(`AccountClient`, 로비에서 방에 들어갈 때 `MatchSession.ConnectLobby`): 그 서버용으로 간직한 게스트 키로 로그인하고, 키가 없거나 서버가 모르는 키면 로그인 아이디(`LoginProfile`)를 닉네임으로 게스트 계정을 만든다. 계정 닉네임이 그와 다르면 바꾼다. 받은 접속 토큰은 만료 전까지 다시 쓴다.
-- 대기방 참가(방 복귀 포함)에 접속 토큰을 싣는다. 서버가 거절하면(`LoginRequired`) 한 번 다시 로그인해 같은 참가를 다시 한다. 인게임 연결은 좌석 토큰을 쓴다.
+- 로그인(`AccountClient`, 로비에서 방에 들어갈 때 `MatchSession.ConnectLobby`):
+  - 아이디/비밀번호: 로그인 씬에서 로그인한 것을 경기 씬의 `AccountClient` 가 이어받고(`Resume`), 그 서버의 받은 토큰만 쓴다. 비밀번호는 간직하지 않으므로 토큰이 만료되거나 서버가 거절하면(`NeedsLogin`) 게스트로 넘어가지 않고 안내(`LoginProfile.Notice`)를 들고 로그인 씬으로 돌아간다.
+  - 게스트(에디터에서 경기 씬을 바로 실행했을 때만): 그 서버용으로 간직한 게스트 키로 로그인하고, 키가 없거나 서버가 모르는 키면 마지막 닉네임(`LoginProfile`)으로 게스트 계정을 만든다.
+  - 계정 닉네임이 로비의 닉네임과 다르면 바꾼다. 받은 접속 토큰은 만료 전까지 다시 쓴다.
+- 대기방 참가(방 복귀 포함)에 접속 토큰을 싣는다. 서버가 거절하면(`LoginRequired`) 게스트는 한 번 다시 로그인해 같은 참가를 다시 하고, 아이디 계정은 로그인 씬으로 돌아간다. 인게임 연결은 좌석 토큰을 쓴다.
 - 게스트 키는 서버(host:port)마다 따로 간직한다. 다른 서버에 붙어도 원래 서버의 키를 덮어쓰지 않게 하려는 것이다. 같은 PC 의 클라이언트는 PlayerPrefs 를 같이 써서 같은 계정이 된다.
 상태 갱신은 차이로 받아 적용하고, 해시가 다르면 전체 상태를 다시 요청한다. 연결이 끊기면 같은 좌석으로 자동 재접속하고, 경기가 끝나면 같은 대기방으로 돌아간다.
 오류와 거부는 코드로 오고 문구는 클라이언트가 정한다(`OnlineMatchClient.ErrorText`, `FailReasonText`). 메시지 규칙은 Core README 4장(온라인), 서버 쪽은 `../MiniChess_server` README.
