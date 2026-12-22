@@ -105,15 +105,26 @@ namespace MiniChess.Client.Presentation
         ///     손을 놓는 순간에 쏘는 투사체(정화, 압축열탄)는 클립의 Hit 시간을 넘겨 그때 발사한다(이펙트가 따로 프레임을 맞추지 않는다).
         ///   - 범위 가운데로 던지는 투사체(독가스 약병)는 Hit 이벤트(손을 놓는 순간)에 던지고, Hit 시간 + 떨어지기까지 걸리는 시간.
         ///   - 연속 베기는 모션과 함께 대상 위들을 거쳐 착지 칸으로 순간이동하는 연출을 시작하고, 착지 시간(PlayChainStrikeTravel).
+        ///   - 자리 교정은 가시가 솟아 대상에 닿을 때까지 기다린다. 막힘이나 처치로 이동이 없어도 같다.
         /// </summary>
         private float? StartSkillEarly(Playback playback, SkillUsedEvent used)
         {
-            UnitAction action = GetSkillAction(playback.Casts[used]);
+            SkillCastGroup cast = playback.Casts[used];
+            UnitAction action = GetSkillAction(cast);
             float? hitTime = _units.GetHitTime(used.CasterId, action);
-            if (State.Skills.Find(used.SkillId)?.Targeting is ChainStrikeTargeting)
+            var targeting = State.Skills.Find(used.SkillId)?.Targeting;
+            if (targeting is ChainStrikeTargeting)
             {
                 // 연속 베기는 대상 위들을 거쳐 착지할 때까지 상태 반영을 미루고, 대상 위에 나타나는 순간 피해를 띄운다.
                 hitTime = PlayChainStrikeTravel(playback, used, action);
+            }
+            else if (targeting is PushDirectionTargeting &&
+                     _skillEffects.PlayPush(used.CasterId, used.SkillId, used.Targets, cast.Pushes, requireImpactTime: true) is PushEffect push)
+            {
+                hitTime = push.ImpactDelay;
+                playback.StartedPushes.Add(cast, push.transform.forward);
+                // 충격이 도착한 뒤까지 다음 이동 범위가 착지 표시를 덮지 않게 한다.
+                _board.HoldHighlights(hitTime.GetValueOrDefault() + push.TravelTime + 0.30f);
             }
             else if (_skillEffects.HasAimedProjectile(used.SkillId))
             {

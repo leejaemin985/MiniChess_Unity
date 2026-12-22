@@ -115,6 +115,13 @@ namespace MiniChess.Client.Interaction
 
             if (complete && _skill.Chosen.Count > 1)
             {
+                // 첫 칸은 옮겨질 유닛의 위치다. 시전자와 다른 아군일 수 있다.
+                if (_skill.Chosen.Count == 2 && State.Skills.Find(_skill.Id).Effects.Any(effect => effect is WarpUnitEffect))
+                {
+                    Mark(_skill.Chosen[0], CellHighlight.WarpEntry);
+                    Mark(_skill.Chosen[1], CellHighlight.WarpExit);
+                    return;
+                }
                 Position[] prior = _skill.Chosen.Take(_skill.Chosen.Count - 1).ToArray();
                 Position last = _skill.LastChosen.Value;
                 if (Game.GetSkillLandingCells(_selected.Id, _skill.Id, prior).Contains(last))

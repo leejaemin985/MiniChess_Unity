@@ -44269,6 +44269,7 @@ MonoBehaviour:
   releaseTimeout: 3
   spike: {fileID: 1544434712610035431}
   spikeBack: 0.42
+  strokeMaterial: {fileID: 2100000, guid: bdcc0273c29e41608ccceb3f39951f65, type: 2}
   spikeDust: {fileID: 3152838717895962502}
   impact: {fileID: 865649090026641370}
   spikeCrumble: {fileID: 7597512589268289919}

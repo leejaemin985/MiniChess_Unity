@@ -3,7 +3,8 @@ using UnityEngine;
 namespace MiniChess.Client.Visuals.Effects
 {
     /// <summary>
-    /// 자리 교정(FX_StonePush). 대상 뒤 바닥에서 마법석 가시(spike)가 미는 방향으로 기울어 솟아 대상을 쳐내고(riseTime 에 맞닿음, 대상은 이때 밀려나기 시작한다: ImpactDelay),
+    /// 자리 교정(FX_StonePush). 대상 뒤 바닥에서 마법석 가시(spike)가 미는 방향으로 기울어 솟아 대상을 쳐내고
+    /// (riseTime 동안 넘쳤다 돌아오며 솟는데, 처음 다 솟는 순간 ContactTime 에 맞닿는다. 대상은 이때 밀려나기 시작한다: ImpactDelay),
     /// 대상이 떠난 칸마다 작은 마법석 기둥(pillars)이 차례로 솟아 밀린 칸 수를 보여 준다(usePillars 를 끄면 가시만).
     /// 잠시 뒤 모두 금 가며 부서져 가라앉는다(crumble 파티클). 막혀서 안 밀렸으면 기둥 없이 가시만 솟았다 바로 부서진다.
     /// 조각(가시/기둥)은 피벗이 바닥에 있고, 높이 방향 크기로 솟고 가라앉는다. 파티클은 조각 밖(루트 아래)에 두고 Place 때 조각 자리로 옮긴다.
@@ -13,6 +14,7 @@ namespace MiniChess.Client.Visuals.Effects
         [SerializeField] private Transform spike;
         [Tooltip("대상 칸 중심에서 가시가 솟는 자리까지 뒤로 떨어진 거리(월드).")]
         [SerializeField] private float spikeBack = 0.42f;
+        [SerializeField] private Material strokeMaterial;
         [SerializeField] private ParticleSystem spikeDust;
         [SerializeField] private ParticleSystem impact;
         [SerializeField] private ParticleSystem spikeCrumble;
@@ -25,7 +27,7 @@ namespace MiniChess.Client.Visuals.Effects
         [SerializeField] private ParticleSystem[] pillarCrumble = new ParticleSystem[2];
 
         [Header("Timing")]
-        [Tooltip("가시가 솟아 대상에 닿는 시간(초). 대상은 이때 밀려나기 시작한다(ImpactDelay).")]
+        [Tooltip("가시가 넘쳤다 돌아오며 솟아 자리 잡는 시간(초). 처음 다 솟는 순간(이 시간의 약 36%)에 대상에 닿고, 대상은 그때 밀려나기 시작한다(ImpactDelay).")]
         [SerializeField, Min(0.01f)] private float riseTime = 0.15f;
         [Tooltip("대상이 칸을 떠난 뒤 그 칸 기둥이 솟기 시작하기까지(초).")]
         [SerializeField, Min(0f)] private float pillarLag = 0.04f;
@@ -37,21 +39,33 @@ namespace MiniChess.Client.Visuals.Effects
         private Vector3 _spikeScale;
         private Vector3[] _pillarScales;
         private float _elapsed;
+        private double _placedAt;
+        private StoneFracture _fracture;
         private bool _playing;
         private bool _impacted;
         private bool _crumbled;
         private int _pillarsStarted;
         private int _pillarCount;
 
-        public override float? ImpactDelay => riseTime;
+        /// <summary>솟는 곡선(Overshoot)의 넘침 세기.</summary>
+        private const float OvershootStrength = 1.8f;
+
+        /// <summary>솟는 곡선이 처음 높이 1 에 닿는 지점(riseTime 에 대한 비율). 그 뒤로는 넘쳤다 돌아올 뿐이라, 이때 가시가 대상에 닿아 보인다.</summary>
+        private const float ContactFraction = 1f - OvershootStrength / (OvershootStrength + 1f);
+
+        public override float? ImpactDelay => ContactTime;
 
         protected override bool PlayParticlesOnSpawn => false;
 
         protected override bool IsFinished => !_playing && !IsAnyParticleAlive();
 
+        /// <summary>가시가 처음 다 솟아 대상에 닿는 시간(초). 갈라진 선이 닿는 때, 충돌 파티클, 대상 밀려남, 기둥, 부서짐이 모두 이때를 기준으로 한다.</summary>
+        private float ContactTime => riseTime * ContactFraction;
+
+        // 막혀서 안 밀렸어도 가시가 다 솟아 자리 잡은 뒤에 부서진다.
         private float CrumbleStart => PushedCells > 0
-            ? riseTime + PushedCells * CellTime + pillarLag + pillarRise + hold
-            : riseTime + hold * 0.5f;
+            ? ContactTime + TravelTime + pillarLag + pillarRise + hold
+            : Mathf.Max(ContactTime + hold * 0.5f, riseTime);
 
         private void Awake()
         {
@@ -76,7 +90,13 @@ namespace MiniChess.Client.Visuals.Effects
                 pillars[i].gameObject.SetActive(false);
             }
 
+            _placedAt = Time.timeAsDouble;
             _elapsed = 0f;
+            if (strokeMaterial != null)
+            {
+                _fracture ??= new StoneFracture(transform, strokeMaterial);
+                _fracture.Begin(transform, CastOrigin, PushedCells, CellSpacing, ContactTime, TravelTime);
+            }
             _playing = true;
             _impacted = false;
             _crumbled = false;
@@ -88,13 +108,14 @@ namespace MiniChess.Client.Visuals.Effects
         protected override void OnReleased()
         {
             _playing = false;
+            _fracture?.Hide();
         }
 
         protected override void Update()
         {
             if (_playing)
             {
-                _elapsed += Time.deltaTime;
+                _elapsed = (float)(Time.timeAsDouble - _placedAt);
                 Apply();
             }
 
@@ -103,7 +124,8 @@ namespace MiniChess.Client.Visuals.Effects
 
         private void Apply()
         {
-            if (!_impacted && _elapsed >= riseTime)
+            _fracture?.Update(_elapsed);
+            if (!_impacted && _elapsed >= ContactTime)
             {
                 _impacted = true;
                 impact.Play(true);
@@ -139,7 +161,7 @@ namespace MiniChess.Client.Visuals.Effects
         }
 
         /// <summary>index 번째 칸(0 = 대상이 있던 칸) 기둥이 솟기 시작하는 시각: 대상이 그 칸을 반쯤 지나 떠날 때.</summary>
-        private float PillarStart(int index) => riseTime + (index + 0.5f) * CellTime + pillarLag;
+        private float PillarStart(int index) => ContactTime + (index + 0.5f) * CellTime + pillarLag;
 
         // 솟는 높이(0 → 1, 끝에 살짝 넘쳤다 돌아옴)와 부서짐(높이가 줄며 바닥으로 가라앉음).
         private static void SetHeight(Transform piece, Vector3 scale, float rise, float crumble)
@@ -152,7 +174,7 @@ namespace MiniChess.Client.Visuals.Effects
         private static float Overshoot(float t)
         {
             t = Mathf.Clamp01(t);
-            const float S = 1.8f;
+            const float S = OvershootStrength;
             float u = t - 1f;
             return 1f + u * u * ((S + 1f) * u + S);
         }

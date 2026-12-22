@@ -279,13 +279,17 @@ namespace MiniChess.Client.Presentation
 
         /// <summary>
         /// 대상과 방향을 고르는 밀기 스킬(자리 교정 등) 연출. targets[0] 이 대상 칸, targets[1] 쪽이 미는 방향이다.
-        /// pushedTo 는 이 스킬로 밀려난 유닛의 처음 칸 → 도착 칸이며, 대상 칸이 없으면 막혀서 안 밀린 것으로 본다. 이펙트가 없으면 재생하지 않는다.
+        /// pushedTo 는 이 스킬로 밀려난 유닛의 처음 칸 → 도착 칸이며, 이동이 없으면 막히거나 쓰러진 대상의 칸에 가시만 솟는다.
+        /// 시전과 함께 시작할 때는 타격 시점을 제공하는 이펙트만 재생한다. 재생하지 않으면 null.
         /// </summary>
-        public void PlayPush(int casterId, string skillId, IReadOnlyList<Position> targets, IReadOnlyDictionary<Position, Position> pushedTo)
+        public PushEffect PlayPush(int casterId, string skillId, IReadOnlyList<Position> targets,
+            IReadOnlyDictionary<Position, Position> pushedTo, bool requireImpactTime = false)
         {
             PushEffect prefab = _catalog != null ? _catalog.FindPush(skillId) : null;
             if (prefab == null || _casters == null || _coordinates == null || targets == null || targets.Count < 2)
-                return;
+                return null;
+            if (requireImpactTime && prefab.ImpactDelay.GetValueOrDefault() <= 0f)
+                return null;
 
             Position target = targets[0];
             Position landing = pushedTo != null && pushedTo.TryGetValue(target, out Position to) ? to : target;
@@ -295,7 +299,9 @@ namespace MiniChess.Client.Presentation
             PushEffect effect = GetCaster(casterId).GetPool(prefab, poolSize).Get(from);
             if (_units != null)
                 effect.CellTime = _units.KnockbackCellDuration;
+            effect.CastOrigin = _units != null && _units.TryGetView(casterId, out UnitView source) ? source.transform.position : (Vector3?)null;
             effect.Place(from, _coordinates.ToWorld(targets[1]) - from, _coordinates.ToWorld(landing), cells);
+            return effect;
         }
 
         /// <summary>

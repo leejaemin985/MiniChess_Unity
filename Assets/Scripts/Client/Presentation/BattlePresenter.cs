@@ -73,6 +73,21 @@ namespace MiniChess.Client.Presentation
             /// <summary>시작 연출이 조준하는 투사체(장거리 조준)를 먼저 쏜 스킬 사용.</summary>
             public HashSet<SkillUsedEvent> LaunchedProjectiles { get; } = new HashSet<SkillUsedEvent>();
 
+            /// <summary>시전과 함께 솟기 시작한 가시의 방향. 이동이 없어도 직접 맞은 대상의 반동에 쓴다.</summary>
+            public Dictionary<SkillCastGroup, Vector3> StartedPushes { get; } = new Dictionary<SkillCastGroup, Vector3>();
+
+            public Vector3? GetPushDirection(UnitDamagedEvent damage)
+            {
+                foreach (var push in StartedPushes)
+                {
+                    // 호위자가 대신 받은 피해나 밀려난 뒤의 덫 피해에는 가시 방향을 적용하지 않는다.
+                    foreach (UnitDamagedEvent direct in push.Key.DirectDamages)
+                        if (direct == damage)
+                            return push.Value;
+                }
+                return null;
+            }
+
             /// <summary>시작 연출이 대상을 지나는 시점에 따로 띄우기로 한 피해(연속 베기).</summary>
             public HashSet<GameEvent> DeferredDamage { get; } = new HashSet<GameEvent>();
 
@@ -139,7 +154,7 @@ namespace MiniChess.Client.Presentation
         /// <summary>
         /// 행동 하나의 결과를 연출하고 화면에 반영한다(apply: 상태 반영). 기본 공격, 또는 클립에 Hit 이벤트가 있는 스킬이면 모션을 먼저 시작하고,
         /// 타격 시점(클립의 Hit 이벤트)까지 나머지 연출(타격/범위 이펙트, 연쇄 반응, 사망)과 상태 반영(HP, 사망)을 미룬다(PlayActionStart).
-        /// 예약 공격 착탄도 착탄 이펙트(떨어지는 포탄)를 먼저 재생하고 터지는 시점까지 미룬다.
+        /// 자리 교정의 가시와 예약 공격의 포탄은 먼저 재생하고 대상에 닿는 시점까지 미룬다.
         /// 이동하다 덫에 걸리면 이동 연출을 먼저 시작하고 덫 칸에 닿을 때까지 미룬다(덫이 닫히는 순간 피해, 상태, 사망이 보인다).
         /// 그 밖의 행동은 지금처럼 바로 연출하고 반영한다.
         /// 연출 중에 들어온 다음 갱신(온라인 상대 행동 등)은 차례를 기다린다.
@@ -198,7 +213,15 @@ namespace MiniChess.Client.Presentation
 
         private IEnumerator PresentAfter(float delay, Playback playback, Action apply)
         {
-            yield return new WaitForSeconds(delay);
+            if (playback.StartedPushes.Count > 0)
+            {
+                // StonePushEffect.Update와 같은 프레임부터 시간을 재고, 가시가 닿은 프레임에 상태까지 반영한다.
+                double start = Time.timeAsDouble;
+                while ((float)(Time.timeAsDouble - start) < delay)
+                    yield return null;
+            }
+            else
+                yield return new WaitForSeconds(delay);
 
             PlayEventsSafely(playback);
             _presenting = false;

@@ -20,6 +20,9 @@ namespace MiniChess.Client.Visuals.Effects
         public float SinkTime => sinkTime;
         public float RiseTime => riseTime;
 
+        /// <summary>유닛이 통과한 뒤 문을 걷는 시간. 새 입력은 계속 받는다.</summary>
+        public virtual float ClosingTime => 0f;
+
         /// <summary>칸 한 변 길이(월드). 칸 안에 무언가를 세우는 이펙트가 쓴다. SkillEffectsView 가 Place 전에 넣는다.</summary>
         public float CellSize { get; set; } = 1f;
 

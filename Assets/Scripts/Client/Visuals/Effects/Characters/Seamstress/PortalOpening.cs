@@ -4,7 +4,7 @@ using UnityEngine;
 namespace MiniChess.Client.Visuals.Effects
 {
     /// <summary>
-    /// 차원문 열림(공간을 찢어 열기). 등록한 차원문을 모두 동시에 연다.
+    /// 입구를 먼저 그린 뒤 실이 도착할 때 출구를 열고, 닫을 때도 입구부터 거둔다.
     ///   1. 솔기(seamTime): 창이 아주 가는 폭(seamWidth)으로 위에서 아래로 그어진다. 가늘어서 전체가 경계 발광으로 빛줄기처럼 보인다.
     ///   2. 벌어짐(openTime): 솔기가 좌우로 벌어져 타원이 된다(살짝 넘쳤다 돌아옴, overshoot). 실 테두리는 벌어진 폭을 따라가며 감긴다(wind 0 → 1).
     ///   3. 번쩍임(flashTime): 다 열린 순간 창 경계와 테두리 번짐이 세게 빛났다가 줄어든다.
@@ -24,6 +24,8 @@ namespace MiniChess.Client.Visuals.Effects
         public Renderer[] views;
         [Tooltip("실 테두리.")]
         public PortalRim[] rims;
+        [Tooltip("입구에서 출구까지 실이 뻗는 시간(초). 첫 번째 창과 테두리가 입구다.")]
+        [Min(0f)] public float exitDelay;
         [Tooltip("솔기가 위에서 아래로 그어지는 시간(초).")]
         [Min(0.01f)] public float seamTime = 0.2f;
         [Tooltip("솔기가 타원으로 벌어지는 시간(초). 테두리도 이 동안 감긴다.")]
@@ -50,7 +52,7 @@ namespace MiniChess.Client.Visuals.Effects
         private bool _closing;
 
         /// <summary>열림(닫힘) 전체 시간(초).</summary>
-        public float Duration => seamTime + openTime + flashTime;
+        public float Duration => exitDelay + seamTime + openTime + flashTime;
 
         private void Awake()
         {
@@ -116,21 +118,33 @@ namespace MiniChess.Client.Visuals.Effects
 
         private void Apply(float time)
         {
+            for (int i = 0; i < Mathf.Max(views.Length, rims.Length); i++)
+            {
+                bool delayed = _closing ? i == 0 : i != 0;
+                ApplyGate(i, Mathf.Max(0f, time - (delayed ? exitDelay : 0f)));
+            }
+        }
+
+        private void ApplyGate(int index, float time)
+        {
             float seam = Ease.OutQuad(Mathf.Clamp01(time / seamTime));
             float openT = Mathf.Clamp01((time - seamTime) / openTime);
             float open = Mathf.LerpUnclamped(seamWidth, 1f, EaseOutBack(openT, overshoot));
             float flashT = Mathf.Clamp01((time - seamTime - openTime) / flashTime);
             bool flashing = time >= seamTime + openTime;
             float fade = (1f - flashT) * (1f - flashT);
-            SetViews(seam, open, flashing ? flashGlow * fade : edgeGlow);
-            SetRims(open, Ease.OutQuad(openT), flashing ? 1f + (rimFlash - 1f) * fade : 1f);
+            if (index < views.Length)
+                SetView(views[index], seam, open, flashing ? flashGlow * fade : edgeGlow);
+            if (index < rims.Length)
+                SetRim(index, open, Ease.OutQuad(openT), flashing ? 1f + (rimFlash - 1f) * fade : 1f);
         }
 
         /// <summary>다 열린 모습으로 두고 테두리의 렌더러별 프로퍼티를 뗀다.</summary>
         private void Finish()
         {
             _playing = false;
-            SetViews(1f, 1f, 0f);
+            foreach (Renderer view in views)
+                SetView(view, 1f, 1f, 0f);
             for (int i = 0; i < rims.Length; i++)
             {
                 rims[i].radiusX = _rimRadiusX[i];
@@ -155,28 +169,22 @@ namespace MiniChess.Client.Visuals.Effects
             }
         }
 
-        private void SetViews(float seam, float open, float glow)
+        private void SetView(Renderer view, float seam, float open, float glow)
         {
-            foreach (Renderer view in views)
-            {
-                view.GetPropertyBlock(_block);
-                _block.SetFloat(SeamLengthId, seam);
-                _block.SetFloat(OpenWidthId, open);
-                _block.SetFloat(EdgeGlowId, glow);
-                view.SetPropertyBlock(_block);
-            }
+            view.GetPropertyBlock(_block);
+            _block.SetFloat(SeamLengthId, seam);
+            _block.SetFloat(OpenWidthId, open);
+            _block.SetFloat(EdgeGlowId, glow);
+            view.SetPropertyBlock(_block);
         }
 
-        private void SetRims(float open, float wind, float glowScale)
+        private void SetRim(int i, float open, float wind, float glowScale)
         {
-            for (int i = 0; i < rims.Length; i++)
-            {
-                rims[i].radiusX = _rimRadiusX[i] * open;
-                rims[i].wind = wind;
-                _rimLines[i].GetPropertyBlock(_block);
-                _block.SetFloat(GlowIntensityId, _rimGlow[i] * glowScale);
-                _rimLines[i].SetPropertyBlock(_block);
-            }
+            rims[i].radiusX = _rimRadiusX[i] * open;
+            rims[i].wind = wind;
+            _rimLines[i].GetPropertyBlock(_block);
+            _block.SetFloat(GlowIntensityId, _rimGlow[i] * glowScale);
+            _rimLines[i].SetPropertyBlock(_block);
         }
 
         /// <summary>끝에서 s 만큼 넘쳤다가 1 로 돌아오는 감속 곡선.</summary>

@@ -19,6 +19,11 @@ namespace MiniChess.Client.Visuals.Effects
         /// <summary>대상이 칸 하나를 지나는 시간(초). 유닛 밀려남과 같은 값(UnitsView.KnockbackCellDuration)을 SkillEffectsView 가 Place 전에 넣는다.</summary>
         public float CellTime { get; set; } = 0.1f;
 
+        public float TravelTime => PushedCells * CellTime;
+
+        /// <summary>이펙트 시작 시 시전자의 월드 위치. 시전자가 보이지 않으면 null.</summary>
+        public Vector3? CastOrigin { get; set; }
+
         /// <summary>꺼낸 뒤 대상에 닿기까지의 시간(초). 대상은 이때 밀려나기 시작한다. 모르면 null(유닛 쪽 기본 지연 UnitsView.knockbackDelay).</summary>
         public virtual float? ImpactDelay => null;
 

@@ -77,7 +77,7 @@ namespace MiniChess.Client.Presentation
                     // 연속 베기: PlayActionStart 가 대상을 지나는 시점에 이미 띄웠다.
                     break;
                 case UnitDamagedEvent damaged:
-                    PlayDamageImpact(damaged);
+                    PlayDamageImpact(damaged, playback.GetPushDirection(damaged));
                     if (damaged.Type == DamageType.Redirected)
                         PlayGuardReaction(damaged, ActionEvents.FindGuardedDamage(events, index));
                     break;
@@ -122,7 +122,7 @@ namespace MiniChess.Client.Presentation
         }
 
         // 일반 공격은 타격 시점, 연속 베기는 각 대상을 지나는 시점에 한 번만 호출한다.
-        private void PlayDamageImpact(UnitDamagedEvent damaged)
+        private void PlayDamageImpact(UnitDamagedEvent damaged, Vector3? pushDirection = null)
         {
             if (damaged.AppliedAmount <= 0 && damaged.ShieldAbsorbed <= 0)
                 return;
@@ -133,8 +133,8 @@ namespace MiniChess.Client.Presentation
                 damaged.Type == DamageType.MarkBonus || !_units.TryGetView(damaged.TargetId, out UnitView target))
                 return;
 
-            Vector3 direction = Vector3.zero;
-            if (damaged.Type == DamageType.Direct && damaged.SourceId is int id && _units.TryGetView(id, out UnitView source))
+            Vector3 direction = pushDirection ?? Vector3.zero;
+            if (!pushDirection.HasValue && damaged.Type == DamageType.Direct && damaged.SourceId is int id && _units.TryGetView(id, out UnitView source))
             {
                 direction = target.transform.position - source.transform.position;
                 direction.y = 0f;
@@ -197,7 +197,8 @@ namespace MiniChess.Client.Presentation
                 else
                     _skillEffects.PlayProjectile(used.CasterId, used.SkillId, used.AffectedCells, cast.Pushes);
             }
-            _skillEffects.PlayPush(used.CasterId, used.SkillId, used.Targets, cast.Pushes);
+            if (!playback.StartedPushes.ContainsKey(cast))
+                _skillEffects.PlayPush(used.CasterId, used.SkillId, used.Targets, cast.Pushes);
         }
 
         /// <summary>
@@ -313,9 +314,13 @@ namespace MiniChess.Client.Presentation
             foreach (SkillCastGroup cast in playback.Casts.Values)
             {
                 bool projectileAtHit = !playback.LaunchedProjectiles.Contains(cast.Used);
+                bool pushArrived = playback.StartedPushes.ContainsKey(cast);
                 foreach (KeyValuePair<int, Position> pushed in cast.PushedUnits)
                 {
-                    if (_skillEffects.GetPushReachTime(cast.Used.CasterId, cast.Used.SkillId, pushed.Value, projectileAtHit) is float reach)
+                    // 가시가 이미 닿았다. null은 기본 밀기 지연을 다시 더하므로 명시적으로 0을 넘긴다.
+                    if (pushArrived && pushed.Value == cast.Used.Targets[0])
+                        reachTimes[pushed.Key] = 0f;
+                    else if (_skillEffects.GetPushReachTime(cast.Used.CasterId, cast.Used.SkillId, pushed.Value, projectileAtHit) is float reach)
                         reachTimes[pushed.Key] = reach;
                 }
             }

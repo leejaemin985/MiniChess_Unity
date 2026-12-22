@@ -49,6 +49,9 @@ Shader "MiniChess/CellHighlight"
             #define MC_PUSH 7
             #define MC_BLOCKED 8
             #define MC_FOOTPRINTS 9
+            #define MC_WARP_ENTRY 10
+            #define MC_WARP_EXIT 11
+            #define MC_WARP_THREAD 12
 
             struct Attributes
             {
@@ -115,12 +118,42 @@ Shader "MiniChess/CellHighlight"
                     float heel = length(sole + float2(0.0, 0.109)) - 0.046;
                     return min(toes, heel);
                 }
+                if (_Marker == MC_WARP_ENTRY || _Marker == MC_WARP_EXIT)
+                {
+                    float ring = abs(length(p) - 0.40) - 0.022;
+                    if (_Marker == MC_WARP_ENTRY)
+                    {
+                        // 안쪽에 짧은 원호를 더해 유닛 발밑의 팀 고리와 구분한다.
+                        float arcs = max(abs(length(p) - 0.32) - 0.013, 0.11 - minor);
+                        return min(ring, arcs);
+                    }
+                    float x = abs(dot(p, float2(_Direction.y, -_Direction.x)));
+                    float y = dot(p, _Direction.xy);
+                    float arrow = max(abs(abs(y + x - 0.095) - 0.095) * 0.7071 - 0.030, x - 0.17);
+                    return min(ring, arrow);
+                }
                 return 1.0;
+            }
+
+            // UV의 +Y가 출발 고리에서 도착 고리로 향한다. 움직이는 작은 빛으로 이동 방향을 보강한다.
+            half4 WarpThread(float2 uv)
+            {
+                float x = abs(uv.x - 0.5);
+                float aa = max(0.004, fwidth(uv.x) * 0.6);
+                float phase = frac(_Time.y * 0.85) * 1.3 - 0.15;
+                float spark = 1.0 - smoothstep(0.0, 0.15, abs(phase - uv.y));
+                float width = 0.095 + spark * 0.08;
+                float core = 1.0 - smoothstep(width - aa, width + aa, x);
+                float rim = 1.0 - smoothstep(width + 0.06, width + 0.18, x);
+                half3 tint = lerp(_Color.rgb, half3(1, 1, 1), spark);
+                return half4(lerp(half3(0.018, 0.012, 0.035), tint, core), rim * (0.67 + 0.33 * spark));
             }
 
             half4 frag(Varyings input) : SV_Target
             {
                 float2 uv = input.uv;
+                if (_Marker == MC_WARP_THREAD)
+                    return WarpThread(uv);
                 float2 footprint = fwidth(uv);
                 float aa = max(0.002, max(footprint.x, footprint.y) * 0.58);
 

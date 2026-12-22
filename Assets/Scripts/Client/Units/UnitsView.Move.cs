@@ -82,7 +82,7 @@ namespace MiniChess.Client.Units
                     walk.Delay, walk.Speed, walk.ClipGlowColor, walk.ClipGlowWidth, dashPoseIn, dashPoseOut);
                 // 문 뒤로 옮겨지고(순간이동), 돌고 미끄러지는 동안 무기 끝이 빨라져 궤적이 생기므로 다 걸어 나와 대시 자세가 풀릴 때까지 끈다(이때 만든 몸체 사본까지).
                 view.SuppressWeaponTrails(walk.Duration + DashSettleTime);
-                return walk.Duration;
+                return walk.Duration + effect.ClosingTime;
             }
 
             view.BeginPortal(_coordinates.ToWorld(from), _coordinates.ToWorld(to), effect.SinkDelay, effect.SinkTime, effect.RiseTime);

@@ -320,17 +320,14 @@ namespace MiniChess.Client.Board
                 case CellHighlight.Path: return new Style(kind, pathColor, Marker.Path, 0.7f, 0.12f, Direction(_selectedCell, position));
                 case CellHighlight.Candidate: return new Style(kind, candidateColor, occupied && position != _selectedCell ? Marker.Target : Marker.Destination, 0.94f, 0.18f);
                 case CellHighlight.Landing: return new Style(kind, moveColor, Marker.Footprints, 0.64f, 0.08f);
+                case CellHighlight.WarpEntry: return new Style(kind, pathColor, Marker.WarpEntry, 0.25f, 0.07f);
+                case CellHighlight.WarpExit: return new Style(kind, candidateColor, Marker.WarpExit, 0.32f, 0.09f, Direction(_firstChosenCell, position));
                 default: return default;
             }
         }
 
-        private static Vector2 Direction(Position? from, Position to)
-        {
-            if (!from.HasValue)
-                return Vector2.zero;
-            return new Vector2(to.X - from.Value.X, to.Y - from.Value.Y).normalized;
-        }
-
+        private static Vector2 Direction(Position? from, Position to) =>
+            from.HasValue ? new Vector2(to.X - from.Value.X, to.Y - from.Value.Y).normalized : Vector2.zero;
 
         /// <summary>
         /// 맵 씬의 칸 오브젝트들을 코어 보드의 칸과 잇는다(칸을 새로 만들지 않는다). 맵 씬은 MapLoader 가 불러와 코어 보드와 검사해 둔 것이다.

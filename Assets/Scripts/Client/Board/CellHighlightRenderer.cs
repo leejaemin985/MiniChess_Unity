@@ -23,6 +23,9 @@ namespace MiniChess.Client.Board
             Push = 7,
             Blocked = 8,
             Footprints = 9,
+            WarpEntry = 10,
+            WarpExit = 11,
+            WarpThread = 12,
         }
 
         public readonly struct Style
@@ -78,11 +81,18 @@ namespace MiniChess.Client.Board
                 return;
 
             Vector3 scale = new Vector3(cellSize, 1f, cellSize);
+            (Vector3 Center, Color Color)? entry = null;
+            Vector3? exit = null;
             foreach (KeyValuePair<Position, Style> pair in cells)
             {
                 Position cell = pair.Key;
                 Style style = pair.Value;
                 Vector3 center = top(cell);
+                if (style.Symbol == Marker.WarpEntry)
+                    entry = (center, style.Color);
+                else if (style.Symbol == Marker.WarpExit)
+                    exit = center;
+
                 // 같은 영역이라도 높이가 다르면(벽 칸) 경계를 남긴다.
                 float Edge(int x, int y)
                 {
@@ -102,6 +112,24 @@ namespace MiniChess.Client.Board
                 Matrix4x4 matrix = Matrix4x4.TRS(center + Vector3.up * 0.025f, boardRotation, scale);
                 Graphics.DrawMesh(_floor, matrix, _material, layer, null, 0, _block, false, false);
             }
+
+            if (entry.HasValue && exit.HasValue)
+                DrawWarpThread(entry.Value.Center, exit.Value, entry.Value.Color, cellSize, layer);
+        }
+
+        // 기존 바닥 메시를 두 고리 사이에만 늘인다. 방향은 고른 칸의 순서로 정하므로 시점 회전에도 고정된다.
+        private void DrawWarpThread(Vector3 from, Vector3 to, Color color, float cellSize, int layer)
+        {
+            Vector3 delta = to - from;
+            float length = delta.magnitude - 0.8f * cellSize;
+            if (length <= 0f)
+                return;
+
+            _block.SetFloat(MarkerId, (float)Marker.WarpThread);
+            _block.SetColor(ColorId, color);
+            Vector3 center = (from + to) * 0.5f + Vector3.up * 0.03f;
+            Matrix4x4 matrix = Matrix4x4.TRS(center, Quaternion.LookRotation(delta), new Vector3(cellSize * 0.14f, 1f, length));
+            Graphics.DrawMesh(_floor, matrix, _material, layer, null, 0, _block, false, false);
         }
 
         public void Dispose() => UnityEngine.Object.Destroy(_floor);

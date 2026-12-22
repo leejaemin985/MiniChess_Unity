@@ -9,12 +9,12 @@ namespace MiniChess.Client.Visuals.Effects
     /// 유닛은 가라앉지 않고 입구로 걸어 들어가 출구에서 걸어 나온다(UnitView.BeginPortalWalk, 이 이펙트의 값을 쓴다).
     ///   - 세우는 자리: 두 문 모두 출발 → 도착 방향(+Z)을 본다. 입구는 출발 칸 중심에서 도착 칸 쪽으로, 출구는 도착 칸 중심에서 출발 칸 쪽으로
     ///     칸 크기 × centerOffset 만큼 나간 자리다(방향과 상관없이 같은 거리, 문이 칸 밖으로 나가도 된다). 0.5 면 곧은 방향은 칸 경계에 서고,
-    ///     바로 옆 칸이면 두 문이 겹친다. 유닛이 걷는 거리는 늘 칸 크기 × centerOffset × 2 다.
+    ///     가까운 칸에서는 두 문이 겹치지 않게 각 문을 이동 거리의 32% 이내에 세운다.
     ///   - 창: 세우는 순간 한 번만 찍는다(실시간 아님). 입구 창은 출구 너머(+Z), 출구 창은 입구 뒤(-Z, 유닛이 오는 쪽)를 비춘다.
     ///     맵 씬(활성 씬)만 찍도록 다른 씬(경기 화면: 유닛, 이펙트, 칸 표시, 이 문)의 렌더러는 찍는 동안만 끈다.
     ///     카메라(snapshotCamera)는 프리팹에 꺼 둔 채로 두고(그림자/후처리/안티에일리어싱 끔), 찍을 때만 직접 렌더한다.
     ///     그림은 임시 렌더텍스처(세로 snapshotResolution, 가로는 창 비율만큼)에 찍어 렌더러별 프로퍼티(_PortalTex)로 넘기고 닫힐 때 돌려준다.
-    ///   - 열고 닫기(opening, PortalOpening): 세우자마자 두 문이 동시에 열린다(솔기가 그어지고 → 벌어지며 테두리가 감기고 → 번쩍임).
+    ///   - 열고 닫기(opening, PortalOpening): 입구에서 실이 뻗어 출구에 닿으면 출구가 열린다.
     ///     유닛은 walkDelay 뒤 일반 이동 속도(BeginWalk 로 받음) × walkSpeedScale 로 걷고, 다 걸어 나온 뒤 closeHold 동안 열어 두었다가 열림을 거꾸로 돌려 닫고, 다 닫히면 문을 끈다.
     /// 상속한 가라앉기 시간(SinkDelay/SinkTime/RiseTime)은 쓰지 않는다.
     /// </summary>
@@ -33,8 +33,9 @@ namespace MiniChess.Client.Visuals.Effects
 
         [Tooltip("문 중심의 높이(칸 윗면 기준, m).")]
         [SerializeField] private float portalHeight = 0.6f;
-        [Tooltip("문 중심을 칸 중심에서 상대 칸 쪽으로 내보내는 거리(칸 크기 대비). 0.5 면 곧은 방향은 칸 경계, 바로 옆 칸이면 두 문이 겹친다.")]
+        [Tooltip("문 중심을 상대 칸 쪽으로 내보내는 거리(칸 크기 대비). 가까우면 두 문 사이 간격을 우선한다.")]
         [SerializeField, Range(0f, 0.5f)] private float centerOffset = 0.5f;
+        [SerializeField] private Material strokeMaterial;
         [Tooltip("두 문을 열고 닫는 연출. 비우면 바로 보였다가 바로 사라진다.")]
         [SerializeField] private PortalOpening opening;
         [Tooltip("문이 선 뒤 유닛이 걷기 시작할 때까지의 시간(초). 열리는 연출(opening)이 끝난 뒤가 되게 한다.")]
@@ -61,6 +62,7 @@ namespace MiniChess.Client.Visuals.Effects
         private float _closeTime;
         private bool _closing;
         private bool _playing;
+        private PortalThread _thread;
 
         public Vector3 EntryPosition => entry.position;
         public Vector3 ExitPosition => exit.position;
@@ -69,6 +71,7 @@ namespace MiniChess.Client.Visuals.Effects
         public float WalkSpeed { get; private set; }
         /// <summary>문이 선 뒤 유닛이 다 걸어 나올 때까지의 시간(초, walkDelay + 걷는 시간). BeginWalk 가 정한다(그 전에는 walkDelay).</summary>
         public float WalkTime { get; private set; }
+        public override float ClosingTime => closeHold + (opening != null ? opening.Duration : 0f);
         public Color ClipGlowColor => clipGlowColor;
         public float ClipGlowWidth => clipGlowWidth;
 
@@ -87,12 +90,12 @@ namespace MiniChess.Client.Visuals.Effects
         {
             Vector3 direction = to - from;
             direction.y = 0f;
+            float inset = Mathf.Min(CellSize * centerOffset, direction.magnitude * 0.32f);
             if (direction.sqrMagnitude < 1e-6f)
                 direction = Vector3.forward;
             direction.Normalize();
 
             Quaternion facing = Quaternion.LookRotation(direction);
-            float inset = CellSize * centerOffset;
             Vector3 lift = Vector3.up * portalHeight;
             transform.SetPositionAndRotation(from, facing);
             entry.SetPositionAndRotation(from + direction * inset + lift, facing);
@@ -109,6 +112,11 @@ namespace MiniChess.Client.Visuals.Effects
 
             Capture();
             SetOpen(true);
+            if (strokeMaterial != null && opening != null && opening.rims.Length > 0)
+            {
+                _thread ??= new PortalThread(transform, strokeMaterial);
+                _thread.Begin(entry.position, exit.position, entry.right, opening.rims[0].radiusY, opening.exitDelay);
+            }
             if (opening != null)
                 opening.Play();
         }
@@ -129,6 +137,7 @@ namespace MiniChess.Client.Visuals.Effects
                 return;
 
             _elapsed += Time.deltaTime;
+            _thread?.Update(_elapsed, WalkDelay, WalkTime);
             if (!_closing && _elapsed >= _closeTime)
             {
                 _closing = true;
@@ -136,7 +145,7 @@ namespace MiniChess.Client.Visuals.Effects
                     opening.Close();
             }
 
-            if (_elapsed >= _closeTime + (opening != null ? opening.Duration : 0f))
+            if (_elapsed >= WalkTime + ClosingTime)
                 Close();
         }
 
@@ -154,6 +163,7 @@ namespace MiniChess.Client.Visuals.Effects
         private void Close()
         {
             _playing = false;
+            _thread?.Hide();
             SetOpen(false);
             ReleaseTextures();
         }

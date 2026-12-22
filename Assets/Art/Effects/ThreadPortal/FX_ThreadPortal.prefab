@@ -225,10 +225,11 @@ MonoBehaviour:
   snapshotCamera: {fileID: 1246113023089506064}
   portalHeight: 0.6
   centerOffset: 0.5
+  strokeMaterial: {fileID: 2100000, guid: bdcc0273c29e41608ccceb3f39951f65, type: 2}
   opening: {fileID: 8473883002943549521}
-  walkDelay: 1
-  walkSpeedScale: 0.5
-  closeHold: 0.5
+  walkDelay: 0.70
+  walkSpeedScale: 0.56
+  closeHold: 0.14
   clipGlowColor: {r: 4.8, g: 9.6, b: 16, a: 1}
   clipGlowWidth: 0.18
   snapshotResolution: 256
@@ -250,9 +251,10 @@ MonoBehaviour:
   rims:
   - {fileID: 8714294947736892309}
   - {fileID: 3385831985926030674}
-  seamTime: 0.2
-  openTime: 0.3
-  flashTime: 0.25
+  exitDelay: 0.18
+  seamTime: 0.13
+  openTime: 0.21
+  flashTime: 0.16
   seamWidth: 0.05
   overshoot: 1.2
   edgeGlow: 1

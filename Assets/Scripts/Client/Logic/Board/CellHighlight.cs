@@ -35,5 +35,9 @@ namespace MiniChess.Client.Board
 
         /// <summary>범위 안에서 실제 피해 대상이 되는 적 또는 장애물.</summary>
         SkillHit,
+
+        /// <summary>순간이동을 확정하기 전에 표시하는 이동 대상의 출발 칸과 도착 칸.</summary>
+        WarpEntry,
+        WarpExit,
     }
 }
