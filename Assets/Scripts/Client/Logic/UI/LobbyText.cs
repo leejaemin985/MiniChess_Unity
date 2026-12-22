@@ -1,46 +1,105 @@
 using System.Collections.Generic;
+using System.Linq;
 using MiniChess.Protocol;
 
 namespace MiniChess.Client.UI
 {
-    /// <summary>대기방과 방 목록 화면의 문구.</summary>
+    /// <summary>
+    /// 로비(방 목록, 대기방) 화면의 문구와 방 목록 거르기.
+    /// 서버에 방 제목과 방장 닉네임이 아직 없어 방 제목은 방 Id 로 만들고, 목록 줄의 둘째 줄에는 방 상태를 쓴다.
+    /// </summary>
     public static class LobbyText
     {
         /// <summary>대기방의 자리 수(서버의 Room.Capacity, 경기 하나의 좌석 수).</summary>
         public const int RoomSeats = 2;
 
+        /// <summary>방 제목(방 목록 줄, 대기방 위쪽).</summary>
+        public static string RoomTitle(string roomId) => $"방 {roomId}";
+
+        /// <summary>방 목록 줄의 인원(예: 1/2).</summary>
+        public static string RoomCount(RoomSummary room) => $"{room.MemberCount}/{room.Capacity}";
+
+        /// <summary>방 목록 줄의 상태(제목 아래).</summary>
+        public static string RoomState(RoomSummary room) => room.Playing ? "경기 중" : room.CanEnter ? "입장 가능" : "가득 참";
+
         /// <summary>
-        /// 대기방 문구: 방 Id 와 자리마다 닉네임#태그(나), 준비 여부. 빈 자리와 경기 뒤 아직 돌아오지 않은 자리도 보인다.
-        /// 서버의 경기 수가 다 차 기다리는 중이면 몇 번째인지 보인다(준비를 취소하면 대기열에서 빠진다).
+        /// 검색어(방 Id 의 일부, 대소문자와 앞뒤 공백 무시)와 입장 가능만 보기로 거른 방 목록. 순서는 서버가 준 그대로다.
+        /// 검색어가 비어 있으면 거르지 않는다.
         /// </summary>
-        public static string Room(RoomStateMessage room)
+        public static List<RoomSummary> Filter(IEnumerable<RoomSummary> rooms, string query, bool enterableOnly)
         {
-            var lines = new List<string> { $"방 Id <b>{room.RoomId}</b>" };
-            List<RoomMember> members = room.Members ?? new List<RoomMember>();
-            for (int i = 0; i < RoomSeats; i++)
-            {
-                if (i >= members.Count)
-                {
-                    lines.Add("(빈 자리)");
-                    continue;
-                }
-
-                RoomMember member = members[i];
-                string state = !member.InRoom ? "돌아오는 중" : member.Ready ? "준비" : "대기";
-                lines.Add($"{member.Nickname}#{PlayerIds.Tag(member.PlayerId)}{(i == room.YourIndex ? " (나)" : "")}  -  {state}");
-            }
-
-            lines.Add(room.SessionQueuePosition > 0 ? $"서버 자리를 기다리는 중 ({room.SessionQueuePosition}번째)"
-                : members.Count < RoomSeats ? "상대가 들어오면 둘 다 준비해 시작합니다"
-                : "둘 다 준비하면 경기를 시작합니다");
-            return string.Join("\n", lines);
+            string key = RoomIds.Normalize(query) ?? string.Empty;
+            return rooms
+                .Where(room => room.RoomId != null && room.RoomId.Contains(key))
+                .Where(room => !enterableOnly || room.CanEnter)
+                .ToList();
         }
 
-        /// <summary>방 목록의 한 줄: 방 Id, 인원, 상태.</summary>
-        public static string RoomRow(RoomSummary room)
+        /// <summary>방 목록 자리에 띄울 안내. 보일 방이 있으면 빈 문자열.</summary>
+        /// <param name="total">받은 방 수.</param>
+        /// <param name="shown">거른 뒤 보이는 방 수.</param>
+        public static string ListStatus(bool loading, bool failed, int total, int shown)
         {
-            string state = room.Playing ? "경기 중" : room.CanEnter ? "입장 가능" : "가득 참";
-            return $"{room.RoomId}    {room.MemberCount}/{room.Capacity}    {state}";
+            if (loading)
+                return "불러오는 중...";
+            if (failed)
+                return "목록을 받지 못했습니다";
+            if (total == 0)
+                return "열린 방이 없습니다";
+            return shown == 0 ? "조건에 맞는 방이 없습니다" : string.Empty;
+        }
+
+        /// <summary>대기방 위쪽의 인원(예: 1/2). 경기 뒤 돌아오기를 기다리는 자리도 센다.</summary>
+        public static string MemberCount(RoomStateMessage room) => $"{room.Members?.Count ?? 0}/{RoomSeats}";
+
+        /// <summary>대기방의 경기 방식(예: 1:1 대전 • 4인 분대).</summary>
+        public static string MatchSummary(int unitsPerTeam) => $"1:1 대전 • {unitsPerTeam}인 분대";
+
+        /// <summary>대기방 자리의 이름: 닉네임 뒤에 작게 #태그, 내 자리면 (나). 빈 자리면 "빈 자리".</summary>
+        public static string SeatName(RoomStateMessage room, int seat)
+        {
+            RoomMember member = Member(room, seat);
+            if (member == null)
+                return "빈 자리";
+
+            string me = seat == room.YourIndex ? " (나)" : string.Empty;
+            return $"{member.Nickname}<size=65%>#{PlayerIds.Tag(member.PlayerId)}{me}</size>";
+        }
+
+        /// <summary>대기방 자리의 상태: 첫 자리(경기의 Player1)는 방장 표시를 붙인다. 빈 자리면 상대를 기다린다는 문구.</summary>
+        public static string SeatState(RoomStateMessage room, int seat)
+        {
+            RoomMember member = Member(room, seat);
+            if (member == null)
+                return "상대를 기다리는 중";
+
+            string state = !member.InRoom ? "돌아오는 중" : member.Ready ? "● 준비 완료" : "○ 준비 중";
+            return seat == 0 ? $"방장 · {state}" : state;
+        }
+
+        /// <summary>대기방 아래 안내: 서버 자리 대기 순번, 상대 기다림, 누구의 준비를 기다리는지.</summary>
+        public static string RoomStatus(RoomStateMessage room)
+        {
+            if (room.SessionQueuePosition > 0)
+                return $"서버 자리를 기다리고 있어요 ({room.SessionQueuePosition}번째)";
+
+            RoomMember me = Member(room, room.YourIndex);
+            RoomMember other = Member(room, 1 - room.YourIndex);
+            if (me == null || other == null)
+                return "상대를 기다리고 있어요";
+            if (!other.InRoom)
+                return "상대가 돌아오기를 기다리고 있어요";
+            if (me.Ready && other.Ready)
+                return "곧 경기를 시작해요";
+            if (me.Ready)
+                return "상대의 준비를 기다리고 있어요";
+            return other.Ready ? "준비하면 경기를 시작해요" : "둘 다 준비하면 경기를 시작해요";
+        }
+
+        private static RoomMember Member(RoomStateMessage room, int seat)
+        {
+            List<RoomMember> members = room.Members;
+            return members != null && seat >= 0 && seat < members.Count ? members[seat] : null;
         }
     }
 }

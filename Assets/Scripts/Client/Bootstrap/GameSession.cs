@@ -53,6 +53,8 @@ namespace MiniChess.Client.Bootstrap
         [SerializeField] private string serverUrl = "ws://localhost:5055/ws";
         [Tooltip("서버와 주고받는 메시지를 콘솔에 남긴다.")]
         [SerializeField] private bool logNetwork = true;
+        [Tooltip("로비의 뒤로 가기로 돌아갈 로그인 씬 이름(빌드 씬 목록에 있어야 한다).")]
+        [SerializeField] private string loginScene = "Login";
 
         [Header("Test Mode (로컬 경기 전용, 사람이 조작하는 팀에만 적용. 온라인에서는 무시)")]
         [Tooltip("이동/기본 공격/스킬이 AP 를 쓰지 않는다.")]

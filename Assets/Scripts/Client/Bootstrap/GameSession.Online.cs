@@ -6,22 +6,26 @@ using MiniChess.Core.Controller;
 using MiniChess.Core.Turns;
 using MiniChess.Protocol;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace MiniChess.Client.Bootstrap
 {
-    // 온라인: 접속 패널의 주소와 닉네임으로 로그인해 대기방에 들어가기, 방 목록, 준비, 방으로 돌아가기, 경기 시작과 연결 끊김 알림.
+    // 온라인: 로비의 서버 주소와 닉네임으로 로그인해 대기방에 들어가기, 방 목록, 준비, 방으로 돌아가기, 경기 시작과 연결 끊김 알림, 로그인 씬으로 돌아가기.
     public partial class GameSession
     {
+        /// <summary>서버 주소를 비워 두면 쓰는 기본 서버 주소(인스펙터의 serverUrl).</summary>
+        public string DefaultServerUrl => serverUrl;
+
         /// <summary>
-        /// 입력한 서버 주소로 로그인하고 접속해 온라인 경기를 시작한다. "IP:포트"(예: 192.168.100.23:5055) 또는 "IP"(포트는 serverUrl 의 것).
-        /// 경로(/ws)와 스킴은 serverUrl 을 따른다. "ws://" / "wss://" 로 시작하는 전체 주소(예: 터널 주소)는 그대로 쓴다.
+        /// 서버 주소로 로그인하고 접속해 온라인 경기를 시작한다. "IP:포트"(예: 192.168.100.23:5055) 또는 "IP"(포트는 serverUrl 의 것).
+        /// 경로(/ws)와 스킴은 serverUrl 을 따른다. "ws://" / "wss://" 로 시작하는 전체 주소(예: 터널 주소)는 그대로 쓴다. 비어 있으면 serverUrl.
         /// mode: 빠른 입장, 방 만들기, 방 입장(roomId 의 방).
         /// nickname: 그 서버의 게스트 계정 닉네임(Nicknames 규칙). 계정이 없으면 이 닉네임으로 만들고, 계정 닉네임과 다르면 바꾼다.
         /// </summary>
         public void StartOnline(string address, string nickname, MatchMode mode, string roomId = null)
         {
             // serverUrl 은 주소를 만드는 기준이라 바꾸지 않는다(바꾸면 다음 "IP:포트" 입력이 앞서 입력한 전체 주소의 스킴과 경로를 물려받는다).
-            if (!_match.TryPrepareOnline(serverUrl, address, nickname, mode, roomId, out string error))
+            if (!_match.TryPrepareOnline(serverUrl, OrDefaultServer(address), nickname, mode, roomId, out string error))
             {
                 ReportFailure(error);
                 return;
@@ -33,11 +37,12 @@ namespace MiniChess.Client.Bootstrap
         }
 
         /// <summary>
-        /// 입력한 서버 주소(StartOnline 과 같은 형식)의 방 목록을 받아 done 에 넘긴다. 실패하면 이유를 안내하고 null 을 넘긴다.
+        /// 서버 주소(StartOnline 과 같은 형식, 비어 있으면 serverUrl)의 방 목록을 받아 done 에 넘긴다. 실패하면 이유를 안내하고 null 을 넘긴다.
         /// 앞서 받던 목록은 버린다(그 done 은 불리지 않는다). 고른 방에는 StartOnline 의 방 입장으로 들어간다.
         /// </summary>
         public void FetchRoomList(string address, Action<RoomListResponse> done)
         {
+            address = OrDefaultServer(address);
             if (!ServerAddress.TryResolve(serverUrl, address, out string url))
             {
                 ReportFailure(ServerAddress.FormatErrorText(address));
@@ -57,6 +62,19 @@ namespace MiniChess.Client.Bootstrap
         public void CancelRoomList()
         {
             _roomList.Cancel();
+        }
+
+        /// <summary>온라인 연결과 받던 방 목록을 그만두고 로그인 씬으로 돌아간다(로비의 뒤로 가기).</summary>
+        public void ReturnToLogin()
+        {
+            _roomList.Cancel();
+            _match.LeaveOnline();
+            SceneManager.LoadScene(loginScene);
+        }
+
+        private string OrDefaultServer(string address)
+        {
+            return string.IsNullOrWhiteSpace(address) ? serverUrl : address.Trim();
         }
 
         /// <summary>대기방에서 나가(또는 로그인이나 들어가기를 그만두고) 접속 화면으로 돌아간다. 연결을 끊으면 서버가 그 자리를 비운다.</summary>

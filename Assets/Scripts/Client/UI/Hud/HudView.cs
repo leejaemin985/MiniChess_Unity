@@ -12,7 +12,7 @@ using UnityEngine.UI;
 namespace MiniChess.Client.UI
 {
     /// <summary>
-    /// 턴 종료 버튼, 상태이상 설명 창, 실패 이유/점령 알림 토스트, 경기 종료 패널, 로컬 경기 설정 창(LocalSettingsPanelView).위 정보 바(TopBar)와 아래 유닛 패널(UnitInfoPanel), 배치 전 캐릭터 선택 화면(CharacterSelect), 시작 화면 접속 패널(ConnectPanel)은 프리팹으로 띄운다.
+    /// 턴 종료 버튼, 상태이상 설명 창, 실패 이유/점령 알림 토스트, 경기 종료 패널, 로컬 경기 설정 창(LocalSettingsPanelView).위 정보 바(TopBar)와 아래 유닛 패널(UnitInfoPanel), 배치 전 캐릭터 선택 화면(CharacterSelect), 시작 화면 로비(LobbyScreen: 방 목록, 대기방)는 프리팹으로 띄운다.
     /// GameSession 이벤트를 받아 상태를 다시 그리고, 버튼 입력은 GameSession 에 요청한다.
     /// </summary>
     public class HudView : MonoBehaviour
@@ -30,6 +30,9 @@ namespace MiniChess.Client.UI
         private const float GameOverButtonGap = 20f;
         private const float RestartWidth = 320f;
         private const float SettingsWidth = 200f;
+
+        /// <summary>토스트의 캔버스 정렬 순서. 로비 프리팹(5)보다 위, 로컬 경기 설정 창(100)보다 아래.</summary>
+        private const int ToastSortingOrder = 50;
 
         [SerializeField] private float toastDuration = 1.5f;
 
@@ -200,7 +203,7 @@ namespace MiniChess.Client.UI
             BuildToast(root);
             _localSettings = LocalSettingsPanelView.Create(transform, _session);
             BuildGameOverPanel(root);
-            CreatePrefabPanel<ConnectPanelView>(ConnectPanelView.ResourcePath)?.Bind(_session, _localSettings.Open);
+            CreatePrefabPanel<LobbyScreenView>(LobbyScreenView.ResourcePath)?.Bind(_session, _localSettings.Open);
         }
 
         /// <summary>어두운 바탕 + 옅은 둥근 테두리 버튼(위 정보 바의 버튼과 같은 모양).</summary>
@@ -236,6 +239,11 @@ namespace MiniChess.Client.UI
             Image background = UiFactory.CreatePanel(root, "Toast", new Color(0f, 0f, 0f, 0.7f));
             background.raycastTarget = false;
             UiFactory.Place(background.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 240f), new Vector2(700f, 70f));
+
+            // 화면을 다 덮는 로비(프리팹 캔버스) 위에도 보이게 따로 정렬한다(로컬 경기 설정 창보다는 아래).
+            var canvas = background.gameObject.AddComponent<Canvas>();
+            canvas.overrideSorting = true;
+            canvas.sortingOrder = ToastSortingOrder;
 
             _toastGroup = background.gameObject.AddComponent<CanvasGroup>();
             _toastGroup.alpha = 0f;
