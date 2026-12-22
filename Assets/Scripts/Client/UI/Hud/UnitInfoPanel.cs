@@ -18,8 +18,7 @@ namespace MiniChess.Client.UI
     /// 모양은 프리팹(Resources/UI/UnitInfoPanel)에서 자유롭게 바꾸고, 아래 참조만 유지하면 된다.
     /// 상태 칸은 상태 칸 프리팹, 스킬 버튼은 템플릿(비활성 자식)을 복제해 만든다. 유닛을 고르지 않았으면 Content 를 숨긴다.
     /// 스킬 버튼을 누르면 스킬 지정 모드로 들어가고, 다시 누르면 취소한다(사용 불가면 이유가 토스트로 뜬다).
-    /// 스킬 버튼이나 상태 칸에 마우스를 올리면 그 위에 짧은 설명 말풍선을 띄운다(스킬: SkillDescriptionCatalog, 상태: StatusVisual 설명).
-    /// 마우스를 올린 것이 없으면 지정 중인 스킬 버튼 위에 띄운다. 누를 수 없는 스킬(상대 유닛, 대상 없음)도 마우스를 올리면 볼 수 있다.
+    /// 스킬 설명과 대상 선택 안내는 전용 줄에, 긴 상태 설명은 패널 위 말풍선에 표시한다.
     /// 스킬 버튼에 마우스를 올리면 보드에 그 스킬의 사거리도 미리 그린다(BattleSelection.PreviewSkill).
     /// 스킬 버튼, 평타 버튼, 스킬 툴팁은 부분 파일 UnitInfoPanel.Skills 에 있다.
     /// </summary>
@@ -30,12 +29,13 @@ namespace MiniChess.Client.UI
 
         [Tooltip("하단 HUD 바탕. 전투 중에만 보인다(배치 단계는 배치 패널이 아래를 쓴다).")]
         [SerializeField] private GameObject bottom;
+        internal RectTransform Bottom => (RectTransform)bottom.transform;
         [Tooltip("팀 공용 AP 게이지. 유닛 선택과 상관없이 같은 자리에 보인다.")]
         [SerializeField] private ApGaugeView apGauge;
         [Tooltip("유닛을 골랐을 때만 보이는 부분.")]
         [SerializeField] private GameObject content;
 
-        [Header("Confirm (확정 전 후보가 있을 때만)")]
+        [Header("Action (조준, 확정, 턴 종료)")]
         [SerializeField] private GameObject confirmBar;
         [SerializeField] private Button cancelButton;
         [Tooltip("회전 가능한 스킬 후보일 때만 취소와 확정 사이에 보인다. 숨으면 확정 버튼이 그 자리까지 왼쪽으로 넓어진다(취소 자리/폭, 확정 오른쪽 끝/높이는 그대로).")]
@@ -100,6 +100,11 @@ namespace MiniChess.Client.UI
         /// <summary>스킬 버튼 줄 맨 앞의 평타(기본 공격) 버튼. 스킬 버튼 템플릿을 복제해 만든다.</summary>
         private SkillButtonView _attackButton;
         private InfoBubbleView _tooltip;
+        private TMP_Text _readout;
+        private TMP_Text _backText;
+        private bool _endingTurn;
+        private static readonly Color Gold = new Color32(0xF8, 0xCF, 0x84, 0xFF);
+        private static readonly Color Ink = new Color32(0x21, 0x19, 0x30, 0xFF);
         /// <summary>마우스가 올라와 있는 스킬 버튼/상태 칸 순번. 없으면 -1.</summary>
         private int _hoverSkill = -1;
         private int _hoverChip = -1;
@@ -118,9 +123,12 @@ namespace MiniChess.Client.UI
             skillTemplate.gameObject.SetActive(false);
             CreateAttackButton();
             _tooltip = InfoBubbleView.Create(transform);
-            cancelButton.onClick.AddListener(_selection.CancelCandidate);
+            BuildRoster();
+            BuildReadout();
+            _backText = cancelButton.GetComponentInChildren<TMP_Text>(true);
+            cancelButton.onClick.AddListener(OnBack);
             rotateButton.onClick.AddListener(_selection.RotateCandidate);
-            confirmButton.onClick.AddListener(_selection.ConfirmCandidate);
+            confirmButton.onClick.AddListener(OnPrimary);
 
             _selection.SelectionChanged += Refresh;
             _selection.PreviewChanged += RefreshGauge;
@@ -145,6 +153,7 @@ namespace MiniChess.Client.UI
 
         private void Refresh()
         {
+            _endingTurn = false;
             // 선택한 유닛, 없으면 정보만 보는 유닛(상대 유닛 등).
             Unit unit = _selection.Displayed;
             GameState state = _session.State;
@@ -152,6 +161,7 @@ namespace MiniChess.Client.UI
 
             bool visible = unit != null && state != null && !state.IsGameOver && unit.IsPlaced;
             content.SetActive(visible);
+            RefreshRoster(!visible && state?.Phase == GamePhase.Battle);
             if (!visible)
             {
                 _tooltip.Hide();
@@ -177,26 +187,83 @@ namespace MiniChess.Client.UI
 
             Team team = _session.SoleLocalTeam ?? state.CurrentTeam;
             ApPool ap = state.GetPlayer(team).Ap;
-            int preview = _selection.PreviewApTeam == team ? _selection.PreviewApCost : 0;
+            int preview = !_session.IsBusy && _selection.PreviewApTeam == team ? _selection.PreviewApCost : 0;
             apGauge.Show(ap.Current, ap.Max, preview);
-            RefreshConfirm();
+            RefreshActionBar();
         }
 
-        /// <summary>
-        /// 후보 행동이 있으면 취소/(회전)/확정 버튼("돌진 확정 · ◆ 3"). 회전 버튼은 회전 가능한 스킬 후보일 때만 보인다.
-        /// 서버 결과 대기/행동 연출 중에는 누를 수 없고, 스킬이 지금 방향으로 쓸 수 없으면 확정만 막는다(회전은 그대로 열어 둔다).
-        /// </summary>
-        private void RefreshConfirm()
+        private bool IsTargeting => _selection.PendingSkillId != null || _selection.IsAttackPending;
+
+        // 이미 고른 칸은 한 번에 하나씩만 취소한다. 우클릭의 회전 동작과 구분한다.
+        private void OnBack()
         {
-            CandidateKind kind = _selection.Candidate;
-            confirmBar.SetActive(kind != CandidateKind.None);
-            if (kind == CandidateKind.None)
+            if (_session.IsBusy)
+                return;
+            if (_endingTurn)
+            {
+                _endingTurn = false;
+                RefreshActionBar();
+            }
+            else if (IsTargeting || _selection.Candidate != CandidateKind.None)
+                _selection.StepBack();
+            else
+                _selection.Deselect();
+        }
+
+        private void OnPrimary()
+        {
+            GameState state = _session.State;
+            if (state?.Phase != GamePhase.Battle || _session.IsBusy || !_session.IsLocallyControlled(state.CurrentTeam))
                 return;
 
-            confirmText.text = $"{CandidateLabel(kind)} 확정 · {HudPalette.Ap(_selection.CandidateCost)}";
-            confirmButton.interactable = _selection.CanConfirm;
-            rotateButton.gameObject.SetActive(_selection.CanRotateCandidate);
-            rotateButton.interactable = _selection.CanActOnCandidate;
+            if (_selection.Candidate != CandidateKind.None)
+            {
+                if (_selection.CanConfirm)
+                    _selection.ConfirmCandidate();
+            }
+            else if (!IsTargeting)
+            {
+                if (_endingTurn)
+                {
+                    _endingTurn = false;
+                    _session.TryEndTurn();
+                }
+                else
+                    _endingTurn = true;
+                RefreshActionBar();
+            }
+        }
+
+        private void RefreshActionBar()
+        {
+            GameState state = _session.State;
+            if (state?.Phase != GamePhase.Battle)
+                return;
+
+            bool busy = _session.IsBusy;
+            bool control = !busy && _session.IsLocallyControlled(state.CurrentTeam);
+            CandidateKind kind = _selection.Candidate;
+            bool candidate = control && kind != CandidateKind.None;
+            bool aiming = control && IsTargeting;
+            bool ready = candidate && _selection.CanConfirm;
+            bool gold = ready || (control && _endingTurn);
+
+            confirmBar.SetActive(true);
+            rotateButton.gameObject.SetActive(candidate && _selection.CanRotateCandidate);
+            rotateButton.interactable = candidate && _selection.CanActOnCandidate;
+            cancelButton.gameObject.SetActive(!busy && (_endingTurn || _selection.Displayed != null));
+            _backText.text = _endingTurn ? "계속하기" : candidate || aiming ? "뒤로" : "선택 해제";
+            confirmButton.interactable = control && (candidate ? ready : !aiming);
+            confirmButton.targetGraphic.color = gold ? Gold : Ink;
+            confirmText.color = gold ? Ink : Gold;
+            if (!control)
+                confirmText.text = busy ? "행동 중" : "상대 턴";
+            else if (candidate)
+                confirmText.text = $"{CandidateLabel(kind)} 확정  ·  {_selection.CandidateCost} AP";
+            else if (aiming)
+                confirmText.text = TargetPrompt();
+            else
+                confirmText.text = _endingTurn ? $"턴 종료 확정  ·  남은 {state.CurrentPlayer.Ap.Current} AP" : "턴 종료";
         }
 
         private string CandidateLabel(CandidateKind kind)
@@ -223,7 +290,7 @@ namespace MiniChess.Client.UI
             if (portraitFrame != null)
                 portraitFrame.color = _teamColor(unit.Team);
 
-            nameText.text = unit.Stats.Base.Name;
+            nameText.text = ShortName(unit);
             hpText.text = $"{unit.Stats.CurrentHp} / {unit.Stats.MaxHp} HP";
 
             SetFill(hpFill, Ratio(unit.Stats.CurrentHp, unit.Stats.MaxHp));
@@ -271,6 +338,9 @@ namespace MiniChess.Client.UI
                     visual != null ? visual.Color : fallbackStatusColor);
             }
         }
+
+        private string ShortName(Unit unit) =>
+            _session.Content.Lobby.Characters?.FindShortName(unit.Stats.Base.Id, unit.Stats.Base.Name) ?? unit.Stats.Base.Name;
 
         private static float Ratio(int value, int max) => max > 0 ? Mathf.Clamp01((float)value / max) : 0f;
 

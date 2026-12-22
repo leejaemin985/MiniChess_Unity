@@ -138,7 +138,7 @@ namespace MiniChess.Client.Tests
         }
 
         [Fact]
-        public void UnreachableCell_ReportsWhy_AndDeselects()
+        public void UnreachableCell_ReportsWhy_AndKeepsUnit()
         {
             var far = new Position(0, 4);
             MoveFailReason reason = _game.GetMovePreview(_p1[0], far).FailReason;
@@ -148,7 +148,21 @@ namespace MiniChess.Client.Tests
             _selection.OnCellClicked(far);
 
             Assert.Equal(FailReasonText.Describe(reason), Assert.Single(_host.Failures));
-            Assert.Null(_selection.Selected);
+            Assert.Equal(_p1[0], _selection.Selected.Id);
+            Assert.Empty(_host.Sent);
+        }
+
+        [Fact]
+        public void InvalidMove_ClearsPriorConfirmationAndCost_WithoutLosingUnit()
+        {
+            _selection.OnCellClicked(ArcherCell);
+            _selection.OnCellClicked(ArcherForward);
+            Assert.True(_selection.CanConfirm);
+            _selection.OnCellClicked(new Position(0, 4));
+            Assert.False(_selection.CanConfirm);
+            Assert.Equal(0, _selection.PreviewApCost);
+            Assert.Equal(_p1[1], _selection.Selected.Id);
+            _selection.ConfirmCandidate();
             Assert.Empty(_host.Sent);
         }
 
@@ -215,7 +229,7 @@ namespace MiniChess.Client.Tests
         }
 
         [Fact]
-        public void SkillTargeting_EndsOnANonCandidateCell()
+        public void SkillTargeting_IgnoresMistaps_AndMobileBackUndoesRatherThanRotates()
         {
             var outside = new Position(6, 0);
             Assert.DoesNotContain(outside, _game.GetSkillTargets(_p1[3], ScythePiece.SlashId));
@@ -224,8 +238,41 @@ namespace MiniChess.Client.Tests
             _selection.BeginSkill(ScythePiece.SlashId);
             _selection.OnCellClicked(outside);
 
+            Assert.Single(_host.Failures);
+            Assert.Equal(ScythePiece.SlashId, _selection.PendingSkillId);
+            _selection.OnCellClicked(new Position(3, 3));
+            _selection.OnCellClicked(outside);
+            Assert.Equal(CandidateKind.Skill, _selection.Candidate);
+            _selection.StepBack();
+            Assert.Equal(CandidateKind.None, _selection.Candidate);
+            Assert.Equal(ScythePiece.SlashId, _selection.PendingSkillId);
+            _selection.StepBack();
             Assert.Null(_selection.PendingSkillId);
             Assert.Equal(_p1[3], _selection.Selected.Id);
+        }
+
+        [Fact]
+        public void SlashPreview_RecountsVisibleTargetsOnRotation_AndClearsOnBack()
+        {
+            _selection.OnCellClicked(ScytheCell);
+            _selection.OnCellClicked(new Position(4, 1));
+            _selection.ConfirmCandidate();
+            _selection.OnStateChanged();
+            _selection.OnCellClicked(new Position(4, 4));
+            _selection.ConfirmCandidate();
+            _selection.OnStateChanged();
+            Assert.Equal(new Position(4, 4), _selection.Selected.Position);
+            _selection.BeginSkill(ScythePiece.SlashId);
+            _selection.OnCellClicked(new Position(2, 5));
+            Assert.Equal(3, _selection.PreviewEnemyCount);
+            Assert.Equal(3, Marked(CellHighlight.SkillHit).Count);
+            Assert.Equal(6, _selection.PreviewDamagePerEnemy);
+            _selection.RotateCandidate();
+            Assert.Equal(1, _selection.PreviewEnemyCount);
+            Assert.Single(Marked(CellHighlight.SkillHit));
+            _selection.StepBack();
+            Assert.Empty(_selection.PreviewEnemies);
+            Assert.Equal(0, _selection.PreviewDamagePerEnemy);
         }
 
         [Fact]
@@ -242,6 +289,10 @@ namespace MiniChess.Client.Tests
             List<Position> secondStep = _game.GetSkillTargets(seamstress, SeamstressPiece.WarpId, new[] { ally });
             Assert.Equal(CandidateKind.None, _selection.Candidate);
             Assert.Equal(new[] { ally }, Marked(CellHighlight.SkillChosen));
+            Assert.Equal(secondStep.ToHashSet(), Marked(CellHighlight.SkillTarget).ToHashSet());
+
+            _selection.OnCellClicked(new Position(6, 6));
+            Assert.Equal(1, _selection.ChosenCount);
             Assert.Equal(secondStep.ToHashSet(), Marked(CellHighlight.SkillTarget).ToHashSet());
 
             Position destination = secondStep[0];

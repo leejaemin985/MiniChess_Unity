@@ -3,8 +3,6 @@ using System.Linq;
 using MiniChess.Client.Bootstrap;
 using MiniChess.Client.Common;
 using MiniChess.Client.Interaction;
-using MiniChess.Client.Visuals;
-using MiniChess.Core.Common;
 using MiniChess.Core.Data;
 using TMPro;
 using UnityEngine;
@@ -12,70 +10,48 @@ using UnityEngine.UI;
 
 namespace MiniChess.Client.UI
 {
-    /// <summary>
-    /// 배치 단계 UI(편성을 확정한 뒤). 아래에서부터 [편성 변경 · 배치 확정] → [편성한 캐릭터 얼굴 버튼 한 줄] → [안내] 순으로 쌓는다.
-    /// 캐릭터를 고르는 일은 캐릭터 선택 화면(CharacterSelectView)이 맡고, 여기서는 편성한 캐릭터만 골라 칸에 놓는다.
-    /// 입력은 PlacementDraft 에 넘기고, 배치 단계가 아니거나 편성 전이면 숨는다.
-    /// </summary>
+    /// <summary>편성 확정 후의 배치 패널. 카드 번호와 판 위의 번호는 같은 편성 순서를 따른다.</summary>
     public class PlacementPanelView : MonoBehaviour
     {
-        private static readonly Color AvailableColor = new Color(0.15f, 0.35f, 0.55f, 0.95f);
-        private static readonly Color SelectedColor = HudPalette.Selected;
-        private static readonly Color PlacedColor = new Color(HudPalette.Confirm.r, HudPalette.Confirm.g, HudPalette.Confirm.b, 0.95f);
-        private static readonly Color DimFaceColor = new Color(0.55f, 0.55f, 0.55f, 1f);
+        private static readonly Color Gold = new Color32(0xF8, 0xCF, 0x84, 0xFF);
+        private static readonly Color Ink = new Color32(0x21, 0x19, 0x30, 0xFF);
+        private static readonly Color Placed = new Color32(0x9B, 0xE5, 0xCE, 0xFF);
 
-        private const float ButtonWidth = 190f;
-        private const float ButtonHeight = 220f;
-        private const float ButtonSpacing = 210f;
-        private const float NameHeight = 50f;
-        private const float FaceInset = 6f;
-        // 맨 아래는 편성 변경/배치 확정 버튼 자리.
-        private const float BottomMargin = 140f;
+        private const float Height = 494f;
+        private const float CardHeight = 230f;
+        private const float NameHeight = 54f;
+
+        private sealed class Card
+        {
+            public string Id;
+            public Button Button;
+            public Image Face;
+            public Image Border;
+            public Image Badge;
+            public TextMeshProUGUI Label;
+            public TextMeshProUGUI Number;
+        }
 
         private GameSession _session;
         private PlacementDraft _placement;
-
-        /// <summary>캐릭터 얼굴과 짧은 이름(로비 자원). 없으면 null.</summary>
-        private CharacterVisualCatalog Characters => _session.Content.Lobby.Characters;
-
         private RectTransform _root;
-        private TextMeshProUGUI _title;
+        private RectTransform _row;
+        private TextMeshProUGUI _instruction;
+        private TextMeshProUGUI _counter;
         private Button _confirmButton;
-        private readonly List<(string CharacterId, Button Button, Image Background, Image Face, TextMeshProUGUI Label)> _buttons =
-            new List<(string, Button, Image, Image, TextMeshProUGUI)>();
+        private TextMeshProUGUI _confirmLabel;
+        private readonly List<Card> _cards = new List<Card>();
 
         public static PlacementPanelView Create(Transform canvasRoot, GameSession session, PlacementDraft placement)
         {
             RectTransform root = UiFactory.CreateRect(canvasRoot, "PlacementPanel");
-            UiFactory.Stretch(root);
-
             var view = root.gameObject.AddComponent<PlacementPanelView>();
+            view._session = session;
+            view._placement = placement;
             view.Build(root);
-            view.Bind(session, placement);
+            placement.Changed += view.Refresh;
+            view.Refresh();
             return view;
-        }
-
-        private void Build(RectTransform root)
-        {
-            _root = root;
-
-            _title = UiFactory.CreateText(root, "Title", 34f, TextAlignmentOptions.Bottom);
-            _title.enableWordWrapping = true; // 세로 화면에서 안내 문구가 두 줄로 넘어간다
-            UiFactory.Place(_title.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, BottomMargin + ButtonHeight + 10f), new Vector2(1000f, 130f));
-
-            Button change = UiFactory.CreateButton(root, "ChangeLineup", "편성 변경", AvailableColor, () => _placement.ReopenLineup());
-            UiFactory.Place((RectTransform)change.transform, new Vector2(0.5f, 0f), new Vector2(-210f, 30f), new Vector2(360f, 90f));
-
-            _confirmButton = UiFactory.CreateButton(root, "Confirm", "배치 확정", SelectedColor, () => _placement.Confirm());
-            UiFactory.Place((RectTransform)_confirmButton.transform, new Vector2(0.5f, 0f), new Vector2(210f, 30f), new Vector2(360f, 90f));
-        }
-
-        private void Bind(GameSession session, PlacementDraft placement)
-        {
-            _session = session;
-            _placement = placement;
-            _placement.Changed += Refresh;
-            Refresh();
         }
 
         private void OnDestroy()
@@ -84,84 +60,159 @@ namespace MiniChess.Client.UI
                 _placement.Changed -= Refresh;
         }
 
+        private void Build(RectTransform root)
+        {
+            _root = root;
+            root.pivot = new Vector2(0.5f, 0f);
+            root.sizeDelta = new Vector2(0f, Height);
+            root.anchoredPosition = Vector2.zero;
+            root.gameObject.AddComponent<Image>().color = new Color32(0x17, 0x14, 0x24, 0xFA);
+
+            Image line = UiFactory.CreatePanel(root, "Edge", HudPalette.ApFilled);
+            Place(line.rectTransform, 0f, 1f, Height - 2f, 2f, 0f);
+            _instruction = UiFactory.CreateText(root, "Instruction", 34f, TextAlignmentOptions.Left);
+            Place(_instruction.rectTransform, 0f, 0.8f, 394f, 94f, 36f);
+            _instruction.enableAutoSizing = true;
+            _instruction.fontSizeMin = 25f;
+            _instruction.fontSizeMax = 34f;
+            _counter = UiFactory.CreateText(root, "Count", 40f, TextAlignmentOptions.Right);
+            Place(_counter.rectTransform, 0.8f, 1f, 394f, 94f, 28f);
+            _counter.fontStyle = FontStyles.Bold;
+            _counter.color = Gold;
+
+            _row = UiFactory.CreateRect(root, "Lineup");
+            Place(_row, 0f, 1f, 157f, CardHeight, 26f);
+
+            Button change = UiFactory.CreateButton(root, "ChangeLineup", "편성 변경", HudPalette.ApEmpty, () => _placement.ReopenLineup());
+            Place((RectTransform)change.transform, 0f, 0.40f, 24f, 112f, 34f);
+            Round((Image)change.targetGraphic);
+            Frame(change.transform, HudPalette.ButtonBorder, 2f);
+            _confirmButton = UiFactory.CreateButton(root, "Confirm", "배치 확정", Gold, () => _placement.Confirm());
+            Place((RectTransform)_confirmButton.transform, 0.40f, 1f, 24f, 112f, 34f);
+            ((RectTransform)change.transform).offsetMax += new Vector2(22f, 0f);
+            ((RectTransform)_confirmButton.transform).offsetMin -= new Vector2(22f, 0f);
+            Round((Image)_confirmButton.targetGraphic);
+            _confirmLabel = _confirmButton.GetComponentInChildren<TextMeshProUGUI>();
+            _confirmLabel.fontStyle = FontStyles.Bold;
+            _confirmLabel.fontSize = 39f;
+        }
+
+        private static void Place(RectTransform rect, float left, float right, float y, float height, float inset)
+        {
+            rect.anchorMin = new Vector2(left, 0f);
+            rect.anchorMax = new Vector2(right, 0f);
+            rect.offsetMin = new Vector2(inset, y);
+            rect.offsetMax = new Vector2(-inset, y + height);
+        }
+
+        private static void Round(Image image, float thickness = 0f)
+        {
+            image.sprite = RoundedSprite.GetShape(16f, thickness);
+            image.type = Image.Type.Sliced;
+        }
+
+        private static Image Frame(Transform parent, Color color, float thickness)
+        {
+            Image frame = UiFactory.CreatePanel(parent, "Frame", color);
+            frame.raycastTarget = false;
+            UiFactory.Stretch(frame.rectTransform);
+            Round(frame, thickness);
+            return frame;
+        }
+
+        private void LateUpdate()
+        {
+            Rect safe = Screen.safeArea;
+            if (safe.width <= 0 || safe.height <= 0 || Screen.width <= 0 || Screen.height <= 0)
+                return;
+
+            float y = safe.yMin / Screen.height;
+            _root.anchorMin = new Vector2(safe.xMin / Screen.width, y);
+            _root.anchorMax = new Vector2(safe.xMax / Screen.width, y);
+        }
+
         private void Refresh()
         {
-            Team? team = _placement.PlacingTeam;
-            bool visible = team.HasValue && _placement.IsLineupConfirmed;
+            bool visible = _placement.PlacingTeam.HasValue && _placement.IsLineupConfirmed;
             _root.gameObject.SetActive(visible);
             if (!visible)
                 return;
 
-            EnsureButtons();
-            LayoutCharacterButtons();
-
-            _title.text = $"{TeamText.Whose(team.Value, _session.SoleLocalTeam)} 배치  ({_placement.Pending.Count}/{_placement.RequiredCount})\n"
-                + "<size=75%>캐릭터를 고르고 하이라이트된 자기 시작 칸을 클릭하세요. 놓인 칸을 다시 클릭하면 뺍니다.</size>";
-
-            _confirmButton.interactable = _placement.CanConfirm;
-        }
-
-        /// <summary>편성한 캐릭터 버튼을 한 줄로 가운데 정렬한다. 고른 캐릭터는 강조, 놓은 캐릭터는 얼굴을 어둡게 한다.</summary>
-        private void LayoutCharacterButtons()
-        {
-            for (int i = 0; i < _buttons.Count; i++)
+            EnsureCards();
+            bool ready = _placement.CanConfirm;
+            _counter.text = $"{_placement.Pending.Count} / {_placement.RequiredCount}";
+            _instruction.text = ready ? "배치 완료 · 놓인 칸을 누르면 다시 고릅니다" : "캐릭터를 고른 뒤 표시된 빈칸을 누르세요";
+            foreach (Card card in _cards)
             {
-                (string characterId, Button button, Image background, Image face, TextMeshProUGUI _) = _buttons[i];
-                float x = (i - (_buttons.Count - 1) * 0.5f) * ButtonSpacing;
-                UiFactory.Place((RectTransform)button.transform, new Vector2(0.5f, 0f), new Vector2(x, BottomMargin), new Vector2(ButtonWidth, ButtonHeight));
-
-                bool placed = _placement.IsPlaced(characterId);
-                background.color = _placement.SelectedCharacterId == characterId ? SelectedColor : placed ? PlacedColor : AvailableColor;
-                face.color = placed ? DimFaceColor : Color.white;
+                bool placed = _placement.IsPlaced(card.Id);
+                bool selected = _placement.SelectedCharacterId == card.Id;
+                Color accent = selected ? Gold : placed ? Placed : HudPalette.ButtonBorder;
+                card.Border.color = accent;
+                card.Label.color = selected || placed ? accent : Color.white;
+                card.Badge.color = selected || placed ? accent : Ink;
+                card.Number.color = selected || placed ? Ink : Color.white;
+                card.Face.color = placed && !selected ? Color.Lerp(Color.white, Ink, 0.38f) : Color.white;
+                if (selected)
+                    _instruction.text = $"<color=#F8CF84>{card.Label.text}</color>　·　{(placed ? "옮길 빈칸" : "배치할 빈칸")}을 누르세요";
             }
+
+            _confirmButton.interactable = ready;
+            _confirmButton.targetGraphic.color = ready ? Gold : HudPalette.ApEmpty;
+            _confirmLabel.color = ready ? Ink : HudPalette.ButtonBorder;
         }
 
-        /// <summary>확정한 편성으로 버튼을 만든다. 편성이 바뀌면 다시 만든다.</summary>
-        private void EnsureButtons()
+        private void EnsureCards()
         {
             IReadOnlyList<string> lineup = _placement.Lineup;
-            if (_buttons.Select(b => b.CharacterId).SequenceEqual(lineup))
+            if (_cards.Select(card => card.Id).SequenceEqual(lineup))
                 return;
 
-            foreach (var entry in _buttons)
-                Destroy(entry.Button.gameObject);
-            _buttons.Clear();
+            foreach (Card card in _cards)
+                Destroy(card.Button.gameObject);
+            _cards.Clear();
 
             IReadOnlyList<CharacterDefinition> characters = _session.Game.GetCharacters();
-            foreach (string characterId in lineup)
+            for (int i = 0; i < lineup.Count; i++)
             {
-                string id = characterId;
-                Button button = UiFactory.CreateButton(_root, $"Character {id}", CharacterName(characters, id), AvailableColor,
-                    () => _placement.SelectCharacter(id));
-
-                Image face = UiFactory.CreatePanel(button.transform, "Face", Color.white);
-                face.raycastTarget = false;
-                face.preserveAspect = true;
-                face.sprite = Characters != null ? Characters.FindFace(id) : null;
-                face.enabled = face.sprite != null;
-                face.rectTransform.anchorMin = Vector2.zero;
-                face.rectTransform.anchorMax = Vector2.one;
-                face.rectTransform.offsetMin = new Vector2(FaceInset, NameHeight);
-                face.rectTransform.offsetMax = new Vector2(-FaceInset, -FaceInset);
-
-                TextMeshProUGUI label = button.GetComponentInChildren<TextMeshProUGUI>();
-                label.fontSize = 28f;
-                label.transform.SetAsLastSibling();
-                label.rectTransform.anchorMin = Vector2.zero;
-                label.rectTransform.anchorMax = new Vector2(1f, 0f);
-                label.rectTransform.pivot = new Vector2(0.5f, 0f);
-                label.rectTransform.offsetMin = Vector2.zero;
-                label.rectTransform.offsetMax = new Vector2(0f, NameHeight);
-
-                _buttons.Add((id, button, (Image)button.targetGraphic, face, label));
+                string id = lineup[i];
+                string name = characters.FirstOrDefault(c => c.Id == id)?.Name ?? id;
+                _cards.Add(CreateCard(id, name, i, lineup.Count));
             }
         }
 
-        /// <summary>선택 화면과 같은 짧은 이름. 없으면 코어 캐릭터 이름.</summary>
-        private string CharacterName(IReadOnlyList<CharacterDefinition> characters, string characterId)
+        private Card CreateCard(string id, string coreName, int index, int count)
         {
-            string coreName = characters.FirstOrDefault(c => c.Id == characterId)?.Name ?? characterId;
-            return Characters != null ? Characters.FindShortName(characterId, coreName) : coreName;
+            var catalog = _session.Content.Lobby.Characters;
+            string name = catalog != null ? catalog.FindShortName(id, coreName) : coreName;
+            var card = new Card { Id = id };
+            card.Button = UiFactory.CreateButton(_row, $"Character {id}", name, Ink, () => _placement.SelectCharacter(id));
+            var rect = (RectTransform)card.Button.transform;
+            Place(rect, (float)index / count, (float)(index + 1) / count, 0f, CardHeight, 8f);
+            Round((Image)card.Button.targetGraphic);
+
+            card.Label = card.Button.GetComponentInChildren<TextMeshProUGUI>();
+            Place(card.Label.rectTransform, 0f, 1f, 3f, NameHeight, 8f);
+            card.Label.enableAutoSizing = true;
+            card.Label.fontSizeMax = 32f;
+            card.Label.fontSizeMin = 21f;
+            card.Label.fontStyle = FontStyles.Bold;
+            card.Face = UiFactory.CreatePanel(rect, "Face", Color.white);
+            card.Face.raycastTarget = false;
+            card.Face.preserveAspect = true;
+            card.Face.sprite = catalog != null ? catalog.FindFace(id) : null;
+            card.Face.enabled = card.Face.sprite != null;
+            Place(card.Face.rectTransform, 0f, 1f, NameHeight, CardHeight - NameHeight - 8f, 8f);
+
+            card.Badge = UiFactory.CreatePanel(rect, "Badge", Ink);
+            card.Badge.raycastTarget = false;
+            Round(card.Badge);
+            UiFactory.Place(card.Badge.rectTransform, Vector2.up, new Vector2(9f, -9f), new Vector2(47f, 47f));
+            card.Number = UiFactory.CreateText(card.Badge.transform, "Number", 30f, TextAlignmentOptions.Center);
+            card.Number.fontStyle = FontStyles.Bold;
+            card.Number.text = (index + 1).ToString();
+            UiFactory.Stretch(card.Number.rectTransform);
+            card.Border = Frame(rect, HudPalette.ButtonBorder, 4f);
+            return card;
         }
     }
 }

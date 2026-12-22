@@ -1,5 +1,6 @@
 using MiniChess.Client.Board;
 using MiniChess.Client.Bootstrap;
+using MiniChess.Client.Units;
 using MiniChess.Core.Common;
 using UnityEngine;
 
@@ -14,21 +15,23 @@ namespace MiniChess.Client.Interaction
         private GameSession _session;
         private BoardInput _input;
         private BoardView _boardView;
+        private UnitsView _units;
 
         /// <summary>선택 모델. Initialize 전에는 null.</summary>
         public BattleSelection Model { get; private set; }
 
-        public void Initialize(GameSession session, BoardInput input, BoardView boardView)
+        public void Initialize(GameSession session, BoardInput input, BoardView boardView, UnitsView units)
         {
             Unbind();
 
             _session = session;
             _input = input;
             _boardView = boardView;
+            _units = units;
             Model = new BattleSelection(session, () => _input.HoveredCell);
 
             Model.PreviewChanged += Draw;
-            _input.CellClicked += Model.OnCellClicked;
+            _input.CellClicked += OnTap;
             _input.CancelClicked += Model.OnCancelClicked;
             _input.HoverChanged += Model.OnHoverChanged;
             _input.ResolveOverlap = Model.ResolveOverlap;
@@ -46,15 +49,25 @@ namespace MiniChess.Client.Interaction
                 return;
 
             Model.PreviewChanged -= Draw;
-            _input.CellClicked -= Model.OnCellClicked;
+            _input.CellClicked -= OnTap;
             _input.CancelClicked -= Model.OnCancelClicked;
             _input.HoverChanged -= Model.OnHoverChanged;
             _input.ResolveOverlap = null;
             _session.StateChanged -= Model.OnStateChanged;
         }
 
+        private void OnTap(Position? cell)
+        {
+            if (!_session.IsBusy)
+                _boardView.ResumeHighlights();
+            Model.OnCellClicked(cell);
+        }
+
         private void Draw()
         {
+            if (!_session.IsBusy && (Model.PendingSkillId != null || Model.IsAttackPending))
+                _boardView.ResumeHighlights();
+            _units.PreviewDamage(Model.PreviewEnemies, _session.IsBusy ? 0 : Model.PreviewDamagePerEnemy);
             _boardView.ClearHighlights();
             foreach ((Position cell, CellHighlight kind) in Model.Highlights)
                 _boardView.Highlight(cell, kind);

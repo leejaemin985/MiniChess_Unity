@@ -8,6 +8,24 @@ namespace MiniChess.Client.Units
     {
         private bool _animationFrozen;
         private float _speedBeforeFreeze = 1f;
+        private static readonly int Skill2RateId = Animator.StringToHash("Skill2Rate");
+        private float _skill2Rate = 1f;
+
+        public void SetSkill2Rate(float rate)
+        {
+            if (_animator == null || _animator.runtimeAnimatorController == null || Mathf.Approximately(rate, _skill2Rate))
+                return;
+            foreach (var parameter in _animator.parameters)
+            {
+                if (parameter.nameHash != Skill2RateId || parameter.type != AnimatorControllerParameterType.Float)
+                    continue;
+                _skill2Rate = Mathf.Clamp(rate, 0.5f, 2f);
+                _animator.SetFloat(Skill2RateId, _skill2Rate);
+                break;
+            }
+        }
+
+        public float GetActionRate(UnitAction action) => action == UnitAction.Skill2 ? _skill2Rate : 1f;
 
         /// <summary>
         /// 애니메이션을 지금 자세 그대로 멈추거나(Animator 속도 0) 멈추기 전 속도로 되돌린다(봉인처럼 굳은 상태).
@@ -75,7 +93,7 @@ namespace MiniChess.Client.Units
             foreach (AnimationEvent animationEvent in clip.events)
             {
                 if (animationEvent.functionName == eventName)
-                    return animationEvent.time;
+                    return animationEvent.time / GetActionRate(action);
             }
 
             return null;
@@ -92,7 +110,7 @@ namespace MiniChess.Client.Units
         public float GetActionLength(UnitAction action)
         {
             AnimationClip clip = FindActionClip(action);
-            return clip != null ? clip.length : 0f;
+            return clip != null ? clip.length / GetActionRate(action) : 0f;
         }
 
         private AnimationClip FindActionClip(UnitAction action)

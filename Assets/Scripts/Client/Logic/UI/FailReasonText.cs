@@ -40,21 +40,21 @@ namespace MiniChess.Client.UI
         {
             switch (reason)
             {
-                case MoveFailReason.NotBattlePhase: return "Not in battle";
-                case MoveFailReason.NotYourTurn: return "Not your turn";
-                case MoveFailReason.UnitNotOnBoard: return "Unit is not on the board";
-                case MoveFailReason.NotStraightLine: return "Move in a straight line only";
-                case MoveFailReason.PathBlocked: return "Path is blocked";
-                case MoveFailReason.NotEnoughAp: return "Not enough AP";
-                case MoveFailReason.ActionsEnded: return "This unit can't act this turn";
-                case MoveFailReason.Rooted: return "This unit is rooted";
-                case MoveFailReason.DistanceLimited: return "Movement limit reached";
-                case MoveFailReason.Installed: return "Installed units can't move";
-                case MoveFailReason.Sealed: return "Sealed units can't move";
-                case MoveFailReason.Stunned: return "Stunned units can't move";
-                case MoveFailReason.UnknownUnit: return "Unknown unit";
-                case MoveFailReason.NotYourUnit: return "Not your unit";
-                case MoveFailReason.Unknown: return "This unit can't move now";
+                case MoveFailReason.NotBattlePhase: return "전투 단계가 아닙니다";
+                case MoveFailReason.NotYourTurn: return "상대 턴입니다";
+                case MoveFailReason.UnitNotOnBoard: return "전장에 없는 기물입니다";
+                case MoveFailReason.NotStraightLine: return "직선으로 이동할 수 있는 칸을 고르세요";
+                case MoveFailReason.PathBlocked: return "이동 경로가 막혀 있습니다";
+                case MoveFailReason.NotEnoughAp: return "AP가 부족합니다";
+                case MoveFailReason.ActionsEnded: return "이번 턴의 행동을 마쳤습니다";
+                case MoveFailReason.Rooted: return "속박 중이라 이동할 수 없습니다";
+                case MoveFailReason.DistanceLimited: return "이번 턴의 이동 한도에 도달했습니다";
+                case MoveFailReason.Installed: return "설치를 해제한 뒤 이동하세요";
+                case MoveFailReason.Sealed: return "봉인 중에는 이동할 수 없습니다";
+                case MoveFailReason.Stunned: return "기절 중에는 이동할 수 없습니다";
+                case MoveFailReason.UnknownUnit: return "기물을 찾을 수 없습니다";
+                case MoveFailReason.NotYourUnit: return "아군 기물을 고르세요";
+                case MoveFailReason.Unknown: return "지금은 이동할 수 없습니다";
                 case MoveFailReason.InvalidRequest: return InvalidRequestText;
                 default: return reason.ToString();
             }
@@ -64,19 +64,19 @@ namespace MiniChess.Client.UI
         {
             switch (reason)
             {
-                case AttackFailReason.NotBattlePhase: return "Not in battle";
-                case AttackFailReason.NotYourTurn: return "Not your turn";
-                case AttackFailReason.AttackerNotOnBoard: return "Attacker is not on the board";
-                case AttackFailReason.InvalidTarget: return "Invalid target";
-                case AttackFailReason.TargetNotEnemy: return "Target is not an enemy";
-                case AttackFailReason.OutOfRange: return "Out of range";
-                case AttackFailReason.NotEnoughAp: return "Not enough AP";
-                case AttackFailReason.ActionsEnded: return "This unit can't act this turn";
-                case AttackFailReason.BlockedByStatus: return "This unit can't attack now";
-                case AttackFailReason.Installed: return "Installed units can't attack";
-                case AttackFailReason.UnknownUnit: return "Unknown unit";
-                case AttackFailReason.NotYourUnit: return "Not your unit";
-                case AttackFailReason.AlreadyUsedThisTurn: return "Already attacked this turn";
+                case AttackFailReason.NotBattlePhase: return "전투 단계가 아닙니다";
+                case AttackFailReason.NotYourTurn: return "상대 턴입니다";
+                case AttackFailReason.AttackerNotOnBoard: return "공격자가 전장에 없습니다";
+                case AttackFailReason.InvalidTarget: return "공격할 수 있는 대상을 고르세요";
+                case AttackFailReason.TargetNotEnemy: return "적을 고르세요";
+                case AttackFailReason.OutOfRange: return "사거리 밖입니다";
+                case AttackFailReason.NotEnoughAp: return "AP가 부족합니다";
+                case AttackFailReason.ActionsEnded: return "이번 턴의 행동을 마쳤습니다";
+                case AttackFailReason.BlockedByStatus: return "지금은 공격할 수 없습니다";
+                case AttackFailReason.Installed: return "설치 중에는 공격할 수 없습니다";
+                case AttackFailReason.UnknownUnit: return "기물을 찾을 수 없습니다";
+                case AttackFailReason.NotYourUnit: return "아군 기물을 고르세요";
+                case AttackFailReason.AlreadyUsedThisTurn: return "이번 턴에 이미 공격했습니다";
                 case AttackFailReason.InvalidRequest: return InvalidRequestText;
                 default: return reason.ToString();
             }
@@ -86,19 +86,19 @@ namespace MiniChess.Client.UI
         {
             switch (reason)
             {
-                case SkillFailReason.NotBattlePhase: return "Not in battle";
-                case SkillFailReason.NotYourTurn: return "Not your turn";
-                case SkillFailReason.CasterNotOnBoard: return "Caster is not on the board";
-                case SkillFailReason.SkillNotOwned: return "Skill not available";
-                case SkillFailReason.ConfigMissing: return "Skill values not set (TBD)";
-                case SkillFailReason.ActionsEnded: return "This unit can't act this turn";
-                case SkillFailReason.ConditionNotMet: return "Skill condition not met";
-                case SkillFailReason.InvalidTarget: return "No valid target";
-                case SkillFailReason.NotEnoughAp: return "Not enough AP";
-                case SkillFailReason.BlockedByStatus: return "This unit can't use skills now";
-                case SkillFailReason.UnknownUnit: return "Unknown unit";
-                case SkillFailReason.NotYourUnit: return "Not your unit";
-                case SkillFailReason.AlreadyUsedThisTurn: return "Skill already used this turn";
+                case SkillFailReason.NotBattlePhase: return "전투 단계가 아닙니다";
+                case SkillFailReason.NotYourTurn: return "상대 턴입니다";
+                case SkillFailReason.CasterNotOnBoard: return "시전자가 전장에 없습니다";
+                case SkillFailReason.SkillNotOwned: return "보유하지 않은 스킬입니다";
+                case SkillFailReason.ConfigMissing: return "아직 사용할 수 없는 스킬입니다";
+                case SkillFailReason.ActionsEnded: return "이번 턴의 행동을 마쳤습니다";
+                case SkillFailReason.ConditionNotMet: return "스킬 사용 조건을 충족하지 못했습니다";
+                case SkillFailReason.InvalidTarget: return "지정할 수 없는 대상입니다";
+                case SkillFailReason.NotEnoughAp: return "AP가 부족합니다";
+                case SkillFailReason.BlockedByStatus: return "지금은 스킬을 사용할 수 없습니다";
+                case SkillFailReason.UnknownUnit: return "기물을 찾을 수 없습니다";
+                case SkillFailReason.NotYourUnit: return "아군 기물을 고르세요";
+                case SkillFailReason.AlreadyUsedThisTurn: return "이번 턴에 이미 사용한 스킬입니다";
                 case SkillFailReason.InvalidRequest: return InvalidRequestText;
                 default: return reason.ToString();
             }
@@ -125,8 +125,8 @@ namespace MiniChess.Client.UI
         {
             switch (reason)
             {
-                case EndTurnFailReason.NotBattlePhase: return "Not in battle";
-                case EndTurnFailReason.NotYourTurn: return "Not your turn";
+                case EndTurnFailReason.NotBattlePhase: return "전투 단계가 아닙니다";
+                case EndTurnFailReason.NotYourTurn: return "상대 턴입니다";
                 case EndTurnFailReason.InvalidRequest: return InvalidRequestText;
                 default: return reason.ToString();
             }

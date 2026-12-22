@@ -40,6 +40,8 @@ namespace MiniChess.Client.Presentation
         private StatusEffectsView _statusEffects;
         private AttackEffectsView _attackEffects;
         private DamageNumbersView _damageNumbers;
+        private BattleAudio _audio;
+        private Transform _afterimages;
         private CharacterVisualCatalog _characterVisuals;
         private Func<GameState> _state;
         private BoardCoordinates _coordinates;
@@ -72,7 +74,7 @@ namespace MiniChess.Client.Presentation
             public HashSet<SkillUsedEvent> LaunchedProjectiles { get; } = new HashSet<SkillUsedEvent>();
 
             /// <summary>시작 연출이 대상을 지나는 시점에 따로 띄우기로 한 피해(연속 베기).</summary>
-            public HashSet<UnitDamagedEvent> DeferredDamage { get; } = new HashSet<UnitDamagedEvent>();
+            public HashSet<GameEvent> DeferredDamage { get; } = new HashSet<GameEvent>();
 
             /// <summary>시작 연출이 착탄 이펙트(떨어지는 포탄)를 먼저 재생하고 조준 칸을 드러낸 예약 공격 착탄.</summary>
             public HashSet<StrikeLandedEvent> LandedStrikes { get; } = new HashSet<StrikeLandedEvent>();
@@ -108,6 +110,7 @@ namespace MiniChess.Client.Presentation
         {
             _coordinates = coordinates;
             _characterVisuals = characterVisuals;
+            _audio ??= new BattleAudio(gameObject);
         }
 
         private GameState State => _state?.Invoke();
@@ -116,8 +119,15 @@ namespace MiniChess.Client.Presentation
         public void Clear()
         {
             StopAllCoroutines();
+            _audio?.Stop();
+            _board?.ResumeHighlights();
             _presenting = false;
             _queue.Clear();
+            if (_afterimages != null)
+            {
+                Destroy(_afterimages.gameObject);
+                _afterimages = null;
+            }
             if (_damageNumbers != null)
                 _damageNumbers.Clear();
             if (_attackEffects != null)
@@ -148,6 +158,10 @@ namespace MiniChess.Client.Presentation
             {
                 playback = new Playback(events);
                 hitDelay = PlayActionStart(playback);
+                if (hitDelay > 0f || playback.Casts.Count > 0)
+                    _board.HoldHighlights(hitDelay + 0.33f);
+                if (playback.Casts.Count > 0)
+                    _audio?.Prepare(true);
             }
             catch (Exception e)
             {

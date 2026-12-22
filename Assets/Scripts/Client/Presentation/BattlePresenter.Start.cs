@@ -83,6 +83,7 @@ namespace MiniChess.Client.Presentation
         /// </summary>
         private float StartBasicAttack(int attackerId, Vector3? target)
         {
+            _audio?.Prepare(false);
             float hitTime = _units.GetHitTime(attackerId, UnitAction.Attack) ?? defaultHitDelay;
             if (target.HasValue)
                 hitTime += LaunchBasicAttackProjectile(attackerId, target.Value, hitTime);
@@ -158,7 +159,7 @@ namespace MiniChess.Client.Presentation
                 _units.FaceTowards(used.CasterId, _coordinates.ToWorld(used.Targets[0]));
             _units.PlayAction(used.CasterId, action);
             ShowActionIcon(used.CasterId, _characterVisuals?.SkillCastIcon);
-            _skillEffects.PlayHandCast(used.CasterId, used.SkillId);
+            _skillEffects.PlayHandCast(used.CasterId, used.SkillId, action);
             if (_skillEffects.CastsOnMotionStart(used.SkillId))
                 _skillEffects.PlayCast(used.CasterId, used.SkillId);
         }
@@ -183,6 +184,18 @@ namespace MiniChess.Client.Presentation
             if (flashTimes.Count == 0 || _coordinates == null)
                 return land;
 
+            foreach (ObstacleDamagedEvent obstacle in playback.Casts[used].DirectObstacleDamages)
+            {
+                for (int k = 0; k < targetCells.Count; k++)
+                {
+                    if (targetCells[k] != obstacle.Position)
+                        continue;
+                    playback.DeferredDamage.Add(obstacle);
+                    StartCoroutine(PlayDamageAfter(obstacle, flashTimes[k]));
+                    break;
+                }
+            }
+
             // 시전자가 직접 준 피해를 맞은 유닛의 자리(뷰는 아직 반영 전이라 원래 칸)로 몇 번째 대상인지 찾는다.
             foreach (UnitDamagedEvent damaged in playback.Casts[used].DirectDamages)
             {
@@ -205,11 +218,15 @@ namespace MiniChess.Client.Presentation
             return land;
         }
 
-        private IEnumerator PlayDamageAfter(UnitDamagedEvent damaged, float delay)
+        private IEnumerator PlayDamageAfter(GameEvent damaged, float delay)
         {
             yield return new WaitForSeconds(delay);
-            if (_damageNumbers != null)
-                _damageNumbers.Play(damaged);
+            if (_damageNumbers == null)
+                yield break;
+            if (damaged is UnitDamagedEvent unit)
+                PlayDamageImpact(unit);
+            else if (damaged is ObstacleDamagedEvent obstacle)
+                PlayObstacleImpact(obstacle);
         }
 
         /// <summary>

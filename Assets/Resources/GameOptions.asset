@@ -13,10 +13,10 @@ MonoBehaviour:
   m_Name: GameOptions
   m_EditorClassIdentifier: 
   camera:
-    pitch: 52
+    pitch: 54
     padding: 1.3
     homeDistance: 0.698
-    fieldOfView: 0
+    fieldOfView: 44
     faceLocalTeam: 1
     minPitch: 20
     maxPitch: 80

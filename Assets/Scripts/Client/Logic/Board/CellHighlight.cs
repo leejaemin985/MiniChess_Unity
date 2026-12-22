@@ -29,5 +29,11 @@ namespace MiniChess.Client.Board
 
         /// <summary>확정 전 후보 칸(이동 도착 칸, 공격 대상).</summary>
         Candidate,
+
+        /// <summary>스킬로 이동할 수 있는 착지 칸. 추가 공격 대상을 고르는 칸과 구별한다.</summary>
+        Landing,
+
+        /// <summary>범위 안에서 실제 피해 대상이 되는 적 또는 장애물.</summary>
+        SkillHit,
     }
 }

@@ -16,7 +16,7 @@ namespace MiniChess.Client.Units
 
         /// <summary>
         /// 화면 탭의 레이가 이 유닛에 맞는지. 맞으면 레이 위 거리.
-        /// 판정은 실제 몸(발밑부터 몸 꼭대기까지의 가는 세로 원기둥)과 머리 위 얼굴(작은 구)만이다. 그 사이 간격, HP 바, 상태 아이콘은 판정이 없다.
+        /// 몸통, 체력 바, 표시 중인 얼굴 배지를 판정한다.
         /// 콜라이더 없이 계산하므로 비스듬한 시점에서 상반신/얼굴을 눌러도 그 뒤 칸이 아니라 이 유닛을 고른다. 숨긴 유닛은 맞지 않는다.
         /// </summary>
         public bool TryPick(Ray ray, out float distance)
@@ -26,6 +26,8 @@ namespace MiniChess.Client.Units
                 return false;
 
             Vector3 foot = transform.position;
+            if (_overhead.TryPickBar(ray, out float barDistance))
+                distance = barDistance;
             float faceRadius = _overhead.FaceRadius;
             if (faceRadius > 0f)
             {
@@ -35,7 +37,7 @@ namespace MiniChess.Client.Units
                 float squared = toFace.sqrMagnitude - along * along;
                 float radius = faceRadius * faceRadius;
                 if (along >= 0f && squared <= radius)
-                    distance = along - Mathf.Sqrt(radius - squared);
+                    distance = Mathf.Min(distance, along - Mathf.Sqrt(radius - squared));
             }
 
             float top = foot.y + _pickBodyTop;
@@ -66,5 +68,7 @@ namespace MiniChess.Client.Units
 
             return !float.IsPositiveInfinity(distance);
         }
+
+        public void PreviewDamage(int amount) => _overhead.PreviewDamage(amount);
     }
 }

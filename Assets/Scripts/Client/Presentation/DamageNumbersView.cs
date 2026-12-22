@@ -18,19 +18,20 @@ namespace MiniChess.Client.Presentation
     public class DamageNumbersView : MonoBehaviour
     {
         // Code-owned colors: Unity must not restore old instance values after script reload.
-        private static readonly Color damageColor = new Color32(0xFF, 0x50, 0x50, 0xFF);
-        private static readonly Color fatigueColor = new Color32(0x9A, 0x32, 0xE6, 0xFF);
-        [SerializeField, Min(0.1f)] private float duration = 1.5f;
+        private static readonly Color damageColor = new Color32(0xFF, 0x9C, 0x70, 0xFF);
+        private static readonly Color fatigueColor = new Color32(0xD7, 0xAC, 0xFF, 0xFF);
+        private static readonly Color absorbedColor = new Color32(0x98, 0xEA, 0xFF, 0xFF);
+        [SerializeField, Min(0.1f)] private float duration = 1.05f;
         [Tooltip("떠오르는 높이(캔버스 단위).")]
-        [SerializeField, Min(0f)] private float riseHeight = 70f;
+        [SerializeField, Min(0f)] private float riseHeight = 52f;
         [Tooltip("같은 유닛에 겹친 숫자 사이 간격(캔버스 단위).")]
-        [SerializeField, Min(0f)] private float stackHeight = 44f;
+        [SerializeField, Min(0f)] private float stackHeight = 50f;
         [Tooltip("글자 크기(캔버스 단위).")]
-        [SerializeField, Min(1f)] private float screenFontSize = 40f;
+        [SerializeField, Min(1f)] private float screenFontSize = 46f;
         [Tooltip("숫자 외곽선 색.")]
         [SerializeField] private Color outlineColor = Color.black;
         [Tooltip("숫자 외곽선 두께(TMP SDF 단위, 0 이면 없음).")]
-        [SerializeField, Range(0f, 1f)] private float outlineWidth = 0.27f;
+        [SerializeField, Range(0f, 1f)] private float outlineWidth = 0.2f;
         [Tooltip("HUD 캔버스보다 위에 그려 다른 UI 에도 묻히지 않게 한다.")]
         [SerializeField] private int canvasSortingOrder = 100;
 
@@ -68,7 +69,8 @@ namespace MiniChess.Client.Presentation
             // 보호막 흡수와 HP 피해를 나누지 않고 받은 피해 전체를 숫자 하나로 보인다.
             int total = damaged.AppliedAmount + damaged.ShieldAbsorbed;
             if (total > 0)
-                Spawn($"u{view.Unit.Id}", view, view.DamageNumberPosition, total, ColorOf(damaged.Type));
+                Spawn($"u{view.Unit.Id}", view, view.DamageNumberPosition, total,
+                    damaged.AppliedAmount == 0 ? absorbedColor : ColorOf(damaged.Type));
         }
 
         /// <summary>장애물 피해 숫자. anchor 는 장애물 체력 바 위(BoardView.GetObstacleDamageAnchor). 장애물이 부서져도 끝까지 남는다.</summary>
@@ -82,11 +84,12 @@ namespace MiniChess.Client.Presentation
 
         private void Spawn(string key, UnitView target, Vector3 anchor, int amount, Color color)
         {
-            int stack = 0;
+            // 새 숫자는 항상 머리 바로 위에 놓고, 먼저 뜬 숫자를 위로 민다.
+            // 먼저 뜬 숫자가 중간에 사라져도 남은 숫자의 위치가 겹치지 않는다.
             foreach (Popup popup in _popups)
             {
                 if (popup.Key == key)
-                    stack++;
+                    popup.StackOffset += stackHeight;
             }
 
             // 유닛 뷰가 아닌 전용 캔버스 아래에 두어 사망/스냅샷 Rebind 후에도 숫자는 끝까지 남는다.
@@ -100,7 +103,6 @@ namespace MiniChess.Client.Presentation
                 Key = key,
                 Target = target,
                 Anchor = anchor,
-                StackOffset = stack * stackHeight,
                 Text = text,
             };
             _popups.Add(entry);
@@ -143,10 +145,11 @@ namespace MiniChess.Client.Presentation
 
             // Overlay 캔버스의 월드 좌표는 화면 픽셀이므로, 캔버스 단위 오프셋은 scaleFactor 를 곱해 픽셀로 바꾼다.
             float scale = _canvas != null ? _canvas.scaleFactor : 1f;
-            float offset = (popup.StackOffset + riseHeight * progress) * scale;
+            float rise = 1f - (1f - progress) * (1f - progress);
+            float offset = (popup.StackOffset + riseHeight * rise) * scale;
             text.rectTransform.position = new Vector3(screen.x, screen.y + offset, 0f);
-            text.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.65f, 1f, Mathf.Clamp01(progress * 8f));
-            text.alpha = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.55f, 1f, progress));
+            text.rectTransform.localScale = Vector3.one * Mathf.SmoothStep(1.24f, 1f, popup.Age / 0.16f);
+            text.alpha = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.6f, 1f, progress));
         }
 
         public void Clear()

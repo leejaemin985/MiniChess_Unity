@@ -1,8 +1,12 @@
 using System.Collections.Generic;
+using MiniChess.Client.Common;
+using MiniChess.Client.Interaction;
 using MiniChess.Client.Visuals;
 using MiniChess.Core.Actions;
+using MiniChess.Core.Characters.Pieces;
 using MiniChess.Core.Controller;
 using MiniChess.Core.State;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -24,6 +28,7 @@ namespace MiniChess.Client.UI
             for (int i = before; i < _skillButtons.Count; i++)
             {
                 int index = i;
+                _skillButtons[i].PlaceCostOnArt();
                 _skillButtons[i].Button.onClick.AddListener(() => OnSkillClicked(index));
                 HoverRelay relay = HoverRelay.Attach(_skillButtons[i].gameObject);
                 relay.Entered += () => OnSkillHover(index, true);
@@ -41,7 +46,7 @@ namespace MiniChess.Client.UI
 
                 SkillInfo skill = skills[i];
                 // 정보만 보는 유닛(상대 등)의 스킬은 보여주기만 하고 누를 수 없다.
-                bool own = unit == _selection.Selected;
+                bool own = !_session.IsBusy && unit == _selection.Selected;
                 bool usable = own && skill.Usable == SkillFailReason.None;
                 bool active = own && _selection.PendingSkillId == skill.Id;
                 _skillButtons[i].Button.interactable = own;
@@ -82,7 +87,7 @@ namespace MiniChess.Client.UI
         /// <summary>평타 버튼: 내 유닛이면 누를 수 있고, 공격할 대상이 있으면 사용 가능 색, 평타 지정 중이면 강조. 비용은 AP 게이지 미리보기로 보인다.</summary>
         private void RefreshAttackButton(Unit unit)
         {
-            bool own = unit == _selection.Selected;
+            bool own = !_session.IsBusy && unit == _selection.Selected;
             GameController game = _session.Game;
             bool usable = own && (game.GetAttackTargets(unit.Id).Count > 0 || game.GetAttackableObstacles(unit.Id).Count > 0);
             bool active = own && _selection.IsAttackPending;
@@ -99,37 +104,91 @@ namespace MiniChess.Client.UI
                 _selection.BeginAttack();
         }
 
-        /// <summary>
-        /// 설명 말풍선: 마우스를 올린 상태 칸 → 마우스를 올린 스킬 버튼 → 지정 중인 스킬 버튼 순으로 하나를 그 위에 띄운다. 설명이 없으면 숨긴다.
-        /// </summary>
+        // 이름과 HP를 가리지 않는 안내 줄. 보드 위에 새 패널을 얹지 않는다.
+        private void BuildReadout()
+        {
+            var row = UiFactory.CreatePanel(content.transform, "ActionSummary", new Color32(54, 46, 75, 185));
+            row.raycastTarget = false;
+            row.transform.SetSiblingIndex(1);
+            var layout = row.gameObject.AddComponent<LayoutElement>();
+            layout.minHeight = layout.preferredHeight = 76f;
+            _readout = UiFactory.CreateText(row.transform, "Summary", 34f, TextAlignmentOptions.Center);
+            UiFactory.Stretch(_readout.rectTransform);
+            _readout.rectTransform.sizeDelta = new Vector2(-30f, -4f);
+            _readout.enableWordWrapping = true;
+            _readout.enableAutoSizing = true;
+            _readout.fontSizeMin = 21f;
+            _readout.fontSizeMax = 34f;
+            _readout.color = new Color32(240, 232, 255, 255);
+        }
+
+        private string TargetPrompt()
+        {
+            if (_selection.IsAttackPending)
+                return "공격할 적이나 장애물을 선택하세요";
+
+            int chosen = _selection.ChosenCount;
+            switch (_selection.PendingSkillId)
+            {
+                case AssassinPiece.ChainSlashId:
+                    if (chosen == 0) return "첫 번째 대상을 고르세요";
+                    return chosen == 1 ? "적을 더 고르거나 바로 착지하세요" : "착지할 칸을 고르세요";
+                case AssassinPiece.ShurikenId:
+                    return chosen == 0 ? "공격할 대상을 고르세요" : "물러날 칸을 고르세요";
+                case SeamstressPiece.WarpId:
+                    return chosen == 0 ? "이동시킬 아군을 고르세요" : "도착할 빈칸을 고르세요";
+                case SculptorPiece.CorrectionId:
+                    return chosen == 0 ? "밀어낼 대상을 고르세요" : "밀어낼 방향과 거리를 고르세요";
+                default:
+                    return _selection.TargetCount > 1 ? $"대상을 고르세요  ·  {chosen} / {_selection.TargetCount}" : "대상 칸을 고르세요";
+            }
+        }
+
+        private string ActionSummary()
+        {
+            if (_session.IsBusy)
+                return _session.IsAwaitingServer ? "서버 응답을 기다리는 중" : "행동 중";
+            CandidateKind kind = _selection.Candidate;
+            if (kind == CandidateKind.Skill)
+            {
+                int damage = _selection.PreviewDamagePerEnemy;
+                int count = _selection.PreviewEnemyCount;
+                int obstacles = _selection.PreviewObstacleCount;
+                if (damage > 0)
+                {
+                    if (count + obstacles == 0)
+                        return $"{CandidateLabel(kind)}  ·  범위 안에 피해 대상이 없습니다";
+                    string targets = count > 0 ? $"적 {count}명" : "";
+                    if (obstacles > 0)
+                        targets += (count > 0 ? ", " : "") + $"장애물 {obstacles}개";
+                    return $"{CandidateLabel(kind)}  ·  {targets}  ·  {(count + obstacles > 1 ? "각 " : "")}기본 피해 <color=#F8CF84>{damage}</color>";
+                }
+            }
+            if (IsShownSkill(_hoverSkill))
+                return _skillDescriptions?.Find(_skillIds[_hoverSkill]) ?? string.Empty;
+            if (_selection.PendingSkillId != null)
+                return _skillDescriptions?.Find(_selection.PendingSkillId) ?? CandidateLabel(CandidateKind.Skill);
+            if (kind == CandidateKind.Move)
+                return "표시된 경로를 따라 이동합니다";
+            if (kind == CandidateKind.Attack || kind == CandidateKind.AttackObstacle || _selection.IsAttackPending)
+                return "기본 공격";
+            if (_selection.Selected == null)
+                return "정보 보기  ·  스킬을 길게 눌러 설명을 확인하세요";
+            return "이동할 칸이나 공격 대상, 스킬을 선택하세요";
+        }
+
         private void RefreshTooltip()
         {
             // 패널 자체가 꺼지는 중(종료/씬 정리)이면 버튼의 HoverRelay.OnDisable 이 여기로 들어온다. 이때 말풍선을 켜거나 순서를 바꾸면 Unity 가 막고,
             // 꺼진 계층이라 캔버스도 찾지 못한다.
-            if (_tooltip == null || !isActiveAndEnabled)
+            if (_tooltip == null || !isActiveAndEnabled || _readout == null)
                 return;
 
-            if (TryGetStatusText(_hoverChip, out string statusText))
-            {
-                _tooltip.Show((RectTransform)_chips[_hoverChip].transform, statusText);
-                return;
-            }
-
-            int index = _hoverSkill;
-            if (!IsShownSkill(index))
-            {
-                string pending = _selection.Displayed == _selection.Selected ? _selection.PendingSkillId : null;
-                index = pending != null ? _skillIds.IndexOf(pending) : -1;
-            }
-
-            string description = IsShownSkill(index) && _skillDescriptions != null ? _skillDescriptions.Find(_skillIds[index]) : null;
-            if (description == null)
-            {
+            _readout.text = ActionSummary();
+            if (!_session.IsBusy && TryGetStatusText(_hoverChip, out string statusText))
+                _tooltip.Show(Bottom, statusText);
+            else
                 _tooltip.Hide();
-                return;
-            }
-
-            _tooltip.Show((RectTransform)_skillButtons[index].transform, description);
         }
 
         private bool IsShownSkill(int index) =>
@@ -150,14 +209,14 @@ namespace MiniChess.Client.UI
             return true;
         }
 
-        /// <summary>스킬 버튼에 마우스가 올라오면 설명 말풍선과 보드 사거리 미리보기를 켜고, 나가면 끈다.</summary>
+        /// <summary>스킬 버튼 위에서 스킬 설명과 보드 사거리 미리보기를 켜고, 나가면 끈다.</summary>
         private void OnSkillHover(int index, bool entered)
         {
             string skillId = index < _skillIds.Count ? _skillIds[index] : null;
             if (entered)
             {
                 _hoverSkill = index;
-                if (skillId != null)
+                if (skillId != null && !_session.IsBusy)
                     _selection.PreviewSkill(skillId);
             }
             else

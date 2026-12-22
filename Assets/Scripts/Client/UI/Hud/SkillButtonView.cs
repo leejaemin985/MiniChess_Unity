@@ -1,3 +1,4 @@
+using MiniChess.Client.Common;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -5,7 +6,7 @@ using UnityEngine.UI;
 namespace MiniChess.Client.UI
 {
     /// <summary>
-    /// 하단 패널의 스킬 버튼 하나(프리팹 템플릿): 위쪽 그림 영역, 짧은 스킬 이름과 비용(◆ 3). 상세 설명은 마우스를 올리면 말풍선으로 본다.
+    /// 편성 및 전투 패널의 스킬 버튼 하나(프리팹 템플릿). 전투에서만 비용을 그림 위에 표시한다.
     /// 모양은 프리팹에서 자유롭게 바꾸고, 아래 참조만 유지하면 된다.
     ///   - 그림(art): 스킬 그림을 그림 영역에 꽉 채워 그린다(넘치는 쪽은 자름). 그림이 없는 스킬은 숨긴다.
     ///   - 아이콘(icon): 그림 영역 가운데의 작은 기호(평타의 칼 등). 비면 숨긴다.
@@ -24,12 +25,28 @@ namespace MiniChess.Client.UI
         [SerializeField] private TMP_Text costText;
 
         public Button Button => button;
+        private Image _costBadge;
+
+        // 비용을 그림 우측 위로 옮겨 카드 아래 한 줄은 이름만 사용한다.
+        internal void PlaceCostOnArt()
+        {
+            if (art == null || _costBadge != null)
+                return;
+
+            _costBadge = UiFactory.CreatePanel(art.transform.parent, "CostBadge", new Color32(20, 14, 34, 228));
+            _costBadge.raycastTarget = false;
+            UiFactory.Place(_costBadge.rectTransform, Vector2.one, new Vector2(-4f, -4f), new Vector2(90f, 48f));
+            costText.transform.SetParent(_costBadge.transform, false);
+            UiFactory.Stretch(costText.rectTransform);
+        }
 
         public void Set(string skillName, string cost, Sprite iconSprite, Color backgroundColor, Color frameColor)
         {
             nameText.text = skillName;
             costText.text = cost;
             costText.gameObject.SetActive(!string.IsNullOrEmpty(cost)); // 평타 버튼은 비용 글자 없이 아이콘 + 이름
+            if (_costBadge != null)
+                _costBadge.gameObject.SetActive(!string.IsNullOrEmpty(cost));
             background.color = backgroundColor;
             if (frame != null)
                 frame.color = frameColor;

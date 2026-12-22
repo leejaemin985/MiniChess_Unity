@@ -40,15 +40,15 @@ Material:
     - _BlinkStripeWidth: 5
     - _Cull: 2
     - _EmissionEnabled: 0
-    - _LightColorInfluence: 0.6
+    - _LightColorInfluence: 0.25
     - _LitThreshold: 0.55
     - _OutlineAlbedo: 0.5
     - _OutlineFadeEnd: 45
     - _OutlineFadeStart: 30
     - _OutlineRefDistance: 8
-    - _OutlineWidth: 0
+    - _OutlineWidth: 0.75
     - _RimPower: 4
-    - _RimStrength: 0.25
+    - _RimStrength: 0.46
     - _ShadeSoftness: 0.02
     - _ShadowThreshold: 0.35
     m_Colors:

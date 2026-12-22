@@ -24,6 +24,7 @@ namespace MiniChess.Client.Visuals.Effects
 
         private WeaponGhost[] _ghosts;
         private float _elapsed;
+        private float _rate = 1f;
         private bool _started;
         private bool _stopped;
 
@@ -37,8 +38,9 @@ namespace MiniChess.Client.Visuals.Effects
         private WeaponGhost[] Ghosts => _ghosts ?? (_ghosts = GetComponentsInChildren<WeaponGhost>(true));
 
         /// <summary>손 소켓 아래 로컬 0 에 붙인다. 끝나면 풀로 돌아간다(EffectBase).</summary>
-        public void Attach(Transform socket)
+        public void Attach(Transform socket, float rate = 1f)
         {
+            _rate = rate;
             transform.SetParent(socket, false);
             transform.localPosition = Vector3.zero;
             transform.localRotation = Quaternion.identity;
@@ -58,7 +60,7 @@ namespace MiniChess.Client.Visuals.Effects
             if (IsInUse && !IsReleasing && !_stopped)
             {
                 _elapsed += Time.deltaTime;
-                float frame = _elapsed * FrameRate;
+                float frame = _elapsed * FrameRate * _rate;
 
                 if (!_started && frame >= startFrame)
                 {

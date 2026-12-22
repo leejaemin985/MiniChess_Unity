@@ -67,6 +67,8 @@ namespace MiniChess.Client.Visuals
 
         [Tooltip("리깅된 몸체의 Animator 컨트롤러(보통 공용 AC_Unit 의 캐릭터별 오버라이드). 비우면 AC_Unit. 몸체 프리팹 생성 메뉴가 넣는다.")]
         [SerializeField] private RuntimeAnimatorController animatorController;
+        [Tooltip("두 번째 스킬의 모션, 클립 이벤트, 손 시전 이펙트의 공통 시간 배율.")]
+        [SerializeField, Range(0.5f, 2f)] private float skill2Rate = 1f;
         [Tooltip("손에 쥘 무기 프리팹. 쥐는 손과 반대손 IK 지점은 무기 프리팹(CharacterWeapon)에서 정한다. 몸체 프리팹 생성 메뉴가 붙인다.")]
         [SerializeField] private CharacterWeapon weaponPrefab;
         [Tooltip("반대손에 따로 쥘 무기 프리팹(예: 조각가 → 오른손 망치 + 왼손 끌). 그 프리팹의 쥐는 손 소켓에 붙이기만 한다(반대손 IK 는 주 무기만). 몸체 프리팹 생성 메뉴가 붙인다.")]
@@ -114,6 +116,7 @@ namespace MiniChess.Client.Visuals
 
         /// <summary>몸체 Animator 컨트롤러. 지정하지 않았으면 null(공용 컨트롤러).</summary>
         public RuntimeAnimatorController AnimatorController => animatorController;
+        public float Skill2Rate => skill2Rate;
 
         /// <summary>손에 쥘 무기 프리팹. 없으면 null.</summary>
         public CharacterWeapon WeaponPrefab => weaponPrefab;

@@ -63,11 +63,14 @@ namespace MiniChess.Client.Units
             view._teamColor = teamColor;
             view._actedColor = actedColor;
             view._statusVisuals = statusVisuals;
-            float scale = unit.IsSummon ? SummonScale : 1f;
-            view._body = UnitBody.Create(root.transform, bodyPrefab, BodyHeight, BodyWidth, scale);
+            float scale = 1.13f * (unit.IsSummon ? SummonScale : 1f);
+            // 이동은 유닛 루트, 방향 전환은 몸체가 담당하므로 두 좌표계를 보존하는 피격 전용 축을 둔다.
+            view._recoil = new GameObject("Recoil").transform;
+            view._recoil.SetParent(root.transform, false);
+            view._body = UnitBody.Create(view._recoil, bodyPrefab, BodyHeight, BodyWidth, scale);
             view._pickBodyTop = BodyHeight * scale;
             view._overhead = UnitOverhead.Create(
-                root, view._pickBodyTop, scale, unit.IsSummon, teamColor, ringColor, ringActedColor,
+                root, view._pickBodyTop, unit.IsSummon ? SummonScale : 1f, unit.IsSummon, teamColor, ringColor, ringActedColor,
                 face, faceMask, frameShape, statusVisuals, statusStyle, sharedShield);
             view._motion = UnitMotion.Create(root, view._body, view._overhead, facingYaw);
             return view;
@@ -186,6 +189,9 @@ namespace MiniChess.Client.Units
         {
             return _body.GetEventTime(action, UnitActions.HitEvent);
         }
+
+        public void SetSkill2Rate(float rate) => _body.SetSkill2Rate(rate);
+        public float GetActionRate(UnitAction action) => _body.GetActionRate(action);
 
         /// <summary>동작 클립에서 eventName 이벤트의 시간(초, MoveStart/Land 등). 애니메이션이나 이벤트가 없으면 null.</summary>
         public float? GetEventTime(UnitAction action, string eventName)

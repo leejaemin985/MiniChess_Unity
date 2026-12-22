@@ -23,6 +23,7 @@ namespace MiniChess.Client.UI
     public class TopBarView : MonoBehaviour
     {
         public const string ResourcePath = "UI/TopBar";
+        internal RectTransform Bar => (RectTransform)turnText.transform.parent;
 
         [SerializeField] private TMP_Text roundText;
         [SerializeField] private TMP_Text turnText;
@@ -70,10 +71,8 @@ namespace MiniChess.Client.UI
             BuildOpponentName();
             _session.StateChanged += Refresh;
             _session.StatusChanged += Refresh;
-            if (_session.State != null)
-                Refresh();
-            else
-                RefreshTimer();
+            Refresh();
+            RefreshTimer();
         }
 
         private void OnDestroy()
@@ -98,7 +97,7 @@ namespace MiniChess.Client.UI
             _opponentText.fontSizeMin = 18f;
             _opponentText.fontSizeMax = 30f;
             _opponentText.raycastTarget = true;
-            UiFactory.Place(_opponentText.rectTransform, new Vector2(0f, 1f), new Vector2(24f, -24f), new Vector2(236f, 76f));
+            UiFactory.Place(_opponentText.rectTransform, new Vector2(0f, 1f), new Vector2(24f, -16f), new Vector2(236f, 96f));
 
             var button = _opponentText.gameObject.AddComponent<Button>();
             button.targetGraphic = _opponentText;
@@ -144,6 +143,7 @@ namespace MiniChess.Client.UI
         {
             RefreshOpponent();
             GameState state = _session.State;
+            Bar.gameObject.SetActive(state != null);
             if (state == null)
                 return;
 
@@ -163,7 +163,7 @@ namespace MiniChess.Client.UI
                 return;
             }
 
-            roundText.text = $"{Round(state)} 라운드";
+            roundText.text = $"<color=#F8CF84>ROUND  {Round(state):00}</color>";
             turnText.text = $"{WhoseName(state.CurrentTeam)} 턴";
         }
 

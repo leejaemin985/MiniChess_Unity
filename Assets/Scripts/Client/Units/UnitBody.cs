@@ -98,6 +98,7 @@ namespace MiniChess.Client.Units
                 copy.SetTint(_tint.Value);
             copy.SyncInstalled(_installed);
             copy.CopyAnimation(_animator);
+            copy.SetSkill2Rate(_skill2Rate);
             copy.SetAnimationFrozen(_animationFrozen);
             copy.CopyWorldSpaceParts(this);
             copy._dashWeight = _dashWeight;

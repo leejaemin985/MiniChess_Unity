@@ -12,18 +12,11 @@ using UnityEngine.UI;
 namespace MiniChess.Client.UI
 {
     /// <summary>
-    /// 턴 종료 버튼, 상태이상 설명 창, 실패 이유/점령 알림 토스트, 경기 종료 패널, 로컬 경기 설정 창(LocalSettingsPanelView).위 정보 바(TopBar)와 아래 유닛 패널(UnitInfoPanel), 배치 전 캐릭터 선택 화면(CharacterSelect), 시작 화면 로비(LobbyScreen: 방 목록, 대기방)는 프리팹으로 띄운다.
+    /// 상태이상 설명 창, 실패 이유/점령 알림 토스트, 경기 종료 패널, 로컬 경기 설정 창(LocalSettingsPanelView). 위 정보 바(TopBar)와 아래 유닛 패널(UnitInfoPanel), 배치 전 캐릭터 선택 화면(CharacterSelect), 시작 화면 로비(LobbyScreen: 방 목록, 대기방)는 프리팹으로 띄운다.
     /// GameSession 이벤트를 받아 상태를 다시 그리고, 버튼 입력은 GameSession 에 요청한다.
     /// </summary>
     public class HudView : MonoBehaviour
     {
-        /// <summary>위 정보 바(TopBar 프리팹의 Bar)와 하단 HUD(UnitInfoPanel 프리팹의 Bottom) 높이. 보드 카메라가 그 사이에 보드를 맞춘다.</summary>
-        private const float TopBarHeight = 170f;
-        private const float BottomHudHeight = 628f;
-
-        /// <summary>턴 종료 버튼(과 전투 정보 창)의 위쪽 끝. 위 정보 바 바로 아래.</summary>
-        private const float EndTurnTop = TopBarHeight + 16f;
-
         /// <summary>경기 종료 화면의 RESTART / 설정 버튼 배치.</summary>
         private const float GameOverButtonY = -80f;
         private const float GameOverButtonHeight = 100f;
@@ -41,7 +34,9 @@ namespace MiniChess.Client.UI
 
         private Canvas _canvas;
         private BoardCameraRig _cameraRig;
-        private Button _endTurnButton;
+        private RectTransform _top;
+        private RectTransform _bottom;
+        private RectTransform _info;
         private CanvasGroup _toastGroup;
         private TextMeshProUGUI _toastText;
         private GameObject _gameOverPanel;
@@ -60,7 +55,7 @@ namespace MiniChess.Client.UI
             _session = session;
             _teamColor = teamColor;
 
-            if (_endTurnButton == null)
+            if (_canvas == null)
                 Build();
 
             _session.StateChanged += Refresh;
@@ -81,11 +76,29 @@ namespace MiniChess.Client.UI
         {
             if (_cameraRig == null)
                 _cameraRig = FindObjectOfType<BoardCameraRig>();
-            if (_cameraRig == null || _canvas == null || Screen.height <= 0)
+            if (_cameraRig == null || _canvas == null || Screen.height <= 0 || Screen.width <= 0)
                 return;
 
+            // 선택에 따라 카메라가 흔들리지 않도록 패널이 숨겨진 동안에도 같은 공간을 확보한다.
+            Rect safe = Screen.safeArea;
+            if (safe.width <= 0 || safe.height <= 0)
+                safe = new Rect(0, 0, Screen.width, Screen.height);
+            var min = new Vector2(safe.xMin / Screen.width, safe.yMin / Screen.height);
+            var max = new Vector2(safe.xMax / Screen.width, safe.yMax / Screen.height);
+            Anchor(_info, min, max);
+            Anchor(_top, new Vector2(min.x, max.y), max);
+            Anchor(_bottom, min, new Vector2(max.x, min.y));
             float scale = _canvas.scaleFactor / Screen.height;
-            _cameraRig.SetScreenInsets(TopBarHeight * scale, BottomHudHeight * scale);
+            _cameraRig.SetScreenInsets(1f - max.y + (_top == null ? 0f : _top.rect.height * scale),
+                min.y + (_bottom == null ? 0f : _bottom.rect.height * scale));
+        }
+
+        private static void Anchor(RectTransform rect, Vector2 min, Vector2 max)
+        {
+            if (rect == null || (rect.anchorMin == min && rect.anchorMax == max))
+                return;
+            rect.anchorMin = min;
+            rect.anchorMax = max;
         }
 
         private void Unbind()
@@ -106,15 +119,11 @@ namespace MiniChess.Client.UI
             if (state == null)
             {
                 // 온라인 상대를 기다리는 중.
-                _endTurnButton.interactable = false;
                 _gameOverPanel.SetActive(false);
                 return;
             }
 
             AnnounceCapture(state);
-
-            // 이 화면에서 조작하지 않는 팀(봇, 온라인 상대)의 턴이거나 서버 결과 대기/행동 연출 중에는 턴을 끝낼 수 없다.
-            _endTurnButton.interactable = state.Phase == GamePhase.Battle && _session.IsLocallyControlled(state.CurrentTeam) && !_session.IsBusy;
 
             _gameOverPanel.SetActive(state.IsGameOver);
             if (state.IsGameOver)
@@ -152,6 +161,9 @@ namespace MiniChess.Client.UI
             if (_toastRoutine != null)
                 StopCoroutine(_toastRoutine);
 
+            float y = _bottom != null && _bottom.gameObject.activeInHierarchy
+                ? _bottom.rect.height + 22f + Screen.safeArea.yMin / _canvas.scaleFactor : 240f;
+            ((RectTransform)_toastGroup.transform).anchoredPosition = new Vector2(0f, y);
             _toastRoutine = StartCoroutine(ToastRoutine(message));
         }
 
@@ -184,20 +196,22 @@ namespace MiniChess.Client.UI
             _canvas = canvas;
             Transform root = canvas.transform;
 
-            // 하단은 유닛 패널과 AP 게이지가 쓰므로 턴 종료는 오른쪽 위(정보 바 아래)에 둔다.
-            _endTurnButton = CreateFramedButton(root, "EndTurn", "턴 종료", 40f, OnEndTurnClicked);
-            UiFactory.Place((RectTransform)_endTurnButton.transform, new Vector2(1f, 1f), new Vector2(-24f, -EndTurnTop), new Vector2(300f, 96f));
-            // 전투 정보 창은 정보 바의 버튼으로 여닫고, 열리면 턴 종료 버튼 위를 덮는다. 상태 설명은 로비 자원에서 읽는다.
-            BattleInfoView battleInfo = BattleInfoView.Create(root, _session, _teamColor,
-                _session.Content.Lobby.Statuses, new Vector2(-24f, -EndTurnTop));
-
             TopBarView topBar = CreatePrefabPanel<TopBarView>(TopBarView.ResourcePath);
             if (topBar != null)
             {
+                _top = topBar.Bar;
+                BattleInfoView battleInfo = BattleInfoView.Create(root, _session, _teamColor,
+                    _session.Content.Lobby.Statuses, new Vector2(-24f, -_top.rect.height - 16f));
+                _info = (RectTransform)battleInfo.transform;
                 topBar.Bind(_session);
                 topBar.InfoClicked += battleInfo.Toggle;
             }
-            CreatePrefabPanel<UnitInfoPanel>(UnitInfoPanel.ResourcePath)?.Bind(_session, _teamColor);
+            UnitInfoPanel unitInfo = CreatePrefabPanel<UnitInfoPanel>(UnitInfoPanel.ResourcePath);
+            if (unitInfo != null)
+            {
+                _bottom = unitInfo.Bottom;
+                unitInfo.Bind(_session, _teamColor);
+            }
             PlacementPanelView.Create(root, _session, _session.Placement);
             CreatePrefabPanel<CharacterSelectView>(CharacterSelectView.ResourcePath)?.Bind(_session);
             BuildToast(root);
@@ -299,11 +313,6 @@ namespace MiniChess.Client.UI
         }
 
         #endregion
-
-        private void OnEndTurnClicked()
-        {
-            _session.TryEndTurn();
-        }
 
         /// <summary>로컬은 새 경기, 온라인은 결과 화면을 닫고 대기방으로 간다(방에서 다시 준비하면 다음 경기).</summary>
         private void OnRestartClicked()

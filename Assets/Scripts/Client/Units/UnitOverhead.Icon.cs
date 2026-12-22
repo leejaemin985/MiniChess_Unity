@@ -8,7 +8,7 @@ namespace MiniChess.Client.Units
     public partial class UnitOverhead
     {
         /// <summary>행동 아이콘 한 변 길이(월드 단위)와 등장/사라짐 시간.</summary>
-        private const float IconSize = 0.55f;
+        private const float IconSize = 0.32f;
         private const float IconPopTime = 0.12f;
         private const float IconFadeTime = 0.15f;
 

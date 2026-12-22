@@ -19,8 +19,8 @@ namespace MiniChess.Client.Units
         /// <summary>몸 꼭대기와 얼굴 사이, 얼굴과 HP 바 사이 간격.</summary>
         private const float FaceGap = 0.08f;
         /// <summary>머리 위 HP 바 크기(월드 단위).</summary>
-        private const float HpBarWidth = 0.42f;
-        private const float HpBarHeight = 0.06f;
+        private const float HpBarWidth = 0.62f;
+        private const float HpBarHeight = 0.084f;
         /// <summary>그림자 소환물의 얼굴 색(보라 그림자 톤, 반투명).</summary>
         private static readonly Color SummonFaceTint = new Color(0.75f, 0.55f, 1f, 0.7f);
 
@@ -85,6 +85,7 @@ namespace MiniChess.Client.Units
             // 아래부터 몸 → 얼굴 → HP 바 → 상태 아이콘 줄(상태가 있을 때만).
             overhead._overheadHeight = labelHeight;
             overhead._hpBar = UnitHpBar.Create(overhead._decor, HpBarWidth * scale, HpBarHeight);
+            overhead._hpBar.SetTeamColor(teamColor);
             overhead._hpBar.transform.localPosition = Vector3.up * (labelHeight + HpBarHeight * 0.5f);
             overhead._statuses = StatusBadgeRow.Create(overhead._decor, statusVisuals, statusStyle);
             return overhead;
@@ -127,6 +128,7 @@ namespace MiniChess.Client.Units
                 return;
 
             _ringBlock = new MaterialPropertyBlock();
+            _ring.transform.localScale *= 0.9f;
             SetRingColor(_ringColor);
         }
 
@@ -140,6 +142,10 @@ namespace MiniChess.Client.Units
             _shield.name = "Shared Shield";
             _shield.transform.localScale = Vector3.one * scale;
         }
+
+        public bool TryPickBar(Ray ray, out float distance) => _hpBar.TryPick(ray, out distance);
+
+        public void PreviewDamage(int amount) => _hpBar.PreviewDamage(amount);
 
         private void SetRingColor(Color color)
         {

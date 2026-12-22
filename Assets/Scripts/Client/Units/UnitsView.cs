@@ -19,6 +19,7 @@ namespace MiniChess.Client.Units
         [SerializeField] private Color player2Color = new Color(0.9f, 0.3f, 0.25f);
         [SerializeField, Range(0f, 1f)] private float actedDarken = 0.55f;
         [SerializeField, Range(0f, 1f)] private float summonLighten = 0.45f;
+        [SerializeField] private bool showFaceBadges;
 
         private readonly Dictionary<int, UnitView> _views = new Dictionary<int, UnitView>();
         private BoardCoordinates _coordinates;
@@ -252,6 +253,21 @@ namespace MiniChess.Client.Units
             return _views.TryGetValue(unitId, out view) && view != null;
         }
 
+        // 상태에 따라 실제 피해가 달라질 수 있으면 체력 예고 구간은 생략한다.
+        public void PreviewDamage(IReadOnlyList<Unit> targets, int amount)
+        {
+            foreach (UnitView view in _views.Values)
+            {
+                Unit unit = view.Unit;
+                int loss = 0;
+                if (amount > 0 && unit.Statuses.Count == 0 && unit.Stats.Shield == 0)
+                    foreach (Unit target in targets)
+                        if (unit.Id == target.Id)
+                            loss = amount;
+                view.PreviewDamage(loss);
+            }
+        }
+
         public void Clear()
         {
             StopAllCoroutines();
@@ -286,7 +302,8 @@ namespace MiniChess.Client.Units
             float facing = _facingYaw?.Invoke(unit.Team) ?? 0f;
             UnitView view = UnitView.Create(
                 transform, unit, color, actedColor, ringColor, ringActedColor, facing,
-                FindFace(unit), _visuals?.FaceMask, _visuals?.FaceFrame, _statusVisuals, statusBadge, FindBodyPrefab(unit), _sharedShield);
+                showFaceBadges ? FindFace(unit) : null, _visuals?.FaceMask, _visuals?.FaceFrame, _statusVisuals, statusBadge, FindBodyPrefab(unit), _sharedShield);
+            view.SetSkill2Rate(_visuals?.Find(unit.Stats.Base.Id)?.Skill2Rate ?? 1f);
 
             // 소환물: 소환자 캐릭터의 소환물 모습(분신 → 그림자). 방금 소환된 것이면 바닥에서 솟아오른다.
             CharacterVisual summonVisual = FindSummonVisual(unit);

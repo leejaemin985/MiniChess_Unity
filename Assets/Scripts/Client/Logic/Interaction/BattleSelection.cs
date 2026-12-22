@@ -17,7 +17,7 @@ namespace MiniChess.Client.Interaction
     ///       지정 수가 바뀌는 스킬(연속 베기)은 코어가 지정 완료를 판정한다: 대상 다음에 다른 대상과 착지 칸(이동 칸 색)이 함께 보이고, 착지 칸을 고르면 끝.
     ///     - 자기 자신만 지정하는 스킬: 스킬 버튼을 누르면 바로 후보(범위 표시).
     ///     - 회전하는 범위의 스킬(기준 칸을 고정해도 회전으로 적용 칸이 달라지는 스킬): 후보의 기준 칸을 다시 누르거나, 하단 회전 버튼, PC 우클릭으로
-    ///       범위를 시계 방향 90도씩 돌린다(이때 우클릭은 취소가 아니다. 취소는 다른 칸 좌클릭, 스킬 버튼, 취소 버튼). 지금 방향으로 쓸 수 없으면 확정만 막는다.
+    ///       범위를 시계 방향 90도씩 돌린다. 뒤로 버튼은 마지막 지정만 되돌린다. 지금 방향으로 쓸 수 없으면 확정만 막는다.
     ///   평타 모드: 평타 버튼 → 이동 칸 대신 기본 공격 사거리와 대상만 보임 → 대상(적, 장애물)을 누르면 공격 후보. 다른 칸을 누르면 평타 지정을 끝낸다.
     ///   후보가 있으면 하단에 취소/확정 버튼이 뜬다(UnitInfoPanel). 실제 AP 는 확정한 행동이 성공한 뒤에 차감된다.
     /// 실행 가능 여부 판정은 경기 쪽(ISelectionHost → 코어)에 맡기고, 거부 이유 표시도 그쪽이 한다.
@@ -70,6 +70,9 @@ namespace MiniChess.Client.Interaction
 
         /// <summary>스킬 지정 중인 스킬 Id. 일반 모드면 null.</summary>
         public string PendingSkillId => _skill?.Id;
+
+        public int ChosenCount => _skill?.Chosen.Count ?? 0;
+        public int TargetCount => _skill?.TargetCount ?? 0;
 
         /// <summary>평타 버튼으로 기본 공격 대상을 고르는 중인지.</summary>
         public bool IsAttackPending => _attackPending;

@@ -58,6 +58,22 @@ namespace MiniChess.Client.Tests
         }
 
         [Fact]
+        public void Chain_OnlyGroupsObstaclesHitByTheCasterDuringThisCast()
+        {
+            var chain = Used(Caster, "Chain");
+            var cell = new Position(4, 3);
+            var obstacle = new ObstacleDamagedEvent(Caster, cell, DamageType.Direct, 6, 6, 2, 8);
+            var events = new List<GameEvent>
+            {
+                chain, obstacle,
+                new ObstacleDamagedEvent(Target, cell, DamageType.Direct, 6, 6, 2, 8),
+                new ObstacleDamagedEvent(Caster, cell, DamageType.Fatigue, 1, 1, 1, 8),
+                Used(Caster, "Next"), new ObstacleDamagedEvent(Caster, cell, DamageType.Direct, 2, 1, 0, 8),
+            };
+            Assert.Same(obstacle, Assert.Single(SkillCastGroup.Split(events)[chain].DirectObstacleDamages));
+        }
+
+        [Fact]
         public void Split_WithoutSkillUse_IsEmpty()
         {
             Assert.Empty(SkillCastGroup.Split(new List<GameEvent> { Moved(Caster, 0, 0, 0, 1, MoveKind.Path, Caster, voluntary: true) }));

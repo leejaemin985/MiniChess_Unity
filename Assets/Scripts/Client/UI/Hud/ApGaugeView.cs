@@ -41,12 +41,12 @@ namespace MiniChess.Client.UI
             preview = Mathf.Max(0, preview);
             int hatched = Mathf.Min(preview, current);
 
-            amountText.text = $"{HudPalette.Diamond} {current} / {max}";
+            amountText.text = $"<color=#C8ACFF>AP</color>  {current} / {max}";
             afterText.gameObject.SetActive(preview > 0);
             if (preview > 0)
             {
                 bool enough = preview <= current;
-                afterText.text = enough ? $"→ {current - preview}" : "→ 부족";
+                afterText.text = enough ? $"→ {current - preview} AP" : "→ 부족";
                 afterText.color = enough ? HudPalette.ApPreview : shortColor;
             }
 

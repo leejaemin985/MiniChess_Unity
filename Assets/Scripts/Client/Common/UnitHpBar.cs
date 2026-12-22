@@ -16,6 +16,9 @@ namespace MiniChess.Client.Common
         private SpriteRenderer _back;
         private SpriteRenderer _hp;
         private SpriteRenderer _shield;
+        private SpriteRenderer _loss;
+        private int _current;
+        private int _max;
         private float _width;
         private float _height;
 
@@ -42,11 +45,46 @@ namespace MiniChess.Client.Common
 
         public void Set(int hp, int maxHp, int shield)
         {
+            _current = hp;
+            _max = maxHp;
+            PreviewDamage(0);
             // 테두리 두께만큼 안쪽에 채운다.
             float border = _height * 0.2f;
             float inner = _width - border * 2f;
             SetFill(_hp, inner, max: maxHp, value: hp);
             SetFill(_shield, inner, max: maxHp, value: shield);
+        }
+
+        public void SetTeamColor(Color color)
+        {
+            _hp.color = Color.Lerp(color, Color.white, 0.26f);
+        }
+
+        // 확정 전 줄어들 부분만 표시한다. 현재 체력과 실드의 실제 값은 유지한다.
+        public void PreviewDamage(int amount)
+        {
+            if (amount <= 0 || _current <= 0 || _max <= 0)
+            {
+                if (_loss != null)
+                    _loss.enabled = false;
+                return;
+            }
+            if (_loss == null)
+                _loss = CreatePart("Forecast", new Color(1f, 0.86f, 0.42f), _hp.sortingOrder + 2);
+            float inner = _width - _height * 0.4f;
+            float length = inner * Mathf.Min(_current, amount) / _max;
+            _loss.enabled = true;
+            _loss.transform.localScale = new Vector3(length, _height * 0.6f, 1);
+            _loss.transform.localPosition = new Vector3(inner * ((float)_current / _max - 0.5f) - length * 0.5f, 0, -0.002f);
+        }
+
+        public bool TryPick(Ray ray, out float distance)
+        {
+            distance = 0f;
+            if (!isActiveAndEnabled || !new Plane(transform.forward, transform.position).Raycast(ray, out distance))
+                return false;
+            Vector3 p = transform.InverseTransformPoint(ray.GetPoint(distance));
+            return Mathf.Abs(p.x) <= _width * 0.5f && Mathf.Abs(p.y) <= _height;
         }
 
         private void SetFill(SpriteRenderer fill, float inner, int max, int value)

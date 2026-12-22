@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using MiniChess.Client.Units;
 using MiniChess.Client.Visuals;
 using MiniChess.Client.Visuals.Effects;
 using MiniChess.Core.Combat;
@@ -54,10 +55,8 @@ namespace MiniChess.Client.Presentation
                 case ObstacleHitEvent hit:
                     _attackEffects.PlayOnCell(GetBasicAttackEffect(hit.AttackerId), hit.AttackerId, hit.Position);
                     break;
-                case ObstacleDamagedEvent obstacleDamaged:
-                    _fieldEffects.PlayReaction(obstacleDamaged.Position, CellEffectLayer.Obstacle);
-                    if (_board.GetObstacleDamageAnchor(obstacleDamaged.Position) is Vector3 anchor)
-                        _damageNumbers.Play(obstacleDamaged, anchor);
+                case ObstacleDamagedEvent obstacleDamaged when !playback.DeferredDamage.Contains(obstacleDamaged):
+                    PlayObstacleImpact(obstacleDamaged);
                     break;
                 case SkillUsedEvent used:
                     PlaySkill(playback, playback.Casts[used]);
@@ -78,7 +77,7 @@ namespace MiniChess.Client.Presentation
                     // 연속 베기: PlayActionStart 가 대상을 지나는 시점에 이미 띄웠다.
                     break;
                 case UnitDamagedEvent damaged:
-                    _damageNumbers.Play(damaged);
+                    PlayDamageImpact(damaged);
                     if (damaged.Type == DamageType.Redirected)
                         PlayGuardReaction(damaged, ActionEvents.FindGuardedDamage(events, index));
                     break;
@@ -86,7 +85,7 @@ namespace MiniChess.Client.Presentation
                     _units.ExpectSummon(summoned.Summon.Id, _skillEffects.PlaySummon(summoned.OwnerId, summoned.Summon.Position.Value));
                     break;
                 case UnitDiedEvent died:
-                    _skillEffects.PlayVanish(died.UnitId);
+                    PlayDefeat(died.UnitId);
                     break;
                 case StrikeLandedEvent landed when playback.LandedStrikes.Contains(landed):
                     // 조준 칸 공개와 착탄 이펙트는 PlayActionStart 가 터지는 시점보다 먼저 시작했다.
@@ -96,6 +95,54 @@ namespace MiniChess.Client.Presentation
                     _skillEffects.PlayStrike(landed.Strike.SourceId, landed.Strike.SkillId, landed.Strike.Cells);
                     break;
             }
+        }
+
+        private void PlayObstacleImpact(ObstacleDamagedEvent damaged)
+        {
+            _fieldEffects.PlayReaction(damaged.Position, CellEffectLayer.Obstacle);
+            if (_board.GetObstacleDamageAnchor(damaged.Position) is Vector3 anchor)
+                _damageNumbers.Play(damaged, anchor);
+            if (damaged.Type == DamageType.Direct)
+                _audio?.Hit(damaged.Type, false);
+        }
+
+        private void PlayDefeat(int unitId)
+        {
+            _skillEffects.PlayVanish(unitId);
+            if (!_units.TryGetView(unitId, out UnitView defeated) || defeated.Unit.IsSummon)
+                return;
+
+            _audio?.Defeat();
+            if (_afterimages == null)
+            {
+                _afterimages = new GameObject("Defeat Afterimages").transform;
+                _afterimages.SetParent(transform, false);
+            }
+            defeated.LeaveAfterimage(_afterimages);
+        }
+
+        // 일반 공격은 타격 시점, 연속 베기는 각 대상을 지나는 시점에 한 번만 호출한다.
+        private void PlayDamageImpact(UnitDamagedEvent damaged)
+        {
+            if (damaged.AppliedAmount <= 0 && damaged.ShieldAbsorbed <= 0)
+                return;
+
+            _damageNumbers.Play(damaged);
+            _audio?.Hit(damaged.Type, damaged.AppliedAmount == 0);
+            if (damaged.Type == DamageType.Fatigue || damaged.Type == DamageType.DoT ||
+                damaged.Type == DamageType.MarkBonus || !_units.TryGetView(damaged.TargetId, out UnitView target))
+                return;
+
+            Vector3 direction = Vector3.zero;
+            if (damaged.Type == DamageType.Direct && damaged.SourceId is int id && _units.TryGetView(id, out UnitView source))
+            {
+                direction = target.transform.position - source.transform.position;
+                direction.y = 0f;
+                // 연속 베기처럼 두 유닛이 같은 자리에 있으면 시전자의 진행 방향을 쓴다.
+                if (direction.sqrMagnitude < 0.001f)
+                    direction = source.Forward;
+            }
+            target.PlayImpact(direction, damaged.AppliedAmount == 0);
         }
 
         /// <summary>
@@ -193,7 +240,7 @@ namespace MiniChess.Client.Presentation
                 else
                     effect = _skillEffects.PlayWarp(used.CasterId, used.SkillId, moved.From, moved.To);
 
-                _units.PlayWarp(moved.UnitId, moved.From, moved.To, effect);
+                _board.HoldHighlights(_units.PlayWarp(moved.UnitId, moved.From, moved.To, effect));
             }
         }
 

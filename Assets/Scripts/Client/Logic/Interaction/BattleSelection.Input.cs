@@ -30,6 +30,9 @@ namespace MiniChess.Client.Interaction
                 return;
             }
 
+            if (!clicked.HasValue && _skill != null && !state.IsGameOver)
+                return;
+
             if (state.IsGameOver || !clicked.HasValue)
             {
                 Deselect();
@@ -92,7 +95,10 @@ namespace MiniChess.Client.Interaction
                 if (reason == AttackFailReason.None)
                     SetActionCandidate(CandidateKind.AttackObstacle, clicked, null, null);
                 else
+                {
+                    CancelCandidate();
                     _host.ReportFailure(FailReasonText.Describe(reason));
+                }
                 return;
             }
 
@@ -103,7 +109,7 @@ namespace MiniChess.Client.Interaction
                 return;
             }
 
-            // 빈 칸 → 이동할 수 있으면 이동 후보(경로와 비용), 아니면 이유를 알리고 선택 해제
+            // 빈 칸 → 이동할 수 있으면 이동 후보(경로와 비용), 아니면 다시 고르도록 선택 유지
             MovePreview move = Game.GetMovePreview(_selected.Id, clicked);
             if (move.FailReason == MoveFailReason.None)
             {
@@ -111,8 +117,8 @@ namespace MiniChess.Client.Interaction
                 return;
             }
 
+            CancelCandidate();
             _host.ReportFailure(FailReasonText.Describe(move.FailReason));
-            Deselect();
         }
 
         /// <summary>취소 입력(PC 우클릭): 회전하는 스킬이면 회전, 아니면 마지막 지정 → 지정 모드 → 후보 → 선택 순으로 하나씩 되돌린다.</summary>
@@ -127,6 +133,15 @@ namespace MiniChess.Client.Interaction
                 RotateSkill(1);
                 return;
             }
+
+            StepBack();
+        }
+
+        /// <summary>터치의 뒤로는 범위를 돌리지 않고 가장 최근의 지정만 되돌린다.</summary>
+        public void StepBack()
+        {
+            if (!AcceptsInput(State))
+                return;
 
             if (_skill != null && _skill.Chosen.Count > 0)
             {
@@ -200,11 +215,11 @@ namespace MiniChess.Client.Interaction
         {
             if (_skill.IsSelfOnly)
             {
-                // 이미 후보다. 기준 칸(자기 칸)을 다시 누르면 회전, 범위를 누르면 그대로, 다른 칸을 누르면 스킬 지정을 끝낸다.
+                // 자기 칸은 회전, 잘못 누른 칸은 이전 지정을 유지한다.
                 if (clicked == _selected.Position.Value)
                     RotateCandidate();
                 else if (!_skill.SelfArea(Game, _selected).Contains(clicked))
-                    CancelSkill();
+                    ReportInvalidTarget();
                 return;
             }
 
@@ -216,7 +231,7 @@ namespace MiniChess.Client.Interaction
 
             if (!_skill.Candidates.Contains(clicked))
             {
-                CancelSkill();
+                ReportInvalidTarget();
                 return;
             }
 
@@ -230,11 +245,15 @@ namespace MiniChess.Client.Interaction
             }
 
             RefreshCandidates();
+            SelectionChanged?.Invoke();
         }
+
+        private void ReportInvalidTarget() =>
+            _host.ReportFailure(FailReasonText.Describe(SkillFailReason.InvalidTarget));
 
         /// <summary>
         /// 다 고른 스킬(후보)에서 칸을 다시 눌렀다. 기준 칸(마지막으로 고른 칸)이면 회전, 마지막 단계의 다른 칸이면 마지막 칸만 바꾸고,
-        /// 여러 칸 지정 스킬의 첫 단계 칸이면 그 칸부터 다시 고른다. 어느 쪽도 아니면 스킬 지정을 끝낸다.
+        /// 여러 칸 지정 스킬의 첫 단계 칸이면 그 칸부터 다시 고른다. 어느 쪽도 아니면 지정을 유지한다.
         /// </summary>
         private void OnCompleteSkillClicked(Position clicked)
         {
@@ -265,7 +284,7 @@ namespace MiniChess.Client.Interaction
                 return;
             }
 
-            CancelSkill();
+            ReportInvalidTarget();
         }
 
         /// <summary>고른 칸 기준으로 다음 후보를 다시 구한다. 후보가 없으면 이유를 알리고 스킬 지정을 끝낸다.</summary>

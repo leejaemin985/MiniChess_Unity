@@ -7,6 +7,8 @@ using MiniChess.Core.Effects.Zones;
 using MiniChess.Core.State;
 using UnityEngine;
 using CoreBoard = MiniChess.Core.State.Board;
+using Marker = MiniChess.Client.Board.CellHighlightRenderer.Marker;
+using Style = MiniChess.Client.Board.CellHighlightRenderer.Style;
 
 namespace MiniChess.Client.Board
 {
@@ -18,7 +20,6 @@ namespace MiniChess.Client.Board
     {
         public const string StrikeReticlePath = "Materials/StrikeReticle";
 
-        [Header("Shape")]
         [Tooltip("벽 칸 꼭대기 높이(표식/하이라이트를 올리는 높이).")]
         [SerializeField] private float wallHeight = 0.8f;
 
@@ -31,22 +32,18 @@ namespace MiniChess.Client.Board
         [SerializeField] private Color spawnPlayer2Tint = new Color(0.95f, 0.6f, 0.55f);
         [SerializeField, Range(0f, 1f)] private float spawnTintStrength = 0.35f;
 
-        [Header("Highlight (빛나는 테두리 + 영역 경계의 막, CellHighlightRenderer)")]
-        [SerializeField] private Color selectedColor = new Color(0.35f, 0.68f, 1f);
-        [SerializeField] private Color moveColor = new Color(0.3f, 0.95f, 0.85f);
-        [SerializeField] private Color attackColor = new Color(1f, 0.38f, 0.22f);
+        [Header("Highlight (영역 외곽선과 칸별 표식)")]
+        [SerializeField] private Color selectedColor = new Color(0.54f, 0.79f, 1f);
+        [SerializeField] private Color moveColor = new Color(0.36f, 0.96f, 0.82f);
+        [SerializeField] private Color attackColor = new Color(1f, 0.4f, 0.25f);
         [Tooltip("스킬 사거리 미리보기(스킬 버튼에 마우스를 올렸을 때, 대상 유무와 무관).")]
         [SerializeField] private Color skillRangeColor = new Color(0.72f, 0.55f, 0.98f);
-        [SerializeField] private Color skillTargetColor = new Color(0.2f, 0.8f, 0.95f);
-        [SerializeField] private Color skillAreaColor = new Color(1f, 0.55f, 0.1f);
-        [SerializeField] private Color skillChosenColor = new Color(0.75f, 0.35f, 0.95f);
-        [SerializeField] private Color pushDestinationColor = new Color(1f, 0.25f, 0.6f);
-        [Tooltip("확정 전 이동 후보가 지나갈 경로.")]
+        [SerializeField] private Color skillTargetColor = new Color(0.36f, 0.83f, 1f);
+        [SerializeField] private Color skillAreaColor = new Color(1f, 0.68f, 0.31f);
+        [SerializeField] private Color skillChosenColor = new Color(0.83f, 0.57f, 1f);
+        [SerializeField] private Color pushDestinationColor = new Color(1f, 0.47f, 0.66f);
         [SerializeField] private Color pathColor = new Color(0.45f, 1f, 0.92f);
-        [Tooltip("확정 전 후보 칸(이동 도착 칸, 공격 대상).")]
-        [SerializeField] private Color candidateColor = new Color(0.95f, 0.71f, 0.37f);
-        [Tooltip("영역 경계에 세우는 막의 높이(칸 크기 대비).")]
-        [SerializeField, Min(0f)] private float curtainHeight = 0.62f;
+        [SerializeField] private Color candidateColor = new Color(1f, 0.81f, 0.48f);
 
         [Header("Cell Effects")]
         [SerializeField] private Color healFieldColor = new Color(0.35f, 0.9f, 0.45f);
@@ -72,7 +69,9 @@ namespace MiniChess.Client.Board
         [SerializeField, Min(0f)] private float revealDuration = 1.5f;
 
         private readonly Dictionary<Position, CellView> _cells = new Dictionary<Position, CellView>();
-        private readonly Dictionary<Position, CellHighlightRenderer.Style> _highlights = new Dictionary<Position, CellHighlightRenderer.Style>();
+        private readonly Dictionary<Position, Style> _highlights = new Dictionary<Position, Style>();
+        private Position? _selectedCell;
+        private Position? _firstChosenCell;
         private CellHighlightRenderer _highlightRenderer;
         private System.Func<Position, Vector3> _cellTop;
         private readonly Dictionary<Position, Color> _spawnTints = new Dictionary<Position, Color>();
@@ -248,19 +247,34 @@ namespace MiniChess.Client.Board
             if (!_cells.ContainsKey(position))
                 return;
 
-            _highlights[position] = GetHighlightStyle(kind);
+            if (kind == CellHighlight.Selected)
+                _selectedCell = position;
+            if (kind == CellHighlight.SkillChosen && !_firstChosenCell.HasValue)
+                _firstChosenCell = position;
+
+            _highlights[position] = GetHighlightStyle(position, kind);
         }
 
         public void ClearHighlights()
         {
             _highlights.Clear();
+            _selectedCell = null;
+            _firstChosenCell = null;
         }
+
+        // 연출 도중 선택 모델이 갱신되어도 다음 이동 범위가 접촉점을 가리지 않게 한다.
+        private float _resumeHighlightsAt;
+
+        public void HoldHighlights(float seconds) =>
+            _resumeHighlightsAt = Mathf.Max(_resumeHighlightsAt, Time.time + seconds);
+
+        public void ResumeHighlights() => _resumeHighlightsAt = 0f;
 
         private void LateUpdate()
         {
             _cellTints?.Apply();
 
-            if (_highlights.Count == 0 || _coordinates == null)
+            if (_highlights.Count == 0 || _coordinates == null || Time.time < _resumeHighlightsAt)
                 return;
 
             if (_highlightRenderer == null)
@@ -273,39 +287,48 @@ namespace MiniChess.Client.Board
                     return;
                 }
 
-                _highlightRenderer = new CellHighlightRenderer(material) { CurtainHeight = curtainHeight };
+                _highlightRenderer = new CellHighlightRenderer(material);
                 _cellTop = position => _cells[position].Top;
             }
 
             _highlightRenderer.Draw(_highlights, _cellTop, _coordinates.CellSize, transform.rotation, gameObject.layer);
         }
 
-        /// <summary>
-        /// 하이라이트 종류별 모양: 테두리 밝기, 안쪽 채움, 경계 막 여부.
-        /// 선택 칸은 테두리가 더 밝고 안이 채워지며, 스킬 사거리 미리보기(잠깐 보임)는 막 없이 테두리만.
-        /// </summary>
-        private CellHighlightRenderer.Style GetHighlightStyle(CellHighlight kind)
+        // 칸 안의 표식과 이어지는 영역의 외곽선을 따로 정한다. 범위 안 기준 칸도 범위 외곽선을 끊지 않는다.
+        private Style GetHighlightStyle(Position position, CellHighlight kind)
         {
+            BoardCell cell = _syncedBoard?.GetCell(position);
+            bool occupied = cell != null && (!cell.IsEmpty || cell.HasObstacle);
             switch (kind)
             {
-                case CellHighlight.Selected: return Style(selectedColor, 1.6f, 0.38f, true);
-                case CellHighlight.Move: return Style(moveColor, 1f, 0.18f, true);
-                case CellHighlight.Attack: return Style(attackColor, 1.2f, 0.2f, true);
-                case CellHighlight.SkillRange: return Style(skillRangeColor, 0.75f, 0.08f, false);
-                case CellHighlight.SkillTarget: return Style(skillTargetColor, 1f, 0.16f, true);
-                case CellHighlight.SkillArea: return Style(skillAreaColor, 1.1f, 0.22f, true);
-                case CellHighlight.SkillChosen: return Style(skillChosenColor, 1.5f, 0.35f, true);
-                case CellHighlight.PushDestination: return Style(pushDestinationColor, 1.3f, 0.28f, true);
-                case CellHighlight.AttackRange: return Style(attackColor, 0.8f, 0.08f, false);
-                case CellHighlight.Path: return Style(pathColor, 1.4f, 0.32f, true);
-                case CellHighlight.Candidate: return Style(candidateColor, 1.7f, 0.4f, true);
-                default: return Style(Color.white, 1f, 0.1f, false);
+                case CellHighlight.Selected: return new Style(kind, selectedColor, Marker.Corners, 0.5f, 0.12f);
+                case CellHighlight.Move: return new Style(kind, moveColor, Marker.Dot, 0.64f, 0.08f);
+                case CellHighlight.Attack: return new Style(kind, attackColor, Marker.Target, 0.68f, 0.14f);
+                case CellHighlight.SkillRange: return new Style(kind, skillRangeColor, Marker.None, 0.45f, 0.045f);
+                case CellHighlight.SkillTarget: return new Style(kind, skillTargetColor, occupied ? Marker.Target : Marker.Diamond, 0.67f, 0.08f);
+                case CellHighlight.SkillArea: return new Style(kind, skillAreaColor, Marker.None, 0.88f, 0.18f);
+                case CellHighlight.SkillHit: return new Style(CellHighlight.SkillArea, skillAreaColor, Marker.Target, 0.88f, 0.18f);
+                case CellHighlight.SkillChosen:
+                    if (_highlights.TryGetValue(position, out Style area) && area.Group == CellHighlight.SkillArea)
+                        return new Style(area.Group, skillAreaColor, Marker.Corners, area.Border, area.Fill);
+                    return new Style(kind, skillChosenColor, Marker.Corners, 0.72f, 0.16f);
+                case CellHighlight.PushDestination:
+                    // 자리 교정은 첫 지정 대상부터, 대상이 아직 없는 호버 미리보기는 시전자부터 방향을 잡는다.
+                    Vector2 push = Direction(_firstChosenCell ?? _selectedCell, position);
+                    return new Style(kind, pushDestinationColor, push == Vector2.zero ? Marker.Blocked : Marker.Push, 0.8f, 0.16f, push);
+                case CellHighlight.AttackRange: return new Style(kind, attackColor, Marker.None, 0.45f, 0.045f);
+                case CellHighlight.Path: return new Style(kind, pathColor, Marker.Path, 0.7f, 0.12f, Direction(_selectedCell, position));
+                case CellHighlight.Candidate: return new Style(kind, candidateColor, occupied && position != _selectedCell ? Marker.Target : Marker.Destination, 0.94f, 0.18f);
+                case CellHighlight.Landing: return new Style(kind, moveColor, Marker.Footprints, 0.64f, 0.08f);
+                default: return default;
             }
         }
 
-        private static CellHighlightRenderer.Style Style(Color color, float border, float fill, bool curtain)
+        private static Vector2 Direction(Position? from, Position to)
         {
-            return new CellHighlightRenderer.Style { Color = color, Border = border, Fill = fill, Curtain = curtain };
+            if (!from.HasValue)
+                return Vector2.zero;
+            return new Vector2(to.X - from.Value.X, to.Y - from.Value.Y).normalized;
         }
 
 
@@ -336,7 +359,7 @@ namespace MiniChess.Client.Board
         /// <summary>칸과의 연결을 끊는다(맵 씬의 칸 오브젝트는 그대로 두고, 경기 중에 붙인 컴포넌트/표식만 지운다).</summary>
         public void Clear()
         {
-            _highlights.Clear();
+            ClearHighlights();
             _revealedTraps.Clear();
             _revealedStrikes.Clear();
             _syncedBoard = null;
@@ -356,6 +379,7 @@ namespace MiniChess.Client.Board
         private void OnDestroy()
         {
             Clear();
+            _highlightRenderer?.Dispose();
         }
 
         /// <summary>바닥 칸의 기본 색(점령 칸 / 체크 무늬 + 시작 위치 색조).</summary>

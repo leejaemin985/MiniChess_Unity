@@ -8,7 +8,7 @@ using UnityEngine;
 namespace MiniChess.Client.Interaction
 {
     /// <summary>
-    /// 확정 전 배치(PlacementDraft.Pending)를 몸체 + 발밑 옅은 팀 색 고리 + 이름으로 보여준다.
+    /// 확정 전 배치(PlacementDraft.Pending)를 몸체 + 발밑 팀 색 고리 + 하단 편성 카드 번호로 보여준다.
     /// 몸체는 UnitView 와 같이 캐릭터 모델 프리팹(있으면, 상대 진영 쪽을 봄)을, 없으면 옅은 팀 색 캡슐을 쓴다.
     /// 확정되면 코어 유닛이 생겨 UnitsView 가 그리므로 여기서는 지운다.
     /// </summary>
@@ -60,7 +60,14 @@ namespace MiniChess.Client.Interaction
             Color color = Color.Lerp(_teamColor(team), Color.white, ghostLighten);
             float facing = _facingYaw?.Invoke(team) ?? 0f;
             foreach (KeyValuePair<Position, string> pair in _placement.Pending)
-                _ghosts.Add(CreateGhost(coordinates.ToWorld(pair.Key), color, _characterName(pair.Value), _bodyPrefab?.Invoke(pair.Value), facing));
+            {
+                string id = pair.Value;
+                int index = 0;
+                while (index < _placement.Lineup.Count && _placement.Lineup[index] != id)
+                    index++;
+                bool selected = _placement.SelectedCharacterId == id;
+                _ghosts.Add(CreateGhost(coordinates.ToWorld(pair.Key), color, id, index + 1, selected, facing));
+            }
         }
 
         private void Clear()
@@ -74,12 +81,13 @@ namespace MiniChess.Client.Interaction
             _ghosts.Clear();
         }
 
-        private GameObject CreateGhost(Vector3 position, Color color, string label, GameObject bodyPrefab, float facingYaw)
+        private GameObject CreateGhost(Vector3 position, Color color, string id, int number, bool selected, float facingYaw)
         {
-            var root = new GameObject($"Placement {label}");
+            var root = new GameObject($"Placement {_characterName(id)}");
             root.transform.SetParent(transform, false);
             root.transform.localPosition = position;
 
+            GameObject bodyPrefab = _bodyPrefab?.Invoke(id);
             if (bodyPrefab != null)
             {
                 // UnitView 와 같은 모델 몸체(피벗 발밑, 높이 1), 상대 진영 쪽을 본다.
@@ -99,24 +107,27 @@ namespace MiniChess.Client.Interaction
                 SetColor(body.GetComponent<Renderer>(), color);
             }
 
-            CreateRing(root.transform, color);
+            var gold = new Color32(0xF8, 0xCF, 0x84, 0xFF);
+            CreateRing(root.transform, selected ? (Color)gold : color);
 
-            var labelObject = new GameObject("Label");
+            // 한 줄에 여러 캐릭터가 붙어도 이름이 겹치지 않도록 카드와 같은 번호만 띄운다.
+            var labelObject = new GameObject("LineupNumber");
             labelObject.transform.SetParent(root.transform, false);
             labelObject.transform.localPosition = Vector3.up * 1.1f;
             labelObject.AddComponent<Billboard>();
 
             var text = labelObject.AddComponent<TextMeshPro>();
             KoreanFont.Apply(text);
-            text.text = $"<size=70%>{label}</size>";
-            text.fontSize = 3f;
+            text.text = number.ToString();
+            text.fontSize = 3.6f;
+            text.fontStyle = FontStyles.Bold;
             text.alignment = TextAlignmentOptions.Bottom;
             text.enableWordWrapping = false;
-            text.color = Color.white;
-            text.outlineWidth = 0.25f;
-            text.outlineColor = Color.black;
+            text.color = selected ? gold : new Color32(0x9B, 0xE5, 0xCE, 0xFF);
+            text.outlineWidth = 0.35f;
+            text.outlineColor = new Color32(0x15, 0x10, 0x22, 0xFF);
             text.rectTransform.pivot = new Vector2(0.5f, 0f);
-            text.rectTransform.sizeDelta = new Vector2(2.5f, 1f);
+            text.rectTransform.sizeDelta = new Vector2(0.6f, 0.4f);
 
             return root;
         }

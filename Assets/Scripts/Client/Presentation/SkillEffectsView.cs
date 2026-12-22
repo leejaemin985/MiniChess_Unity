@@ -86,7 +86,7 @@ namespace MiniChess.Client.Presentation
         /// 양손 이펙트(BothHands)는 반대손에도 하나를 더 붙인다.
         /// 이펙트가 없거나 시전자 몸체에 손 소켓(CharacterHandRig)이 없으면 재생하지 않는다.
         /// </summary>
-        public void PlayHandCast(int casterId, string skillId)
+        public void PlayHandCast(int casterId, string skillId, UnitAction action)
         {
             HandCastEffect prefab = _catalog != null ? _catalog.FindHandCast(skillId) : null;
             if (prefab == null || _casters == null || _units == null)
@@ -99,15 +99,16 @@ namespace MiniChess.Client.Presentation
                 return;
 
             EffectPool<HandCastEffect> pool = GetCaster(casterId).GetPool(prefab, poolSize);
-            AttachHandCast(pool, rig.GetSocket(prefab.Hand));
+            float rate = view.GetActionRate(action);
+            AttachHandCast(pool, rig.GetSocket(prefab.Hand), rate);
             if (prefab.BothHands)
-                AttachHandCast(pool, rig.GetSocket(CharacterWeapon.Opposite(prefab.Hand)));
+                AttachHandCast(pool, rig.GetSocket(CharacterWeapon.Opposite(prefab.Hand)), rate);
         }
 
-        private static void AttachHandCast(EffectPool<HandCastEffect> pool, Transform socket)
+        private static void AttachHandCast(EffectPool<HandCastEffect> pool, Transform socket, float rate)
         {
             if (socket != null)
-                pool.Get(socket.position).Attach(socket);
+                pool.Get(socket.position).Attach(socket, rate);
         }
 
         /// <summary>

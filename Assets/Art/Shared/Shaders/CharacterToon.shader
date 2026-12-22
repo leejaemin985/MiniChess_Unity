@@ -45,6 +45,7 @@ Shader "MiniChess/CharacterToon"
         _RimColor ("Rim Color", Color) = (1, 0.92, 0.88, 1)
         _RimStrength ("Rim Strength", Range(0, 1)) = 0.25
         _RimPower ("Rim Power", Range(1, 8)) = 4
+        [HideInInspector] _ImpactColor ("Hit flash (linear RGB)", Vector) = (0, 0, 0, 0)
 
         [Header(Outline)]
         _OutlineWidth ("Outline Width (px at 1080p, at Ref Distance)", Range(0, 6)) = 1
@@ -104,6 +105,7 @@ Shader "MiniChess/CharacterToon"
             half4 _RimColor;
             half _RimStrength;
             half _RimPower;
+            half4 _ImpactColor;
             half _OutlineWidth;
             float _OutlineRefDistance;
             float _OutlineFadeStart;
@@ -343,8 +345,12 @@ Shader "MiniChess/CharacterToon"
                 color += albedo * SampleSH(normalWS) * _AmbientStrength;
 
                 // 림: 밝은 면 가장자리만
-                half rim = pow(1.0 - saturate(dot(normalWS, viewWS)), _RimPower) * lit;
+                half fresnel = 1.0 - saturate(dot(normalWS, viewWS));
+                half rim = pow(fresnel, _RimPower) * lit;
                 color += _RimColor.rgb * rim * _RimStrength;
+
+                // 피격은 그림자 쪽에서도 읽히게 한다. 얼굴 중앙보다 외곽에 빛을 모은다.
+                color += _ImpactColor.rgb * (0.14h + 0.86h * fresnel * fresnel);
 
                 // 발광: 마스크 영역을 명암과 상관없이 발광 색으로 칠한다(더하면 밝은 바탕색과 섞여 분홍으로 뜬다). HDR 이면 블룸.
                 #if _EMISSION
