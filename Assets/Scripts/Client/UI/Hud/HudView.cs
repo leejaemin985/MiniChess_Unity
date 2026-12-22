@@ -203,7 +203,7 @@ namespace MiniChess.Client.UI
                 BattleInfoView battleInfo = BattleInfoView.Create(root, _session, _teamColor,
                     _session.Content.Lobby.Statuses, new Vector2(-24f, -_top.rect.height - 16f));
                 _info = (RectTransform)battleInfo.transform;
-                topBar.Bind(_session);
+                topBar.Bind(_session, _teamColor);
                 topBar.InfoClicked += battleInfo.Toggle;
             }
             UnitInfoPanel unitInfo = CreatePrefabPanel<UnitInfoPanel>(UnitInfoPanel.ResourcePath);

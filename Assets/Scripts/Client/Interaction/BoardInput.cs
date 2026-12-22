@@ -15,6 +15,8 @@ namespace MiniChess.Client.Interaction
     /// 누른 뒤 거의 움직이지 않고 뗐을 때만 탭으로 본다(DragThreshold 이상 끌면 카메라 조작이라 BoardCameraInput 이 처리).
     /// 모바일은 첫 손가락 하나만 탭이 되고, 두 손가락이 닿은 터치는 탭이 아니다.
     /// </summary>
+    // EventSystem.Update가 이번 프레임의 터치 포인터를 등록한 뒤 UI 위인지 읽는다.
+    [DefaultExecutionOrder(100)]
     public class BoardInput : MonoBehaviour
     {
         [SerializeField] private float maxRayDistance = 200f;
@@ -135,7 +137,11 @@ namespace MiniChess.Client.Interaction
 
             Touch finger = Input.GetTouch(0);
             if (finger.phase == TouchPhase.Began)
+            {
                 _touch = new Press { Active = !IsPointerOverUi(finger.fingerId), Start = finger.position };
+                if (!_touch.Active)
+                    SetHovered(null);
+            }
 
             if (!_touch.Active)
                 return;

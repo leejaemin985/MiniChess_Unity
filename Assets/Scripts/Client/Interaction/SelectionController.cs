@@ -67,7 +67,7 @@ namespace MiniChess.Client.Interaction
         {
             if (!_session.IsBusy && (Model.PendingSkillId != null || Model.IsAttackPending))
                 _boardView.ResumeHighlights();
-            _units.PreviewDamage(Model.PreviewEnemies, _session.IsBusy ? 0 : Model.PreviewDamagePerEnemy);
+            _units.PreviewDamage(_session.IsBusy ? null : Model.PreviewLosses);
             _boardView.ClearHighlights();
             foreach ((Position cell, CellHighlight kind) in Model.Highlights)
                 _boardView.Highlight(cell, kind);

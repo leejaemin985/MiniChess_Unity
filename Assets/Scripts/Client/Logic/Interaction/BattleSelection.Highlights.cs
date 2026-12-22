@@ -25,6 +25,7 @@ namespace MiniChess.Client.Interaction
             PreviewObstacleCount = 0;
             PreviewDamagePerEnemy = 0;
             BuildHighlights();
+            PreviewDamageText = BuildDamagePreview();
             PreviewChanged?.Invoke();
         }
 
@@ -72,10 +73,7 @@ namespace MiniChess.Client.Interaction
                 foreach (Position destination in _moveDestinations)
                     Mark(destination, CellHighlight.Move);
             }
-            foreach (Unit target in _attackTargets)
-                Mark(target.Position.Value, CellHighlight.Attack);
-            foreach (Position obstacle in _attackObstacles)
-                Mark(obstacle, CellHighlight.Attack);
+            MarkAttackTargets();
 
             // 후보: 이동은 지나갈 경로와 도착 칸, 공격은 대상 칸.
             if (_actionCandidate == CandidateKind.Move && _movePreview != null)
@@ -135,7 +133,7 @@ namespace MiniChess.Client.Interaction
         public int PreviewEnemyCount => _previewEnemies.Count;
         public int PreviewObstacleCount { get; private set; }
 
-        /// <summary>스킬의 기본 피해. 실드, 호위, 표식 보너스 등은 실제 판정 때 적용된다.</summary>
+        /// <summary>평타나 스킬의 기본 피해. 대상별 체력과 보호막의 감소량은 PreviewLosses.</summary>
         public int PreviewDamagePerEnemy { get; private set; }
 
         private void PreviewDamage(IReadOnlyList<Position> area)
@@ -206,14 +204,24 @@ namespace MiniChess.Client.Interaction
                 Mark(cell, CellHighlight.AttackRange);
 
             if (unit == _selected)
-            {
-                foreach (Unit target in _attackTargets)
-                    Mark(target.Position.Value, CellHighlight.Attack);
-                foreach (Position obstacle in _attackObstacles)
-                    Mark(obstacle, CellHighlight.Attack);
-            }
+                MarkAttackTargets();
 
             return true;
+        }
+
+        private void MarkAttackTargets()
+        {
+            // 로컬 명령은 적중 연출을 기다리는 동안에도 이미 대상을 보드에서 제거할 수 있다.
+            foreach (Unit target in _attackTargets)
+            {
+                if (target.Position is Position cell)
+                    Mark(cell, CellHighlight.Attack);
+            }
+            foreach (Position obstacle in _attackObstacles)
+            {
+                if (ObstacleDamage.Find(State, obstacle) != null)
+                    Mark(obstacle, CellHighlight.Attack);
+            }
         }
 
         /// <summary>미리보기 스킬의 사거리(옅게)와, 내 유닛이면 지금 지정할 수 있는 칸(진하게). 보고 있는 유닛이 없으면 false.</summary>

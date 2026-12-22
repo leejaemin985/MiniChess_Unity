@@ -12,7 +12,8 @@ using UnityEngine.UI;
 namespace MiniChess.Client.UI
 {
     /// <summary>
-    /// 화면 위 정보 바(프리팹 Resources/UI/TopBar): 가운데 라운드와 누구 턴인지, 그 아래 남은 턴 시간 게이지, 오른쪽 전투 정보 버튼.
+    /// 화면 위 정보 바(프리팹 Resources/UI/TopBar). 라운드, 현재 팀, 아래 시간 게이지와 오른쪽 전투 정보 버튼.
+    /// 라운드 배치와 턴 전환은 부분 파일 TopBarView.Banner에 있다.
     /// 모양은 프리팹에서 자유롭게 바꾸고, 아래 참조만 유지하면 된다.
     /// 팀 AP 는 여기 두지 않는다(내 팀 AP 는 하단 AP 게이지, 상대 AP 는 전투 정보 창).
     /// 시간 게이지는 제한 시간이 있을 때(온라인)만 보이고, 초 숫자는 마지막 lastSeconds 초에만 보인다.
@@ -20,7 +21,7 @@ namespace MiniChess.Client.UI
     /// 온라인이면 왼쪽 위에 상대 닉네임을 보이고(코드로 만든다), 누르면 PlayerId 태그(닉네임#K7M2)를 보였다 숨긴다.
     /// 닉네임은 겹칠 수 있어, 보는 사람이 원할 때 태그로 같은 사람인지 알아보게 한다. 턴 표시도 상대를 닉네임으로 부른다("홍길동 턴").
     /// </summary>
-    public class TopBarView : MonoBehaviour
+    public partial class TopBarView : MonoBehaviour
     {
         public const string ResourcePath = "UI/TopBar";
         internal RectTransform Bar => (RectTransform)turnText.transform.parent;
@@ -62,13 +63,14 @@ namespace MiniChess.Client.UI
         /// <summary>전투 정보 버튼을 눌렀다.</summary>
         public event Action InfoClicked;
 
-        public void Bind(GameSession session)
+        public void Bind(GameSession session, Func<Team, Color> teamColor)
         {
             _session = session;
 
             KoreanFont.ApplyToDefaultTexts(gameObject);
             infoButton.onClick.AddListener(() => InfoClicked?.Invoke());
             BuildOpponentName();
+            BuildTurnBanner(teamColor);
             _session.StateChanged += Refresh;
             _session.StatusChanged += Refresh;
             Refresh();
@@ -144,6 +146,7 @@ namespace MiniChess.Client.UI
             RefreshOpponent();
             GameState state = _session.State;
             Bar.gameObject.SetActive(state != null);
+            RefreshTurnBanner(state);
             if (state == null)
                 return;
 
@@ -163,7 +166,7 @@ namespace MiniChess.Client.UI
                 return;
             }
 
-            roundText.text = $"<color=#F8CF84>ROUND  {Round(state):00}</color>";
+            roundText.text = $"<color=#DFBE87><size=76%>ROUND</size>  <b>{Round(state):00}</b></color>";
             turnText.text = $"{WhoseName(state.CurrentTeam)} 턴";
         }
 

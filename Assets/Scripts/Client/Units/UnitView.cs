@@ -70,7 +70,7 @@ namespace MiniChess.Client.Units
             view._body = UnitBody.Create(view._recoil, bodyPrefab, BodyHeight, BodyWidth, scale);
             view._pickBodyTop = BodyHeight * scale;
             view._overhead = UnitOverhead.Create(
-                root, view._pickBodyTop, unit.IsSummon ? SummonScale : 1f, unit.IsSummon, teamColor, ringColor, ringActedColor,
+                root, view._pickBodyTop, unit.IsSummon ? SummonScale : 1f, unit.IsSummon, unit.Team, teamColor, ringColor, ringActedColor,
                 face, faceMask, frameShape, statusVisuals, statusStyle, sharedShield);
             view._motion = UnitMotion.Create(root, view._body, view._overhead, facingYaw);
             return view;

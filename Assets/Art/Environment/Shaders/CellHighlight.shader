@@ -87,7 +87,10 @@ Shader "MiniChess/CellHighlight"
                 {
                     float corners = max(abs(major - 0.401) - 0.026, 0.234 - minor);
                     if (_Marker == MC_DESTINATION)
-                        return min(corners, abs(a.x + a.y - 0.160) * 0.7071 - 0.030);
+                    {
+                        float diamond = abs(a.x + a.y - 0.194) * 0.7071 - 0.024;
+                        return min(corners, min(diamond, a.x + a.y - 0.075));
+                    }
                     return corners;
                 }
                 if (_Marker == MC_TARGET)
@@ -103,7 +106,13 @@ Shader "MiniChess/CellHighlight"
                     float x = abs(dot(p, float2(_Direction.y, -_Direction.x)));
                     float y = dot(p, _Direction.xy);
                     if (_Marker == MC_PATH)
-                        return max(abs(y + x - 0.085) * 0.7071 - 0.032, x - 0.170);
+                    {
+                        // 진행 방향의 화살촉 양쪽에 짧은 빛 조각을 흘린다.
+                        float arrow = max(abs(y + x - 0.084) * 0.7071 - 0.033, x - 0.151);
+                        float dash = abs(frac(y * 4.0 - _Time.y * 1.35) - 0.5) * 0.25 - 0.062;
+                        float trail = max(max(x - 0.020, dash), 0.165 - abs(y));
+                        return min(arrow, trail);
+                    }
                     float head = max(abs(y + x - 0.255) * 0.7071 - 0.039, x - 0.206);
                     float stem = max(x - 0.035, abs(y + 0.026) - 0.248);
                     return min(head, stem);
@@ -161,10 +170,12 @@ Shader "MiniChess/CellHighlight"
                 float4 edges = float4(uv.x, 1.0 - uv.x, uv.y, 1.0 - uv.y) + (1.0 - _Edges);
                 float d = min(min(edges.x, edges.y), min(edges.z, edges.w));
                 half stroke = 1.0 - smoothstep(0.011 - aa, 0.011 + aa, abs(d - 0.029));
-                half feather = 1.0 - smoothstep(0.028, 0.154, d);
-                half alpha = saturate(_Fill + _Border * (0.15 * feather + 0.82 * stroke));
+                half feather = 1.0 - smoothstep(0.028, 0.141, d);
+                half key = 1.0 - smoothstep(0.026 - aa, 0.026 + aa, abs(d - 0.029));
+                half alpha = saturate(_Fill + _Border * (0.18 * feather + 0.21 * key + 0.65 * stroke));
                 half3 tint = _Color.rgb;
-                half3 rgb = lerp(tint, half3(1, 1, 1), stroke * 0.12);
+                half3 rgb = lerp(tint, half3(0.014, 0.009, 0.028), key * (1.0 - stroke) * 0.76);
+                rgb = lerp(rgb, lerp(tint, half3(1, 1, 1), 0.18), stroke);
 
                 // 얇은 어두운 키라인으로 그림자와 햇빛에 걸친 기호도 읽히게 한다.
                 float sd = MarkerDistance(uv - 0.5);

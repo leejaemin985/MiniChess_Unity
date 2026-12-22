@@ -1,29 +1,40 @@
+using MiniChess.Core.Common;
 using UnityEngine;
 
 namespace MiniChess.Client.Common
 {
     /// <summary>
-    /// 유닛 머리 위의 작은 HP 바(월드 공간, 항상 카메라를 바라봄). 어두운 바탕 위에 HP 비율만큼 초록, 보호막이 있으면 그 양만큼 하늘색을 왼쪽부터 덮는다(비율 기준은 최대 HP).
-    /// 정확한 숫자와 이름은 하단 유닛 카드에서 본다.
+    /// 유닛과 장애물의 체력 바. 유닛은 팀 문양과 1/4 눈금을 붙이고 보호막을 별도 줄에 그린다.
+    /// 두 줄 모두 최대 HP 기준이며 확정 전에 줄어들 구간만 금색으로 덮는다.
     /// </summary>
     public class UnitHpBar : MonoBehaviour
     {
         private static readonly Color BackColor = new Color(0.06f, 0.06f, 0.08f, 0.85f);
         private static readonly Color HpColor = new Color(0.4f, 0.8f, 0.5f);
-        private static readonly Color ShieldColor = new Color(0.5f, 0.83f, 1f);
+        private static readonly Color Ink = new Color32(20, 16, 34, 255);
+        private static readonly Color ShieldColor = new Color32(162, 252, 255, 255);
+        private static readonly Color PreviewColor = new Color32(255, 210, 95, 255);
         private static Sprite _white;
 
         private SpriteRenderer _back;
         private SpriteRenderer _hp;
+        private SpriteRenderer _glint;
+        private SpriteRenderer _shieldBack;
         private SpriteRenderer _shield;
         private SpriteRenderer _loss;
+        private SpriteRenderer _shieldLoss;
         private int _current;
+        private int _shieldPoints;
         private int _max;
         private float _width;
         private float _height;
 
-        /// <summary>바 높이(월드 단위). 위아래 배치 계산용.</summary>
-        public float Height => _height;
+        private float Inner => _width - _height * 0.4f;
+        private float ShieldY => _height * 0.72f;
+        private float ShieldThickness => _height * 0.36f;
+
+        /// <summary>바 중심에서 보호막을 포함한 윗변까지의 거리. 빌보드 위 배지와 피해 숫자의 기준.</summary>
+        public float Top => _height * (_shieldPoints > 0 ? 1.05f : 0.5f);
 
         /// <param name="width">바 폭(월드 단위). 테두리 포함.</param>
         /// <param name="sortingOrder">얼굴, 상태 배지와 겹칠 때의 정렬 기준.</param>
@@ -38,44 +49,85 @@ namespace MiniChess.Client.Common
             bar._height = height;
             bar._back = bar.CreatePart("Back", BackColor, sortingOrder);
             bar._hp = bar.CreatePart("Hp", HpColor, sortingOrder + 1);
-            bar._shield = bar.CreatePart("Shield", ShieldColor, sortingOrder + 2);
             bar._back.transform.localScale = new Vector3(width, height, 1f);
             return bar;
         }
 
         public void Set(int hp, int maxHp, int shield)
         {
-            _current = hp;
-            _max = maxHp;
-            PreviewDamage(0);
-            // 테두리 두께만큼 안쪽에 채운다.
-            float border = _height * 0.2f;
-            float inner = _width - border * 2f;
-            SetFill(_hp, inner, max: maxHp, value: hp);
-            SetFill(_shield, inner, max: maxHp, value: shield);
+            _max = Mathf.Max(1, maxHp);
+            _current = Mathf.Clamp(hp, 0, _max);
+            _shieldPoints = Mathf.Max(0, shield);
+            PreviewDamage(0, 0);
+            float width = Inner * _current / _max;
+            Place(_hp, -Inner * 0.5f, 0f, width, _height * 0.6f);
+            if (_glint != null)
+                Place(_glint, -Inner * 0.5f, _height * 0.23f, width, _height * 0.14f);
+            SetShield();
         }
 
-        public void SetTeamColor(Color color)
+        // 유닛 생성 시 한 번 호출한다. 색 외에도 왼쪽에 1팀 마름모, 2팀 사각형을 둔다.
+        public void Decorate(Team team, Color color)
         {
-            _hp.color = Color.Lerp(color, Color.white, 0.26f);
-        }
-
-        // 확정 전 줄어들 부분만 표시한다. 현재 체력과 실드의 실제 값은 유지한다.
-        public void PreviewDamage(int amount)
-        {
-            if (amount <= 0 || _current <= 0 || _max <= 0)
+            bool diamond = team == Team.Player1;
+            _back.color = Ink;
+            _hp.color = Color.Lerp(color, diamond ? new Color32(110, 244, 255, 255) : new Color32(255, 107, 97, 255), 0.56f);
+            int order = _hp.sortingOrder;
+            _glint = CreatePart("Rim", new Color(1f, 1f, 1f, 0.54f), order + 1);
+            for (int i = 1; i <= 3; i++)
             {
-                if (_loss != null)
-                    _loss.enabled = false;
+                var tick = CreatePart("Quarter", new Color(0.05f, 0.03f, 0.12f, 0.56f), order + 3);
+                float width = _height * 0.12f;
+                Place(tick, Inner * (i * 0.25f - 0.5f) - width * 0.5f, -_height * 0.105f, width, _height * 0.39f);
+            }
+
+            float size = _height * (diamond ? 0.96f : 1.04f);
+            float center = -_width * 0.5f - _height * 0.5f;
+            var frame = CreatePart("TeamFrame", Ink, order);
+            var mark = CreatePart("Team", _hp.color, order + 1);
+            Place(frame, center - size * 0.5f, 0f, size, size);
+            Place(mark, center - size * 0.32f, 0f, size * 0.64f, size * 0.64f);
+            if (diamond)
+                frame.transform.localRotation = mark.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+        }
+
+        private void SetShield()
+        {
+            if (_shieldPoints == 0)
+            {
+                if (_shield != null)
+                    _shield.enabled = _shieldBack.enabled = false;
                 return;
             }
-            if (_loss == null)
-                _loss = CreatePart("Forecast", new Color(1f, 0.86f, 0.42f), _hp.sortingOrder + 2);
-            float inner = _width - _height * 0.4f;
-            float length = inner * Mathf.Min(_current, amount) / _max;
-            _loss.enabled = true;
-            _loss.transform.localScale = new Vector3(length, _height * 0.6f, 1);
-            _loss.transform.localPosition = new Vector3(inner * ((float)_current / _max - 0.5f) - length * 0.5f, 0, -0.002f);
+            if (_shield == null)
+            {
+                _shieldBack = CreatePart("ShieldBack", Ink, _back.sortingOrder);
+                _shield = CreatePart("Shield", ShieldColor, _hp.sortingOrder);
+            }
+            float width = Inner * _shieldPoints / Mathf.Max(_max, _shieldPoints);
+            Place(_shieldBack, -_width * 0.5f, ShieldY, width + _height * 0.4f, _height * 0.66f);
+            Place(_shield, -Inner * 0.5f, ShieldY, width, ShieldThickness);
+        }
+
+        public void PreviewDamage(int hpLoss, int shieldLoss)
+        {
+            Forecast(ref _loss, _current, hpLoss, 0f, _height * 0.6f);
+            Forecast(ref _shieldLoss, _shieldPoints, shieldLoss, ShieldY, ShieldThickness);
+        }
+
+        private void Forecast(ref SpriteRenderer strip, int current, int loss, float y, float height)
+        {
+            if (loss <= 0 || current <= 0)
+            {
+                if (strip != null)
+                    strip.enabled = false;
+                return;
+            }
+            if (strip == null)
+                strip = CreatePart("Forecast", PreviewColor, _hp.sortingOrder + 2);
+            float unit = Inner / Mathf.Max(_max, current);
+            float width = unit * Mathf.Min(current, loss);
+            Place(strip, -Inner * 0.5f + unit * current - width, y, width, height);
         }
 
         public bool TryPick(Ray ray, out float distance)
@@ -84,18 +136,15 @@ namespace MiniChess.Client.Common
             if (!isActiveAndEnabled || !new Plane(transform.forward, transform.position).Raycast(ray, out distance))
                 return false;
             Vector3 p = transform.InverseTransformPoint(ray.GetPoint(distance));
-            return Mathf.Abs(p.x) <= _width * 0.5f && Mathf.Abs(p.y) <= _height;
+            return p.x >= -_width * 0.5f - _height && p.x <= _width * 0.5f &&
+                p.y >= -_height && p.y <= Top + _height * 0.5f;
         }
 
-        private void SetFill(SpriteRenderer fill, float inner, int max, int value)
+        private static void Place(SpriteRenderer fill, float left, float y, float width, float height)
         {
-            float ratio = max > 0 ? Mathf.Clamp01((float)value / max) : 0f;
-            fill.enabled = ratio > 0f;
-            float width = inner * ratio;
-            float height = _height * 0.6f;
+            fill.enabled = width > 0f;
             fill.transform.localScale = new Vector3(width, height, 1f);
-            // 왼쪽 끝을 맞춘다. 얼굴/배지보다 카메라 쪽으로 살짝 앞에.
-            fill.transform.localPosition = new Vector3(-inner * 0.5f + width * 0.5f, 0f, -0.001f);
+            fill.transform.localPosition = new Vector3(left + width * 0.5f, y, -0.001f);
         }
 
         private SpriteRenderer CreatePart(string name, Color color, int order)

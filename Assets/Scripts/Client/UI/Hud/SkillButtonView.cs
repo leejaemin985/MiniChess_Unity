@@ -26,6 +26,9 @@ namespace MiniChess.Client.UI
 
         public Button Button => button;
         private Image _costBadge;
+        private Image _lock;
+        private HudAccent _selected;
+        private HudAccent _flare;
 
         // 비용을 그림 우측 위로 옮겨 카드 아래 한 줄은 이름만 사용한다.
         internal void PlaceCostOnArt()
@@ -33,18 +36,51 @@ namespace MiniChess.Client.UI
             if (art == null || _costBadge != null)
                 return;
 
-            _costBadge = UiFactory.CreatePanel(art.transform.parent, "CostBadge", new Color32(20, 14, 34, 228));
+            Transform top = art.transform.parent;
+            HudAccent.Wash(top, new Color32(15, 10, 31, 117), Color.clear);
+            _costBadge = UiFactory.CreatePanel(top, "CostBadge", new Color32(17, 13, 32, 238));
             _costBadge.raycastTarget = false;
-            UiFactory.Place(_costBadge.rectTransform, Vector2.one, new Vector2(-4f, -4f), new Vector2(90f, 48f));
+            _costBadge.gameObject.AddComponent<RoundedFrame>().Thickness = 0f;
+            UiFactory.Place(_costBadge.rectTransform, Vector2.one, new Vector2(-6f, -6f), new Vector2(82f, 44f));
             costText.transform.SetParent(_costBadge.transform, false);
             UiFactory.Stretch(costText.rectTransform);
+            _lock = UiFactory.CreatePanel(top, "Lock", _costBadge.color);
+            _lock.raycastTarget = false;
+            _lock.gameObject.AddComponent<RoundedFrame>().Thickness = 0f;
+            UiFactory.Place(_lock.rectTransform, Vector2.up, new Vector2(6f, -6f), new Vector2(44f, 44f));
+            HudAccent.Unavailable(_lock.transform).rectTransform.sizeDelta = new Vector2(-22f, -18f);
+            var gold = new Color32(255, 223, 151, 255);
+            _flare = HudAccent.Wash(top, new Color32(255, 193, 88, 107), Color.clear);
+            _selected = HudAccent.Jewel(transform, new Vector2(0.5f, 0f), new Vector2(0f, 59f), 25f, gold);
+            HudPress.Attach(button);
+        }
+
+        // 읽기 전용인 적의 스킬과 행동을 마친 아군의 스킬을 구별한다.
+        internal void SetBattleState(bool usable, bool active)
+        {
+            if (_costBadge == null)
+                return;
+            bool locked = !usable && !active && button.interactable;
+            _lock.gameObject.SetActive(locked);
+            _selected.enabled = _flare.enabled = active;
+            nameText.color = active ? new Color32(255, 222, 157, 255)
+                : locked ? new Color32(184, 178, 201, 255) : Color.white;
+            if (icon != null)
+                icon.color = locked ? new Color32(158, 157, 181, 255) : Color.white;
+            if (frame != null)
+            {
+                if (frame.TryGetComponent(out RoundedFrame edge))
+                    edge.Thickness = active ? 4f : 1.5f;
+                if (active)
+                    frame.color = new Color32(255, 214, 133, 255);
+            }
         }
 
         public void Set(string skillName, string cost, Sprite iconSprite, Color backgroundColor, Color frameColor)
         {
             nameText.text = skillName;
             costText.text = cost;
-            costText.gameObject.SetActive(!string.IsNullOrEmpty(cost)); // 평타 버튼은 비용 글자 없이 아이콘 + 이름
+            costText.gameObject.SetActive(!string.IsNullOrEmpty(cost));
             if (_costBadge != null)
                 _costBadge.gameObject.SetActive(!string.IsNullOrEmpty(cost));
             background.color = backgroundColor;

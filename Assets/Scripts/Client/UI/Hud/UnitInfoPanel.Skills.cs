@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using MiniChess.Client.Common;
 using MiniChess.Client.Interaction;
-using MiniChess.Client.Visuals;
 using MiniChess.Core.Actions;
 using MiniChess.Core.Characters.Pieces;
 using MiniChess.Core.Controller;
@@ -17,6 +16,7 @@ namespace MiniChess.Client.UI
     {
         private void RefreshSkills(Unit unit)
         {
+            ResetInspection();
             List<SkillInfo> skills = _session.Game.GetSkills(unit.Id);
             // 평타 버튼이 늘 있으므로 스킬이 없어도 버튼 줄을 보인다.
             if (skillSection != null)
@@ -31,6 +31,7 @@ namespace MiniChess.Client.UI
                 _skillButtons[i].PlaceCostOnArt();
                 _skillButtons[i].Button.onClick.AddListener(() => OnSkillClicked(index));
                 HoverRelay relay = HoverRelay.Attach(_skillButtons[i].gameObject);
+                BindSkillPress(relay, index);
                 relay.Entered += () => OnSkillHover(index, true);
                 relay.Exited += () => OnSkillHover(index, false);
                 _skillIds.Add(null);
@@ -47,7 +48,7 @@ namespace MiniChess.Client.UI
                 SkillInfo skill = skills[i];
                 // 정보만 보는 유닛(상대 등)의 스킬은 보여주기만 하고 누를 수 없다.
                 bool own = !_session.IsBusy && unit == _selection.Selected;
-                bool usable = own && skill.Usable == SkillFailReason.None;
+                bool usable = own && skill.Usable == SkillFailReason.None && _session.Game.GetSkillTargets(unit.Id, skill.Id).Count > 0;
                 bool active = own && _selection.PendingSkillId == skill.Id;
                 _skillButtons[i].Button.interactable = own;
                 // 그 유닛이 실제로 내는 AP(설치 중 포격 같은 조건부 비용, 테스트 모드의 AP 무료 포함). AP 게이지 미리보기와 같은 값이다.
@@ -57,6 +58,7 @@ namespace MiniChess.Client.UI
 
                 _skillButtons[i].Set(SkillText.Name(unit.Stats.Base.Id, skill.Id, skill.Definition), cost, null,
                     active ? activeColor : usable ? usableColor : unusableColor, active ? activeBorderColor : borderColor);
+                _skillButtons[i].SetBattleState(usable, active);
 
                 float artFocus = 0.5f;
                 Sprite art = _skillDescriptions != null ? _skillDescriptions.FindIcon(skill.Id, out artFocus) : null;
@@ -77,14 +79,16 @@ namespace MiniChess.Client.UI
             if (size != null && attackButtonWidth > 0f)
                 size.minWidth = size.preferredWidth = attackButtonWidth;
             _attackButton.SetArt(null, 0.5f, Color.white);
+            _attackButton.PlaceCostOnArt();
 
             _attackButton.Button.onClick.AddListener(OnAttackClicked);
             HoverRelay relay = HoverRelay.Attach(_attackButton.gameObject);
-            relay.Entered += () => _selection.PreviewAttack(true);
-            relay.Exited += () => _selection.PreviewAttack(false);
+            BindSkillPress(relay, -1);
+            relay.Entered += () => { if (!_session.IsBusy) _selection.PreviewAttack(true); };
+            relay.Exited += () => { if (_tooltip == null || !_tooltip.IsPinned) _selection.PreviewAttack(false); };
         }
 
-        /// <summary>평타 버튼: 내 유닛이면 누를 수 있고, 공격할 대상이 있으면 사용 가능 색, 평타 지정 중이면 강조. 비용은 AP 게이지 미리보기로 보인다.</summary>
+        /// <summary>기본 공격 비용도 스킬과 같은 곳에 표시한다.</summary>
         private void RefreshAttackButton(Unit unit)
         {
             bool own = !_session.IsBusy && unit == _selection.Selected;
@@ -92,8 +96,10 @@ namespace MiniChess.Client.UI
             bool usable = own && (game.GetAttackTargets(unit.Id).Count > 0 || game.GetAttackableObstacles(unit.Id).Count > 0);
             bool active = own && _selection.IsAttackPending;
             _attackButton.Button.interactable = own;
-            _attackButton.Set("평타", string.Empty, _session.Content.Lobby.Characters?.BasicAttackIcon,
+            string cost = HudPalette.Ap(_session.State.Rules.GetBasicAttackCost(unit.Team));
+            _attackButton.Set("기본 공격", cost, _session.Content.Lobby.Characters?.BasicAttackIcon,
                 active ? activeColor : usable ? usableColor : unusableColor, active ? activeBorderColor : borderColor);
+            _attackButton.SetBattleState(usable, active);
         }
 
         private void OnAttackClicked()
@@ -107,10 +113,12 @@ namespace MiniChess.Client.UI
         // 이름과 HP를 가리지 않는 안내 줄. 보드 위에 새 패널을 얹지 않는다.
         private void BuildReadout()
         {
-            var row = UiFactory.CreatePanel(content.transform, "ActionSummary", new Color32(54, 46, 75, 185));
+            var row = HudAccent.Band(content.transform, new Color32(90, 79, 138, 96));
+            row.name = "ActionSummary";
             row.raycastTarget = false;
             row.transform.SetSiblingIndex(1);
-            var layout = row.gameObject.AddComponent<LayoutElement>();
+            var layout = row.GetComponent<LayoutElement>();
+            layout.ignoreLayout = false;
             layout.minHeight = layout.preferredHeight = 76f;
             _readout = UiFactory.CreateText(row.transform, "Summary", 34f, TextAlignmentOptions.Center);
             UiFactory.Stretch(_readout.rectTransform);
@@ -148,8 +156,10 @@ namespace MiniChess.Client.UI
         {
             if (_session.IsBusy)
                 return _session.IsAwaitingServer ? "서버 응답을 기다리는 중" : "행동 중";
+            if (_endingTurn)
+                return "이번 턴을 마칠까요?";
             CandidateKind kind = _selection.Candidate;
-            if (kind == CandidateKind.Skill)
+            if (kind == CandidateKind.Skill || kind == CandidateKind.Attack || kind == CandidateKind.AttackObstacle)
             {
                 int damage = _selection.PreviewDamagePerEnemy;
                 int count = _selection.PreviewEnemyCount;
@@ -161,7 +171,7 @@ namespace MiniChess.Client.UI
                     string targets = count > 0 ? $"적 {count}명" : "";
                     if (obstacles > 0)
                         targets += (count > 0 ? ", " : "") + $"장애물 {obstacles}개";
-                    return $"{CandidateLabel(kind)}  ·  {targets}  ·  {(count + obstacles > 1 ? "각 " : "")}기본 피해 <color=#F8CF84>{damage}</color>";
+                    return $"{CandidateLabel(kind)}   ·   {targets}   ·   <color=#F8CF84>{_selection.PreviewDamageText}</color>";
                 }
             }
             if (IsShownSkill(_hoverSkill))
@@ -169,45 +179,28 @@ namespace MiniChess.Client.UI
             if (_selection.PendingSkillId != null)
                 return _skillDescriptions?.Find(_selection.PendingSkillId) ?? CandidateLabel(CandidateKind.Skill);
             if (kind == CandidateKind.Move)
-                return "표시된 경로를 따라 이동합니다";
+                return "금색 도착 칸으로 이동합니다";
             if (kind == CandidateKind.Attack || kind == CandidateKind.AttackObstacle || _selection.IsAttackPending)
                 return "기본 공격";
             if (_selection.Selected == null)
                 return "정보 보기  ·  스킬을 길게 눌러 설명을 확인하세요";
-            return "이동할 칸이나 공격 대상, 스킬을 선택하세요";
+            return "칸을 눌러 이동  ·  스킬을 길게 눌러 상세 보기";
         }
 
         private void RefreshTooltip()
         {
             // 패널 자체가 꺼지는 중(종료/씬 정리)이면 버튼의 HoverRelay.OnDisable 이 여기로 들어온다. 이때 말풍선을 켜거나 순서를 바꾸면 Unity 가 막고,
             // 꺼진 계층이라 캔버스도 찾지 못한다.
-            if (_tooltip == null || !isActiveAndEnabled || _readout == null)
+            if (_tooltip == null || !isActiveAndEnabled || _readout == null || !content.activeInHierarchy || _tooltip.IsPinned)
                 return;
 
             _readout.text = ActionSummary();
-            if (!_session.IsBusy && TryGetStatusText(_hoverChip, out string statusText))
-                _tooltip.Show(Bottom, statusText);
-            else
+            if (!ShowStatus(_hoverChip, false))
                 _tooltip.Hide();
         }
 
         private bool IsShownSkill(int index) =>
             index >= 0 && index < _skillButtons.Count && _skillIds[index] != null && _skillButtons[index].gameObject.activeInHierarchy;
-
-        /// <summary>상태 칸의 말풍선 글: 상태 색 이름 + 설명. 설명이 없으면 false.</summary>
-        private bool TryGetStatusText(int index, out string text)
-        {
-            text = null;
-            if (index < 0 || index >= _chips.Count || _chipStatusIds[index] == null || !_chips[index].gameObject.activeInHierarchy)
-                return false;
-
-            StatusVisual visual = _statusVisuals != null ? _statusVisuals.Find(_chipStatusIds[index]) : null;
-            if (visual == null || string.IsNullOrWhiteSpace(visual.Description))
-                return false;
-
-            text = $"<color=#{ColorUtility.ToHtmlStringRGB(visual.Color)}>{visual.DisplayName}</color>  {visual.Description}";
-            return true;
-        }
 
         /// <summary>스킬 버튼 위에서 스킬 설명과 보드 사거리 미리보기를 켜고, 나가면 끈다.</summary>
         private void OnSkillHover(int index, bool entered)
@@ -223,7 +216,7 @@ namespace MiniChess.Client.UI
             {
                 if (_hoverSkill == index)
                     _hoverSkill = -1;
-                if (skillId != null)
+                if (skillId != null && (_tooltip == null || !_tooltip.IsPinned))
                     _selection.ClearPreview(skillId);
             }
 

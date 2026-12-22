@@ -26,6 +26,7 @@ namespace MiniChess.Client.Common
         /// <summary>HUD 가 가리는 화면 위/아래(화면 높이 대비 0~1). 보드는 그 사이 영역의 가운데에 맞춘다.</summary>
         private float _insetTop;
         private float _insetBottom;
+        private float _aspect;
 
         private struct View
         {
@@ -53,9 +54,6 @@ namespace MiniChess.Client.Common
 
             _coordinates = coordinates;
             _settings = settings;
-            if (settings.FieldOfView > 0f)
-                targetCamera.fieldOfView = settings.FieldOfView;
-
             _home = new View
             {
                 Focus = coordinates.Center,
@@ -76,7 +74,8 @@ namespace MiniChess.Client.Common
         {
             top = Mathf.Clamp(top, 0f, 0.45f);
             bottom = Mathf.Clamp(bottom, 0f, 0.45f);
-            if (Mathf.Approximately(top, _insetTop) && Mathf.Approximately(bottom, _insetBottom))
+            if (Mathf.Approximately(top, _insetTop) && Mathf.Approximately(bottom, _insetBottom)
+                && (!IsFramed || Mathf.Approximately(targetCamera.aspect, _aspect)))
                 return;
 
             _insetTop = top;
@@ -84,14 +83,23 @@ namespace MiniChess.Client.Common
             if (!IsFramed)
                 return;
 
+            float zoom = _home.Distance > 0f ? _target.Distance / _home.Distance : 1f;
             UpdateDistances();
-            _target.Distance = Mathf.Clamp(_target.Distance, _minDistance, _maxDistance);
+            _target.Distance = Mathf.Clamp(_home.Distance * zoom, _minDistance, _maxDistance);
             ClampFocus();
         }
 
         /// <summary>보이는 영역(HUD 사이)의 좁은 쪽 시야각에 맞춰 가장 멀리/가까이 거리와 기본 거리를 구한다.</summary>
         private void UpdateDistances()
         {
+            // 9:16보다 긴 화면은 가로 화각을 유지해 안개와 캐릭터의 원근이 기준 장면과 같게 한다.
+            _aspect = Mathf.Max(0.01f, targetCamera.aspect);
+            if (_settings.FieldOfView > 0f)
+            {
+                float extent = Mathf.Tan(_settings.FieldOfView * 0.5f * Mathf.Deg2Rad);
+                float stretch = Mathf.Max(1f, (9f / 16f) / _aspect);
+                targetCamera.fieldOfView = Mathf.Atan(extent * stretch) * 2f * Mathf.Rad2Deg;
+            }
             Vector2 size = _coordinates.Size;
             float radius = Mathf.Sqrt(size.x * size.x + size.y * size.y) * 0.5f * _settings.Padding;
 

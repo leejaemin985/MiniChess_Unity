@@ -19,8 +19,10 @@ namespace MiniChess.Client.UI
         {
             public int UnitId;
             public Button Button;
-            public Image Face;
+            public CoverImage Face;
             public TMP_Text Label;
+            public RectTransform Health;
+            public Image Frame;
         }
 
         private void BuildRoster()
@@ -33,7 +35,7 @@ namespace MiniChess.Client.UI
             _roster.sizeDelta = new Vector2(-72f, 340f);
             _rosterTitle = UiFactory.CreateText(_roster, "Title", 34f, TextAlignmentOptions.Center);
             UiFactory.Place(_rosterTitle.rectTransform, new Vector2(0.5f, 1f), Vector2.zero, new Vector2(970f, 58f));
-            _rosterTitle.color = Gold;
+            _rosterTitle.color = new Color32(225, 216, 243, 255);
         }
 
         private RosterCard AddCard()
@@ -45,19 +47,44 @@ namespace MiniChess.Client.UI
                 if (_selection.Displayed == null && current != null && current.IsOnBoard)
                     _selection.OnCellClicked(current.Position);
             });
-            card.Button.gameObject.AddComponent<RoundedFrame>().Thickness = 0f;
+            Transform root = card.Button.transform;
+            var shape = root.gameObject.AddComponent<RoundedFrame>();
+            shape.Thickness = 0f;
+            shape.Radius = 11f;
+            root.gameObject.AddComponent<Mask>();
+            RectTransform art = UiFactory.CreateRect(root, "Portrait");
+            UiFactory.Stretch(art);
+            art.offsetMin = new Vector2(0f, 49f);
+            art.gameObject.AddComponent<RawImage>().raycastTarget = false;
+            card.Face = art.gameObject.AddComponent<CoverImage>();
+            var shade = HudAccent.Wash(root, new Color32(14, 10, 26, 255), Color.clear);
+            shade.rectTransform.anchorMax = new Vector2(1f, 0.81f);
+            var plate = HudAccent.Wash(root, new Color32(19, 15, 34, 255), new Color32(19, 15, 34, 0));
+            plate.rectTransform.anchorMax = new Vector2(1f, 0.48f);
+            card.Frame = UiFactory.CreatePanel(root, "Frame", Color.white);
+            card.Frame.raycastTarget = false;
+            UiFactory.Stretch(card.Frame.rectTransform);
+            var edge = card.Frame.gameObject.AddComponent<RoundedFrame>();
+            edge.Radius = 11f;
+            edge.Thickness = 2f;
             card.Label = card.Button.GetComponentInChildren<TMP_Text>();
+            card.Label.transform.SetAsLastSibling();
             card.Label.enableAutoSizing = true;
             card.Label.fontSizeMin = 20f;
             card.Label.fontSizeMax = 33f;
             card.Label.rectTransform.anchorMax = Vector2.right;
             card.Label.rectTransform.pivot = new Vector2(0.5f, 0f);
             card.Label.rectTransform.sizeDelta = new Vector2(-8f, 94f);
-            card.Label.rectTransform.anchoredPosition = new Vector2(0f, 7f);
-            card.Face = UiFactory.CreatePanel(card.Button.transform, "Face", Color.white);
-            card.Face.raycastTarget = false;
-            card.Face.preserveAspect = true;
-            UiFactory.Place(card.Face.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -13f), new Vector2(144f, 144f));
+            card.Label.rectTransform.anchoredPosition = new Vector2(0f, 10f);
+            var track = UiFactory.CreatePanel(root, "Health", new Color32(72, 63, 85, 255));
+            track.raycastTarget = false;
+            track.rectTransform.anchorMin = Vector2.zero;
+            track.rectTransform.anchorMax = Vector2.right;
+            track.rectTransform.offsetMin = new Vector2(12f, 9f);
+            track.rectTransform.offsetMax = new Vector2(-12f, 16f);
+            card.Health = UiFactory.CreatePanel(track.transform, "Fill", new Color32(97, 215, 186, 255)).rectTransform;
+            card.Health.GetComponent<Image>().raycastTarget = false;
+            HudPress.Attach(card.Button);
             _cards.Add(card);
             return card;
         }
@@ -70,7 +97,7 @@ namespace MiniChess.Client.UI
             GameState state = _session.State;
             Team team = _session.SoleLocalTeam ?? state.CurrentTeam;
             bool ownTurn = _session.IsLocallyControlled(state.CurrentTeam);
-            _rosterTitle.text = _session.IsBusy ? "행동 중" : ownTurn ? "전장에서 또는 아래에서 기물을 선택하세요" : "기물을 누르면 정보를 볼 수 있습니다";
+            _rosterTitle.text = _session.IsBusy ? "행동 중" : ownTurn ? "행동할 아군을 선택하세요" : "기물을 누르면 정보를 볼 수 있습니다";
             int count = 0;
             foreach (Unit unit in state.AllUnits())
             {
@@ -80,12 +107,14 @@ namespace MiniChess.Client.UI
                 card.UnitId = unit.Id;
                 card.Button.gameObject.SetActive(true);
                 card.Button.interactable = !_session.IsBusy;
-                card.Face.sprite = FindFace(unit);
-                card.Face.enabled = card.Face.sprite != null;
                 bool ended = ownTurn && unit.TurnState.ActionsEnded;
-                card.Face.color = ended ? Color.gray : Color.white;
+                Sprite face = FindFace(unit);
+                card.Face.gameObject.SetActive(face != null);
+                card.Face.Set(face, 0.42f, ended ? Color.gray : Color.white);
+                card.Frame.color = ended ? new Color32(88, 80, 101, 255) : new Color32(189, 172, 222, 204);
+                SetFill(card.Health, Ratio(unit.Stats.CurrentHp, unit.Stats.MaxHp));
                 string status = ended ? "행동 종료" : $"HP  {unit.Stats.CurrentHp} / {unit.Stats.MaxHp}";
-                card.Label.text = $"{ShortName(unit)}\n<size=83%><color=#A7E3C4>{status}</color></size>";
+                card.Label.text = $"<b>{ShortName(unit)}</b>\n<size=82%><color=#CCF6EE>{status}</color></size>";
                 count++;
             }
             float width = Mathf.Min(234f, 1008f / Mathf.Max(count, 1) - 16f);

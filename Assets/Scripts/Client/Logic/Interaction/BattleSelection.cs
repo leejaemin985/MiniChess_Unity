@@ -23,7 +23,7 @@ namespace MiniChess.Client.Interaction
     /// 실행 가능 여부 판정은 경기 쪽(ISelectionHost → 코어)에 맡기고, 거부 이유 표시도 그쪽이 한다.
     /// 어떤 칸을 어떤 색으로 칠할지(Highlights)까지 정하고, 입력을 받아 넘기고 보드에 그리는 일은 Unity 쪽(SelectionController)이 한다.
     /// 부분 파일: 하단 버튼(스킬, 평타, 회전, 확정, 취소)이 부르는 것은 BattleSelection.Buttons, 보드 입력과 상태 변경은 BattleSelection.Input,
-    /// 칠할 칸은 BattleSelection.Highlights.
+    /// 칠할 칸은 BattleSelection.Highlights, 체력·보호막 예고는 BattleSelection.Damage.
     /// </summary>
     public partial class BattleSelection
     {

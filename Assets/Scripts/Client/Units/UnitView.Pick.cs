@@ -69,6 +69,6 @@ namespace MiniChess.Client.Units
             return !float.IsPositiveInfinity(distance);
         }
 
-        public void PreviewDamage(int amount) => _overhead.PreviewDamage(amount);
+        public void PreviewDamage(int hpLoss, int shieldLoss) => _overhead.PreviewDamage(hpLoss, shieldLoss);
     }
 }

@@ -304,10 +304,10 @@ namespace MiniChess.Client.Board
                 case CellHighlight.Selected: return new Style(kind, selectedColor, Marker.Corners, 0.5f, 0.12f);
                 case CellHighlight.Move: return new Style(kind, moveColor, Marker.Dot, 0.64f, 0.08f);
                 case CellHighlight.Attack: return new Style(kind, attackColor, Marker.Target, 0.68f, 0.14f);
-                case CellHighlight.SkillRange: return new Style(kind, skillRangeColor, Marker.None, 0.45f, 0.045f);
-                case CellHighlight.SkillTarget: return new Style(kind, skillTargetColor, occupied ? Marker.Target : Marker.Diamond, 0.67f, 0.08f);
-                case CellHighlight.SkillArea: return new Style(kind, skillAreaColor, Marker.None, 0.88f, 0.18f);
-                case CellHighlight.SkillHit: return new Style(CellHighlight.SkillArea, skillAreaColor, Marker.Target, 0.88f, 0.18f);
+                case CellHighlight.SkillRange: return new Style(kind, skillRangeColor, Marker.None, 0.74f, 0.075f);
+                case CellHighlight.SkillTarget: return new Style(kind, skillTargetColor, occupied ? Marker.Target : Marker.Diamond, 0.83f, 0.065f);
+                case CellHighlight.SkillArea: return new Style(kind, skillAreaColor, Marker.None, 0.98f, 0.095f);
+                case CellHighlight.SkillHit: return new Style(CellHighlight.SkillArea, skillAreaColor, Marker.Target, 0.98f, 0.15f);
                 case CellHighlight.SkillChosen:
                     if (_highlights.TryGetValue(position, out Style area) && area.Group == CellHighlight.SkillArea)
                         return new Style(area.Group, skillAreaColor, Marker.Corners, area.Border, area.Fill);
@@ -317,7 +317,7 @@ namespace MiniChess.Client.Board
                     Vector2 push = Direction(_firstChosenCell ?? _selectedCell, position);
                     return new Style(kind, pushDestinationColor, push == Vector2.zero ? Marker.Blocked : Marker.Push, 0.8f, 0.16f, push);
                 case CellHighlight.AttackRange: return new Style(kind, attackColor, Marker.None, 0.45f, 0.045f);
-                case CellHighlight.Path: return new Style(kind, pathColor, Marker.Path, 0.7f, 0.12f, Direction(_selectedCell, position));
+                case CellHighlight.Path: return new Style(kind, pathColor, Marker.Path, 0.75f, 0.08f, Direction(_selectedCell, position));
                 case CellHighlight.Candidate: return new Style(kind, candidateColor, occupied && position != _selectedCell ? Marker.Target : Marker.Destination, 0.94f, 0.18f);
                 case CellHighlight.Landing: return new Style(kind, moveColor, Marker.Footprints, 0.64f, 0.08f);
                 case CellHighlight.WarpEntry: return new Style(kind, pathColor, Marker.WarpEntry, 0.25f, 0.07f);

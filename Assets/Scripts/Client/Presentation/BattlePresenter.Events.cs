@@ -81,6 +81,9 @@ namespace MiniChess.Client.Presentation
                     if (damaged.Type == DamageType.Redirected)
                         PlayGuardReaction(damaged, ActionEvents.FindGuardedDamage(events, index));
                     break;
+                case UnitHealedEvent healed:
+                    _damageNumbers.Play(healed);
+                    break;
                 case UnitSummonedEvent summoned when summoned.Summon.Position.HasValue:
                     _units.ExpectSummon(summoned.Summon.Id, _skillEffects.PlaySummon(summoned.OwnerId, summoned.Summon.Position.Value));
                     break;

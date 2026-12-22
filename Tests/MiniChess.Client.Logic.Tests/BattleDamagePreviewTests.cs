@@ -44,6 +44,21 @@ namespace MiniChess.Client.Tests
         }
 
         [Fact]
+        public void AttackOnObstacle_UsesAttackPowerAndClearsOnCancel()
+        {
+            _selection.OnCellClicked(new Position(2, 1));
+            _selection.BeginAttack();
+            _selection.OnCellClicked(Obstacle);
+            Assert.Equal(CandidateKind.AttackObstacle, _selection.Candidate);
+            Assert.Equal(1, _selection.PreviewObstacleCount);
+            Assert.Equal(_selection.Selected.Stats.Attack, _selection.PreviewDamagePerEnemy);
+            Assert.Empty(_selection.PreviewLosses);
+            _selection.CancelCandidate();
+            Assert.Equal(0, _selection.PreviewObstacleCount);
+            Assert.Empty(_selection.PreviewDamageText);
+        }
+
+        [Fact]
         public void Shuriken_PreviewsDamageOnObstacle_AndMovementOnRetreatCell()
         {
             var step = new Position(1, 0);
@@ -71,11 +86,13 @@ namespace MiniChess.Client.Tests
             Assert.Equal(1, _selection.PreviewObstacleCount);
             Assert.Equal(Enemy, Assert.Single(_selection.PreviewEnemies).Position);
             Assert.Equal(6, _selection.PreviewDamagePerEnemy);
+            Assert.Equal((6, 0), Assert.Single(_selection.PreviewLosses).Value);
             Assert.DoesNotContain((landing, CellHighlight.SkillHit), _selection.Highlights);
 
             _selection.StepBack();
             Assert.Equal(0, _selection.PreviewObstacleCount);
             Assert.Empty(_selection.PreviewEnemies);
+            Assert.Empty(_selection.PreviewLosses);
             _selection.StepBack();
             _selection.OnCellClicked(landing);
             Assert.True(_selection.CanConfirm);

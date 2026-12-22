@@ -12,6 +12,7 @@ namespace MiniChess.Client.Interaction
     /// 회전은 BoardInput.DragThreshold 이상 끌어야 시작한다(탭과 구분). UI 위에서 시작한 동작은 카메라를 움직이지 않는다.
     /// 두 손가락 조작 뒤 남은 한 손가락으로는 다 뗄 때까지 회전하지 않는다(확대하다 갑자기 돌지 않게).
     /// </summary>
+    [DefaultExecutionOrder(100)] // BoardInput과 같이 EventSystem 뒤에서 처리한다.
     public class BoardCameraInput : MonoBehaviour
     {
         private BoardCameraRig _rig;
@@ -123,6 +124,12 @@ namespace MiniChess.Client.Interaction
                 BeginOrbit(first.position, !_touchBlocked);
             }
 
+            if (Input.touchCount >= 2 && !_touchBlocked)
+            {
+                Touch second = Input.GetTouch(1);
+                _touchBlocked = first.phase == TouchPhase.Began && IsPointerOverUi(first.fingerId)
+                    || second.phase == TouchPhase.Began && IsPointerOverUi(second.fingerId);
+            }
             if (_touchBlocked)
             {
                 EndTouchIfReleased();

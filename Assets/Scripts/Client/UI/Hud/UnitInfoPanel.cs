@@ -20,7 +20,7 @@ namespace MiniChess.Client.UI
     /// 스킬 버튼을 누르면 스킬 지정 모드로 들어가고, 다시 누르면 취소한다(사용 불가면 이유가 토스트로 뜬다).
     /// 스킬 설명과 대상 선택 안내는 전용 줄에, 긴 상태 설명은 패널 위 말풍선에 표시한다.
     /// 스킬 버튼에 마우스를 올리면 보드에 그 스킬의 사거리도 미리 그린다(BattleSelection.PreviewSkill).
-    /// 스킬 버튼, 평타 버튼, 스킬 툴팁은 부분 파일 UnitInfoPanel.Skills 에 있다.
+    /// 버튼과 안내는 Skills, 길게 누른 설명은 Inspection, 아군 선택은 Roster, 장식과 전환은 Style 에 있다.
     /// </summary>
     public partial class UnitInfoPanel : MonoBehaviour
     {
@@ -125,6 +125,7 @@ namespace MiniChess.Client.UI
             _tooltip = InfoBubbleView.Create(transform);
             BuildRoster();
             BuildReadout();
+            StyleBattlePanel();
             _backText = cancelButton.GetComponentInChildren<TMP_Text>(true);
             cancelButton.onClick.AddListener(OnBack);
             rotateButton.onClick.AddListener(_selection.RotateCandidate);
@@ -162,6 +163,7 @@ namespace MiniChess.Client.UI
             bool visible = unit != null && state != null && !state.IsGameOver && unit.IsPlaced;
             content.SetActive(visible);
             RefreshRoster(!visible && state?.Phase == GamePhase.Battle);
+            ShowSelection(visible ? unit.Id : (int?)null);
             if (!visible)
             {
                 _tooltip.Hide();
@@ -203,6 +205,7 @@ namespace MiniChess.Client.UI
             {
                 _endingTurn = false;
                 RefreshActionBar();
+                RefreshTooltip();
             }
             else if (IsTargeting || _selection.Candidate != CandidateKind.None)
                 _selection.StepBack();
@@ -231,6 +234,7 @@ namespace MiniChess.Client.UI
                 else
                     _endingTurn = true;
                 RefreshActionBar();
+                RefreshTooltip();
             }
         }
 
@@ -256,6 +260,7 @@ namespace MiniChess.Client.UI
             confirmButton.interactable = control && (candidate ? ready : !aiming);
             confirmButton.targetGraphic.color = gold ? Gold : Ink;
             confirmText.color = gold ? Ink : Gold;
+            StyleAction(gold, control && !aiming);
             if (!control)
                 confirmText.text = busy ? "행동 중" : "상대 턴";
             else if (candidate)
@@ -316,6 +321,7 @@ namespace MiniChess.Client.UI
                 KoreanFont.ApplyToDefaultTexts(_chips[i].gameObject);
                 int index = i;
                 HoverRelay relay = HoverRelay.Attach(_chips[i].gameObject);
+                BindStatusPress(relay, index);
                 relay.Entered += () => { _hoverChip = index; RefreshTooltip(); };
                 relay.Exited += () => { if (_hoverChip == index) _hoverChip = -1; RefreshTooltip(); };
                 _chipStatusIds.Add(null);

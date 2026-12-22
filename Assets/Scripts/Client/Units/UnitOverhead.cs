@@ -1,5 +1,6 @@
 using MiniChess.Client.Common;
 using MiniChess.Client.Visuals;
+using MiniChess.Core.Common;
 using MiniChess.Core.State;
 using UnityEngine;
 
@@ -19,8 +20,9 @@ namespace MiniChess.Client.Units
         /// <summary>몸 꼭대기와 얼굴 사이, 얼굴과 HP 바 사이 간격.</summary>
         private const float FaceGap = 0.08f;
         /// <summary>머리 위 HP 바 크기(월드 단위).</summary>
-        private const float HpBarWidth = 0.62f;
-        private const float HpBarHeight = 0.084f;
+        private const float HpBarWidth = 0.66f;
+        private const float HpBarHeight = 0.106f;
+        private const float StatusGap = 0.022f;
         /// <summary>그림자 소환물의 얼굴 색(보라 그림자 톤, 반투명).</summary>
         private static readonly Color SummonFaceTint = new Color(0.75f, 0.55f, 1f, 0.7f);
 
@@ -30,15 +32,14 @@ namespace MiniChess.Client.Units
         private SharedShield _shield;
         private FaceBadge _face;
         private StatusBadgeRow _statuses;
-        /// <summary>머리 위 표시(HP 바 → 상태 아이콘 줄)가 시작되는 높이(얼굴 위).</summary>
-        private float _overheadHeight;
         private Renderer _ring;
         private MaterialPropertyBlock _ringBlock;
         private Color _ringColor;
         private Color _ringActedColor;
 
         /// <summary>피해 숫자의 기준 위치. 사망 처리로 코어의 Position 이 없어져도 현재 뷰 위치를 사용한다.</summary>
-        public Vector3 DamageNumberPosition => transform.TransformPoint(Vector3.up * (_overheadHeight + 0.3f));
+        public Vector3 DamageNumberPosition => _hpBar.transform.TransformPoint(Vector3.up *
+            (_hpBar.Top + (_statuses.gameObject.activeSelf ? StatusGap + _statuses.BadgeSize : 0f)));
 
         /// <summary>머리 위 얼굴의 중심 높이와 반지름(탭 판정). 얼굴이 없으면 반지름 0.</summary>
         public float FaceHeight { get; private set; }
@@ -53,7 +54,7 @@ namespace MiniChess.Client.Units
         /// <param name="statusStyle">상태 배지 모양(UnitsView 인스펙터 값, 공유). null 이면 기본값.</param>
         /// <param name="sharedShield">실드가 있는 동안 몸을 감싸는 공용 막 프리팹. null 이면 막 없이 HP 바로만 실드를 보인다.</param>
         public static UnitOverhead Create(
-            GameObject root, float bodyTop, float scale, bool summon, Color teamColor, Color ringColor, Color ringActedColor,
+            GameObject root, float bodyTop, float scale, bool summon, Team team, Color teamColor, Color ringColor, Color ringActedColor,
             Sprite face, Sprite faceMask, Sprite frameShape, StatusVisualCatalog statusVisuals, StatusBadgeStyle statusStyle, SharedShield sharedShield)
         {
             var overhead = root.AddComponent<UnitOverhead>();
@@ -83,11 +84,11 @@ namespace MiniChess.Client.Units
             }
 
             // 아래부터 몸 → 얼굴 → HP 바 → 상태 아이콘 줄(상태가 있을 때만).
-            overhead._overheadHeight = labelHeight;
             overhead._hpBar = UnitHpBar.Create(overhead._decor, HpBarWidth * scale, HpBarHeight);
-            overhead._hpBar.SetTeamColor(teamColor);
+            overhead._hpBar.Decorate(team, teamColor);
             overhead._hpBar.transform.localPosition = Vector3.up * (labelHeight + HpBarHeight * 0.5f);
-            overhead._statuses = StatusBadgeRow.Create(overhead._decor, statusVisuals, statusStyle);
+            // 같은 빌보드 안에서 쌓아 카메라를 위에서 내려봐도 배지가 체력 바를 침범하지 않게 한다.
+            overhead._statuses = StatusBadgeRow.Create(overhead._hpBar.transform, statusVisuals, statusStyle);
             return overhead;
         }
 
@@ -108,7 +109,7 @@ namespace MiniChess.Client.Units
             _hpBar.Set(unit.Stats.CurrentHp, unit.Stats.MaxHp, unit.Stats.Shield);
             if (_shield != null)
                 _shield.Set(unit.Stats.Shield > 0);
-            _statuses.transform.localPosition = Vector3.up * (_overheadHeight + _hpBar.Height + FaceGap * 0.5f + _statuses.BadgeSize * 0.5f);
+            _statuses.transform.localPosition = Vector3.up * (_hpBar.Top + StatusGap + _statuses.BadgeSize * 0.5f);
         }
 
         /// <summary>소환물 모습: 발밑 오라(있으면)를 붙이고 얼굴을 보라 그림자 톤으로 바꾼다.</summary>
@@ -145,7 +146,7 @@ namespace MiniChess.Client.Units
 
         public bool TryPickBar(Ray ray, out float distance) => _hpBar.TryPick(ray, out distance);
 
-        public void PreviewDamage(int amount) => _hpBar.PreviewDamage(amount);
+        public void PreviewDamage(int hpLoss, int shieldLoss) => _hpBar.PreviewDamage(hpLoss, shieldLoss);
 
         private void SetRingColor(Color color)
         {

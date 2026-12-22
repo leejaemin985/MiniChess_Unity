@@ -253,18 +253,15 @@ namespace MiniChess.Client.Units
             return _views.TryGetValue(unitId, out view) && view != null;
         }
 
-        // 상태에 따라 실제 피해가 달라질 수 있으면 체력 예고 구간은 생략한다.
-        public void PreviewDamage(IReadOnlyList<Unit> targets, int amount)
+        // 대상마다 공개된 경기에서 알 수 있는 손실만 그린다. 이전 조준에만 포함된 대상은 지운다.
+        public void PreviewDamage(IReadOnlyDictionary<int, (int Hp, int Shield)> losses)
         {
-            foreach (UnitView view in _views.Values)
+            foreach (var pair in _views)
             {
-                Unit unit = view.Unit;
-                int loss = 0;
-                if (amount > 0 && unit.Statuses.Count == 0 && unit.Stats.Shield == 0)
-                    foreach (Unit target in targets)
-                        if (unit.Id == target.Id)
-                            loss = amount;
-                view.PreviewDamage(loss);
+                if (losses != null && losses.TryGetValue(pair.Key, out var loss))
+                    pair.Value.PreviewDamage(loss.Hp, loss.Shield);
+                else
+                    pair.Value.PreviewDamage(0, 0);
             }
         }
 

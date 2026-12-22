@@ -13,36 +13,38 @@ namespace MiniChess.Client.Units
     public class StatusBadgeStyle
     {
         [Tooltip("배지 한 변(월드 단위). 1 픽셀 = 0.01 이므로 0.3 은 UI 의 30 픽셀 칸과 같은 비율이다.")]
-        [Min(0.05f)] public float size = 0.3f;
+        [Min(0.05f)] public float size = 0.255f;
 
         [Tooltip("배지 사이 간격(월드 단위).")]
-        [Min(0f)] public float gap = 0.05f;
+        [Min(0f)] public float gap = 0.024f;
 
         [Tooltip("모서리 반지름(픽셀). RoundedFrame 의 Radius 와 같은 단위.")]
-        [Min(0f)] public float cornerRadius = 6f;
+        [Min(0f)] public float cornerRadius = 4f;
 
         [Tooltip("테두리 두께(픽셀). RoundedFrame 의 Thickness 와 같은 단위.")]
         [Min(0f)] public float frameThickness = 1.5f;
 
         [Tooltip("배지 대비 아이콘 크기.")]
-        [Range(0.1f, 1f)] public float iconRatio = 0.72f;
+        [Range(0.1f, 1f)] public float iconRatio = 0.79f;
 
         [Tooltip("테두리 안쪽 바탕 색.")]
-        public Color backingColor = new Color(0.08f, 0.08f, 0.1f, 0.85f);
+        public Color backingColor = new Color32(21, 17, 38, 248);
 
-        [Tooltip("남은 횟수 글자 크기.")]
+        [Tooltip("한 줄에 들어가지 않는 상태 수의 글자 크기.")]
         [Min(0.1f)] public float countFontSize = 1.3f;
     }
 
     /// <summary>
-    /// 유닛 머리 위의 상태 아이콘 줄(월드 공간, 항상 카메라를 바라봄). 상태마다 배지 하나:
-    /// 어두운 바탕 → 상태 색 테두리 → 상태 색으로 칠한 아이콘, 오른쪽 아래에 남은 횟수(영구 상태는 없음).
+    /// HP 바와 같은 빌보드에 붙는 상태 아이콘 줄. 상태 색 테두리와 밝은 아이콘으로 종류를 구분한다.
+    /// 네 칸까지 한 줄에 넣고 다섯 종류부터는 마지막 칸에 남은 종류 수를 적는다.
     /// 아이콘이 없는 상태는 아이콘 대신 이름 앞 두 글자를 쓴다. 상태 이름/색/아이콘은 StatusVisualCatalog 에서 찾는다.
     /// 테두리/바탕은 UI 와 같은 둥근 사각형(RoundedSprite)을 9-slice 로 그린다. 모양 값은 StatusBadgeStyle.
     /// </summary>
     public class StatusBadgeRow : MonoBehaviour
     {
         private static readonly Color FallbackColor = new Color(1f, 0.82f, 0.3f);
+        private const int MaxSlots = 4;
+        private const float MaxRowWidth = 0.88f;
 
         private readonly List<Badge> _badges = new List<Badge>();
         private StatusVisualCatalog _visuals;
@@ -55,7 +57,6 @@ namespace MiniChess.Client.Units
             public SpriteRenderer Backing;
             public SpriteRenderer Frame;
             public SpriteRenderer Icon;
-            public TextMeshPro Count;
             public TextMeshPro Name;
         }
 
@@ -66,7 +67,6 @@ namespace MiniChess.Client.Units
         {
             var root = new GameObject("Statuses");
             root.transform.SetParent(parent, false);
-            root.AddComponent<Billboard>();
 
             var row = root.AddComponent<StatusBadgeRow>();
             row._visuals = visuals;
@@ -76,7 +76,7 @@ namespace MiniChess.Client.Units
         }
 
         /// <summary>배지 한 변(월드 단위). 위아래 배치 계산용.</summary>
-        public float BadgeSize => _style.size;
+        public float BadgeSize { get; private set; }
 
         /// <summary>
         /// 걸린 상태대로 배지를 맞춘다. 같은 종류(Id)가 여러 건이면(출처별 상태) 처음 걸린 순서 자리에 배지 하나로 묶고,
@@ -91,24 +91,33 @@ namespace MiniChess.Client.Units
                     statuses.Add(status);
             }
 
-            gameObject.SetActive(statuses.Count > 0);
+            int slots = Mathf.Min(MaxSlots, statuses.Count);
+            gameObject.SetActive(slots > 0);
+            if (slots == 0)
+                return;
 
-            while (_badges.Count < statuses.Count)
+            while (_badges.Count < slots)
                 _badges.Add(CreateBadge(_badges.Count));
 
             float size = _style.size;
-            float width = statuses.Count * size + (statuses.Count - 1) * _style.gap;
+            float width = slots * size + (slots - 1) * _style.gap;
+            float scale = Mathf.Min(1f, MaxRowWidth / width);
+            transform.localScale = Vector3.one * scale;
+            BadgeSize = size * scale;
             for (int i = 0; i < _badges.Count; i++)
             {
                 Badge badge = _badges[i];
-                bool used = i < statuses.Count;
+                bool used = i < slots;
                 badge.Root.SetActive(used);
                 if (!used)
                     continue;
 
                 badge.Root.transform.localPosition = new Vector3(-width * 0.5f + size * 0.5f + i * (size + _style.gap), 0f, 0f);
                 ApplyStyle(badge);
-                Apply(badge, statuses[i]);
+                if (i == slots - 1 && statuses.Count > slots)
+                    ShowMore(badge, statuses.Count - i);
+                else
+                    Apply(badge, statuses[i]);
             }
         }
 
@@ -120,10 +129,18 @@ namespace MiniChess.Client.Units
             SetRounded(badge.Frame, _style.frameThickness, size);
             badge.Backing.color = _style.backingColor;
 
-            badge.Count.fontSize = _style.countFontSize;
-            badge.Count.rectTransform.sizeDelta = new Vector2(size, size);
-            badge.Count.transform.localPosition = new Vector3(size * 0.62f, -size * 0.62f, -0.01f);
+            badge.Name.fontSize = 1.1f;
             badge.Name.rectTransform.sizeDelta = new Vector2(size, size);
+        }
+
+        private void ShowMore(Badge badge, int count)
+        {
+            badge.Frame.color = new Color32(179, 164, 210, 255);
+            badge.Icon.gameObject.SetActive(false);
+            badge.Name.gameObject.SetActive(true);
+            badge.Name.fontSize = _style.countFontSize;
+            badge.Name.color = Color.white;
+            badge.Name.text = $"+{count}";
         }
 
         private void Apply(Badge badge, StatusEffect status)
@@ -138,7 +155,7 @@ namespace MiniChess.Client.Units
             if (icon != null)
             {
                 badge.Icon.sprite = icon;
-                badge.Icon.color = color;
+                badge.Icon.color = Color.Lerp(color, Color.white, 0.22f);
                 badge.Icon.transform.localScale = Vector3.one * ScaleFor(icon, _style.size * _style.iconRatio);
             }
 
@@ -149,8 +166,6 @@ namespace MiniChess.Client.Units
                 badge.Name.text = name.Length > 2 ? name.Substring(0, 2) : name;
                 badge.Name.color = color;
             }
-
-            badge.Count.text = string.Empty;
         }
 
         private Badge CreateBadge(int index)
@@ -160,17 +175,14 @@ namespace MiniChess.Client.Units
 
             // Billboard 는 카메라 회전을 따르므로 +z 가 카메라에서 먼 쪽이다. 뒤에 놓일 것일수록 z 를 크게.
             // 어두운 둥근 바탕 위에 상태 색 둥근 테두리(가운데 빈 것)를 겹친다.
-            var badge = new Badge
+            return new Badge
             {
                 Root = root,
                 Backing = CreateSprite(root.transform, "Backing", 0.02f, _sortingBase),
                 Frame = CreateSprite(root.transform, "Frame", 0.01f, _sortingBase + 1),
                 Icon = CreateSprite(root.transform, "Icon", 0f, _sortingBase + 2),
-                Name = CreateText(root.transform, "Name", 1.1f, TextAlignmentOptions.Center, _sortingBase + 2),
-                Count = CreateText(root.transform, "Count", _style.countFontSize, TextAlignmentOptions.BottomRight, _sortingBase + 3),
+                Name = CreateText(root.transform, _sortingBase + 2),
             };
-            badge.Count.color = Color.white;
-            return badge;
         }
 
         /// <summary>둥근 사각형(9-slice 로 늘려 모서리 반지름/두께 유지). thickness 0 이면 채움.</summary>
@@ -192,21 +204,19 @@ namespace MiniChess.Client.Units
             return renderer;
         }
 
-        private static TextMeshPro CreateText(Transform parent, string name, float fontSize, TextAlignmentOptions alignment, int order)
+        private static TextMeshPro CreateText(Transform parent, int order)
         {
             // 부모 없이(켜진 채로) 만들어 TMP 가 초기화(Awake)된 뒤 폰트를 넣고 붙인다. 꺼진 부모(관문을 지나는 동안의 유닛 장식) 아래에서
             // 바로 만들면 TMP 가 렌더러를 모르는 채로 폰트를 넣다가 오류가 나고, 반쯤 만든 배지가 남는다.
-            var go = new GameObject(name);
+            var go = new GameObject("Name");
             var text = go.AddComponent<TextMeshPro>();
             KoreanFont.Apply(text);
             go.transform.SetParent(parent, false);
 
-            text.fontSize = fontSize;
-            text.alignment = alignment;
+            text.alignment = TextAlignmentOptions.Center;
             text.enableWordWrapping = false;
             text.outlineWidth = 0.3f;
             text.outlineColor = Color.black;
-            text.rectTransform.pivot = alignment == TextAlignmentOptions.BottomRight ? new Vector2(1f, 0f) : new Vector2(0.5f, 0.5f);
             text.sortingOrder = order;
             return text;
         }
