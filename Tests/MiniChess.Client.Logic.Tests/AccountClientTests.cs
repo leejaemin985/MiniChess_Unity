@@ -159,6 +159,37 @@ namespace MiniChess.Client.Tests
             Assert.Equal("새이름", account.Profile.Nickname);
         }
 
+        // 다른 곳에서 로그인해 토큰이 무효가 됐으면(LoggedInElsewhere) 다시 로그인하지 않고(그러면 그쪽을 밀어낸다) 토큰을 버린다.
+        // 다음 로그인(사용자가 다시 접속)은 게스트 키로 새로 로그인한다.
+        [Fact]
+        public void TokenReplacedByALoginElsewhere_IsDropped_WithoutLoggingInAgain()
+        {
+            AccountClient account = Create();
+            LogIn(account, "테스터");
+            _server.LogInElsewhere();
+
+            Assert.Equal("다른 곳에서 로그인되어 접속이 끊겼습니다", LogIn(account, "새이름"));
+            Assert.Equal(new[] { "POST /" + ProtocolInfo.GuestSignUpPath, "PUT /" + ProtocolInfo.NicknamePath }, Calls());
+            Assert.Null(account.AccessToken);
+
+            Assert.Null(LogIn(account, "새이름"));
+            Assert.Equal("POST /" + ProtocolInfo.GuestLoginPath, Calls()[2]);
+        }
+
+        // 로비 연결이 다른 곳의 로그인을 알리면(OnlineMatchClient) 토큰만 버린다.
+        [Fact]
+        public void DiscardToken_DropsOnlyTheToken()
+        {
+            AccountClient account = Create();
+            LogIn(account, "테스터");
+
+            account.DiscardToken();
+
+            Assert.Null(account.AccessToken);
+            Assert.Equal("테스터", account.Profile.Nickname);
+            Assert.Single(_keys.Keys);
+        }
+
         [Fact]
         public void InvalidNickname_IsCheckedBeforeSending()
         {

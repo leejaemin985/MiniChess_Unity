@@ -14,6 +14,7 @@ namespace MiniChess.Client.Tests.Support
         private readonly Dictionary<string, AccountProfile> _accounts = new Dictionary<string, AccountProfile>();
         private readonly Dictionary<string, string> _passwords = new Dictionary<string, string>();
         private readonly Dictionary<string, string> _tokens = new Dictionary<string, string>();
+        private readonly HashSet<string> _replaced = new HashSet<string>();
         private readonly Queue<Action> _held = new Queue<Action>();
         private int _created;
         private int _issued;
@@ -58,6 +59,14 @@ namespace MiniChess.Client.Tests.Support
 
         /// <summary>발급한 접속 토큰을 모두 무효로 한다(만료, 서버의 토큰이 지워짐).</summary>
         public void ExpireTokens() => _tokens.Clear();
+
+        /// <summary>발급한 접속 토큰을 모두 다른 곳의 로그인으로 무효가 된 것으로 한다(쓰면 LoggedInElsewhere).</summary>
+        public void LogInElsewhere()
+        {
+            foreach (string token in _tokens.Keys)
+                _replaced.Add(token);
+            _tokens.Clear();
+        }
 
         /// <summary>계정을 모두 지운다(가진 게스트 키는 UnknownGuestKey 가 된다).</summary>
         public void ForgetAccounts()
@@ -124,6 +133,8 @@ namespace MiniChess.Client.Tests.Support
 
         private (int, string) ChangeNickname(string accessToken, NicknameChangeRequest request)
         {
+            if (accessToken != null && _replaced.Contains(accessToken))
+                return Fail(AccountErrors.LoggedInElsewhere);
             if (accessToken == null || !_tokens.TryGetValue(accessToken, out string guestKey))
                 return Fail(AccountErrors.LoginRequired);
 

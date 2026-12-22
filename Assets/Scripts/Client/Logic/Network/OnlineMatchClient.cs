@@ -15,6 +15,7 @@ namespace MiniChess.Client.Network
     /// 온라인 경기의 서버 쪽 창구. 접속, 받은 메시지 처리(메인 스레드 Tick), 보낸 명령의 결과 기다리기(시간 제한), 턴 마감 시각을 맡는다.
     /// 로비 연결로 대기방에 들어가(Room) 준비하고, 두 사람이 모두 준비해 경기가 배정되면 인게임 연결로 옮겨 가 경기를 한다(연결은 늘 하나).
     /// 대기방 참가에는 계정의 접속 토큰(Account)을 싣는다. 서버가 토큰을 거절하면(LoginRequired) 다시 로그인해 같은 참가를 한 번 더 한다.
+    /// 같은 계정이 다른 곳에서 로그인했으면(LoggedInElsewhere: 참가 거절, 대기방에서 내보내짐) 토큰을 버리고 다시 로그인하지 않은 채 닫혔다고 알린다.
     /// 경기에 들어간 뒤 연결이 끊기면(서버가 닫는다고 알리지 않았고 경기가 끝나지 않았으면) 같은 좌석 토큰으로 다시 들어간다.
     /// 경기가 끝나면(취소, 무효 포함. 서버 점검은 빼고) 방 토큰으로 같은 대기방에 바로 돌아간다(화면이 결과를 보여 주는 동안).
     /// 서버는 상태가 바뀔 때마다 내 팀 시점의 스냅샷을 보내므로, 받을 때마다 경기를 새로 만들어(GameController.Restore) Updated 로 넘긴다.
@@ -331,6 +332,10 @@ namespace MiniChess.Client.Network
             // 대기방 참가(방 복귀 포함)가 접속 토큰 문제로 거절됐으면 다시 로그인해 한 번 더 참가한다.
             if (_lastErrorCode == ConnectionErrors.LoginRequired && TryRelogin())
                 return;
+
+            // 같은 계정이 다른 곳에서 로그인했다(참가 거절, 또는 대기방에서 내보내짐). 다시 로그인하면 그쪽을 밀어내므로 토큰만 버린다.
+            if (_lastErrorCode == ConnectionErrors.LoggedInElsewhere)
+                Account.DiscardToken();
 
             IsReconnecting = false;
             _turnDeadline = null;

@@ -87,7 +87,7 @@ namespace MiniChess.Client.Bootstrap
         }
 
         /// <summary>
-        /// 아이디/비밀번호 로그인이 끝났으면(토큰 만료, 서버가 거절) 안내를 들고 로그인 씬으로 돌아가 다시 로그인하게 한다. 돌아가면 true.
+        /// 아이디/비밀번호 로그인이 끝났으면(토큰 만료, 서버가 거절, 다른 곳에서 로그인) 안내를 들고 로그인 씬으로 돌아가 다시 로그인하게 한다. 돌아가면 true.
         /// </summary>
         private bool ReturnToLoginIfExpired(string message)
         {
@@ -165,7 +165,7 @@ namespace MiniChess.Client.Bootstrap
 
         /// <summary>
         /// 서버 연결이 끊겼다. 경기가 끝나 닫힌 것이면 안내(message) 없이 화면만 갱신한다.
-        /// 아이디/비밀번호 로그인이 끝나서 닫혔으면(대기방 참가가 LoginRequired 로 거절됨) 로그인 씬으로 돌아간다.
+        /// 아이디/비밀번호 로그인이 끝나서 닫혔으면(대기방 참가가 LoginRequired 로 거절됨, 다른 곳에서 로그인해 LoggedInElsewhere) 로그인 씬으로 돌아간다.
         /// </summary>
         private void OnOnlineClosed(string message)
         {

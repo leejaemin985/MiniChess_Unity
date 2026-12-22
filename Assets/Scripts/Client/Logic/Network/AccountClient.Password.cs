@@ -15,7 +15,7 @@ namespace MiniChess.Client.Network
         /// <summary>로그인한 수단이 아이디/비밀번호인지. 그러면 그 서버에서만, 받은 토큰으로만 들어간다(게스트 키로 다시 로그인하지 않는다).</summary>
         private bool _password;
 
-        /// <summary>아이디/비밀번호로 로그인했는데 쓸 토큰이 없다(만료, 서버가 거절). 로그인 화면에서 다시 로그인해야 한다.</summary>
+        /// <summary>아이디/비밀번호로 로그인했는데 쓸 토큰이 없다(만료, 서버가 거절, 다른 곳에서 로그인). 로그인 화면에서 다시 로그인해야 한다.</summary>
         public bool NeedsLogin => _password && AccessToken == null;
 
         /// <summary>아이디/비밀번호로 로그인한 것(서버, 토큰, 계정). 게스트로 로그인했거나 로그인하지 않았으면 null.</summary>

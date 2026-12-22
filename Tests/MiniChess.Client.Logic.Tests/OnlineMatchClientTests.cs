@@ -124,6 +124,46 @@ namespace MiniChess.Client.Tests
             Assert.Empty(h.Keys.Keys);
         }
 
+        // 같은 계정이 다른 곳에서 로그인해 참가가 거절되면(LoggedInElsewhere) 다시 로그인하지 않고(그쪽을 밀어내게 된다) 토큰을 버린 채 닫혔다고 알린다.
+        [Fact]
+        public void JoinRefusedForALoginElsewhere_DoesNotLogInAgain_AndDropsTheToken()
+        {
+            var h = new OnlineHarness();
+            h.LogIn();
+            h.Client.Connect(OnlineHarness.LobbyUrl, MatchMode.Quick);
+            int requests = h.AccountServer.Requests.Count;
+
+            h.Last.Receive(new ErrorMessage { Code = ConnectionErrors.LoggedInElsewhere });
+            h.Tick();
+            h.Last.Close();
+            h.Tick();
+
+            Assert.Single(h.Connections);
+            Assert.Equal(requests, h.AccountServer.Requests.Count);
+            Assert.Equal("다른 곳에서 로그인되어 접속이 끊겼습니다", Assert.Single(h.ClosedNotices));
+            Assert.Null(h.Account.AccessToken);
+            Assert.False(h.Client.HasConnection);
+        }
+
+        // 대기방에 있는 동안 다른 곳에서 로그인하면 서버가 알리고 닫는다. 다시 로그인하지 않고 닫혔다고 알린다.
+        [Fact]
+        public void SignedOutOfTheRoomByALoginElsewhere_ClosesWithoutLoggingInAgain()
+        {
+            var h = new OnlineHarness();
+            h.JoinRoom();
+            int requests = h.AccountServer.Requests.Count;
+
+            h.Last.Receive(new ErrorMessage { Code = ConnectionErrors.LoggedInElsewhere });
+            h.Tick();
+            h.Last.Close();
+            h.Tick();
+
+            Assert.Single(h.Connections);
+            Assert.Equal(requests, h.AccountServer.Requests.Count);
+            Assert.Equal("다른 곳에서 로그인되어 접속이 끊겼습니다", Assert.Single(h.ClosedNotices));
+            Assert.Null(h.Account.AccessToken);
+        }
+
         [Fact]
         public void Command_WaitsForOneResultAtATime_AndGivesUpAfterTimeout()
         {

@@ -159,6 +159,20 @@ namespace MiniChess.Client.Tests
             Assert.Equal(new[] { "POST /" + ProtocolInfo.PasswordSignUpPath, "PUT /" + ProtocolInfo.NicknamePath }, Calls());
         }
 
+        // 다른 곳에서 로그인해 토큰이 무효가 됐으면 실패하고 로그인 화면으로 돌아가게 한다(NeedsLogin). 안내는 다른 곳의 로그인이다.
+        [Fact]
+        public void TokenReplacedByALoginElsewhere_NeedsLogin()
+        {
+            AccountClient account = Create();
+            SignUp(account, "hong12", "secret pass");
+            _server.LogInElsewhere();
+
+            Assert.Equal("다른 곳에서 로그인되어 접속이 끊겼습니다", LogInForLobby(account, "새이름"));
+
+            Assert.True(account.NeedsLogin);
+            Assert.Equal(new[] { "POST /" + ProtocolInfo.PasswordSignUpPath, "PUT /" + ProtocolInfo.NicknamePath }, Calls());
+        }
+
         // 게스트로 로그인했으면 넘길 아이디 로그인이 없고(Session 이 null), 다시 로그인을 요구하지도 않는다(게스트 키로 다시 로그인한다).
         [Fact]
         public void Session_IsNullForGuests()
