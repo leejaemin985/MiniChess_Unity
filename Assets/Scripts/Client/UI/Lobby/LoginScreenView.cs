@@ -1,6 +1,7 @@
 using System;
 using MiniChess.Client.Common;
 using MiniChess.Client.Network;
+using MiniChess.Protocol.Accounts;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -10,16 +11,15 @@ namespace MiniChess.Client.UI
     /// <summary>
     /// 로그인 씬(Login)의 로그인 화면(프리팹 Art/UI/Login/LoginScreen). 남색 바탕에 문양과 워드마크, 아이디/비밀번호 입력, 로그인,
     /// 회원가입과 비밀번호 찾기 링크로 이루어진다. 배치는 프리팹이 정하고, 이 컴포넌트는 동작만 잇는다.
-    /// 경기 쪽은 모르고, 로그인하면 LoggedIn 만 알린다(다음 씬으로 넘기는 것은 LoginEntry).
-    ///   - 서버에 아이디 로그인이 아직 없어, 아이디가 닉네임 규칙에 맞는지만 보고 알린다(비밀번호는 검사하지 않는다).
-    ///     아이디는 경기 씬의 온라인 닉네임이 되고, 온라인 접속은 경기 씬의 로비에서 그 닉네임의 게스트 계정으로 한다.
-    ///   - 회원가입을 누르면 로고는 그대로 두고 입력 묶음만 회원가입으로 바뀐다(부분 파일 LoginScreenView.SignUp). 가입은 아직 준비 중 안내만 띄운다.
+    /// 서버는 모른다. 입력이 규칙(LoginInput)에 맞으면 LogInRequested 나 SignUpRequested 로 알리고, 보내고 받는 일은 LoginEntry 가 한다.
+    /// 답을 기다리는 동안은 SetBusy 로 막고, 실패 안내는 ShowMessage 로 띄운다.
+    ///   - 회원가입을 누르면 로고는 그대로 두고 입력 묶음만 회원가입으로 바뀐다(부분 파일 LoginScreenView.SignUp).
     ///   - 비밀번호 찾기는 준비 중 안내만 띄운다.
     /// </summary>
     public partial class LoginScreenView : MonoBehaviour
     {
-        /// <summary>준비 중 안내가 보이는 시간(초)과 그 끝에서 흐려지는 시간(초).</summary>
-        private const float NoticeDuration = 1.6f;
+        /// <summary>안내가 보이는 시간(초)과 그 끝에서 흐려지는 시간(초).</summary>
+        private const float NoticeDuration = 2.4f;
         private const float NoticeFade = 0.4f;
 
         [Header("Login")]
@@ -36,7 +36,7 @@ namespace MiniChess.Client.UI
         [SerializeField] private Button loginButton;
         [SerializeField] private Button signUpButton;
         [SerializeField] private Button findPasswordButton;
-        [Tooltip("로그인 입력 아래의 준비 중 안내 문구. 잠깐 보였다가 흐려진다.")]
+        [Tooltip("로그인 입력 아래의 안내 문구(실패, 준비 중). 잠깐 보였다가 흐려진다.")]
         [SerializeField] private TextMeshProUGUI notice;
 
         [Header("Sign Up")]
@@ -52,20 +52,25 @@ namespace MiniChess.Client.UI
         [SerializeField] private Button signUpSubmitButton;
         [Tooltip("로그인으로 돌아가기 링크.")]
         [SerializeField] private Button signUpBackButton;
-        [Tooltip("회원가입 입력 아래의 준비 중 안내 문구.")]
+        [Tooltip("회원가입 입력 아래의 안내 문구(실패, 준비 중).")]
         [SerializeField] private TextMeshProUGUI signUpNotice;
 
-        private bool _loggedIn;
+        private bool _busy;
         private TextMeshProUGUI _shownNotice;
         private float _noticeUntil = -1f;
 
-        /// <summary>로그인을 눌렀고 아이디가 규칙에 맞다(한 번만 울린다). 다듬은 아이디를 넘긴다. 비밀번호는 아직 검사하지 않는다.</summary>
-        public event Action<string> LoggedIn;
+        /// <summary>로그인을 눌렀고 입력이 규칙에 맞다. 다듬은 아이디와 비밀번호를 넘긴다(비밀번호는 받은 그대로).</summary>
+        public event Action<string, string> LogInRequested;
+
+        /// <summary>가입을 눌렀고 아이디, 비밀번호, 비밀번호 확인이 규칙에 맞다. 다듬은 아이디와 비밀번호를 넘긴다.</summary>
+        public event Action<string, string> SignUpRequested;
 
         public void Bind()
         {
             KoreanFont.ApplyToDefaultTexts(gameObject);
 
+            idInput.characterLimit = LoginIds.MaxLength;
+            passwordInput.characterLimit = Passwords.MaxLength;
             BindPasswordReveal(passwordInput, revealButton, revealIcon);
             passwordInput.onSubmit.AddListener(_ => OnLoginClicked());
             loginButton.onClick.AddListener(OnLoginClicked);
@@ -76,30 +81,37 @@ namespace MiniChess.Client.UI
             BindSignUp();
         }
 
+        /// <summary>답을 기다리는 동안 입력과 버튼을 막는다(회원가입 전환과 뒤로 가기도 막는다).</summary>
+        public void SetBusy(bool busy)
+        {
+            _busy = busy;
+            SetSignUpInteractable(IsSigningUp);
+        }
+
+        /// <summary>지금 보이는 입력 묶음 아래에 안내(실패 이유 등)를 잠깐 띄운다.</summary>
+        public void ShowMessage(string text)
+        {
+            ShowNotice(text);
+        }
+
         private void Update()
         {
             UpdateSignUp();
             UpdateNotice();
         }
 
-        /// <summary>
-        /// 아이디가 규칙(지금은 닉네임 규칙)에 맞으면 로그인을 알린다. 다음 씬을 불러오는 동안 화면은 그대로 두고 더 누를 수 없게 한다.
-        /// 맞지 않으면 규칙을 안내한다.
-        /// </summary>
+        /// <summary>아이디가 규칙에 맞고 비밀번호가 비어 있지 않으면 로그인을 알린다. 아니면 무엇이 틀렸는지 안내한다.</summary>
         private void OnLoginClicked()
         {
-            if (_loggedIn)
+            if (_busy)
                 return;
 
-            if (!NicknameInput.TryNormalize(idInput.text, out string id))
-            {
-                ShowNotice(NicknameInput.IdRule);
-                return;
-            }
-
-            _loggedIn = true;
-            loginForm.blocksRaycasts = false;
-            LoggedIn?.Invoke(id);
+            if (!LoginInput.TryNormalizeId(idInput.text, out string loginId))
+                ShowNotice(LoginInput.IdRule);
+            else if (string.IsNullOrEmpty(passwordInput.text))
+                ShowNotice(LoginInput.PasswordMissing);
+            else
+                LogInRequested?.Invoke(loginId, passwordInput.text);
         }
 
         /// <summary>비밀번호 입력을 가린 상태로 두고, 버튼으로 보기/가리기를 바꾸게 한다.</summary>

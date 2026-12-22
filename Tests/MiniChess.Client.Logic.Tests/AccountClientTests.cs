@@ -167,7 +167,7 @@ namespace MiniChess.Client.Tests
         }
 
         [Theory]
-        [InlineData(429, "{\"Code\":\"TooManyRequests\"}", "계정을 만드는 요청이 너무 많습니다. 잠시 후 다시 시도하세요")]
+        [InlineData(429, "{\"Code\":\"TooManyRequests\"}", "요청이 너무 많습니다. 잠시 후 다시 시도하세요")]
         [InlineData(400, "{\"Code\":\"InvalidNickname\"}", null)]
         [InlineData(0, null, "서버에 접속하지 못했습니다")]
         [InlineData(404, null, "이 서버는 계정을 지원하지 않습니다 (서버 업데이트 필요)")]

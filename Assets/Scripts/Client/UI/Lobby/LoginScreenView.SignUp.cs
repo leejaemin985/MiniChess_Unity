@@ -1,9 +1,12 @@
+using MiniChess.Client.Network;
+using MiniChess.Protocol.Accounts;
 using UnityEngine;
 
 namespace MiniChess.Client.UI
 {
     // 회원가입으로 바뀌기: 로고는 그대로 두고, 로그인 입력 묶음이 위로 살짝 비키며 사라진 뒤 회원가입 입력 묶음이 아래에서 살짝 올라오며 나타난다.
-    // 로그인으로 돌아가기(또는 Escape, 안드로이드 뒤로 가기 키)를 누르면 거꾸로 돌아간다. 회원가입은 준비 중 안내만 띄운다.
+    // 로그인으로 돌아가기(또는 Escape, 안드로이드 뒤로 가기 키)를 누르면 거꾸로 돌아간다.
+    // 가입을 누르면 아이디, 비밀번호, 비밀번호 확인을 검사하고 맞으면 SignUpRequested 로 알린다(가입되면 로그인까지 된다).
     public partial class LoginScreenView
     {
         /// <summary>바뀌는 데 걸리는 시간(초).</summary>
@@ -26,14 +29,34 @@ namespace MiniChess.Client.UI
             _loginRest = ((RectTransform)loginForm.transform).anchoredPosition;
             _signUpRest = ((RectTransform)signUpForm.transform).anchoredPosition;
 
+            signUpIdInput.characterLimit = LoginIds.MaxLength;
+            signUpPasswordInput.characterLimit = Passwords.MaxLength;
+            signUpConfirmInput.characterLimit = Passwords.MaxLength;
             BindPasswordReveal(signUpPasswordInput, signUpRevealButton, signUpRevealIcon);
             BindPasswordReveal(signUpConfirmInput, signUpConfirmRevealButton, signUpConfirmRevealIcon);
-            signUpSubmitButton.onClick.AddListener(ShowPendingNotice);
+            signUpConfirmInput.onSubmit.AddListener(_ => OnSignUpClicked());
+            signUpSubmitButton.onClick.AddListener(OnSignUpClicked);
             signUpBackButton.onClick.AddListener(CloseSignUp);
             SetNoticeAlpha(signUpNotice, 0f);
 
             ApplySignUp(0f);
             SetSignUpInteractable(false);
+        }
+
+        /// <summary>아이디와 비밀번호가 규칙에 맞고 비밀번호 확인이 같으면 가입을 알린다. 아니면 무엇이 틀렸는지 안내한다.</summary>
+        private void OnSignUpClicked()
+        {
+            if (_busy)
+                return;
+
+            if (!LoginInput.TryNormalizeId(signUpIdInput.text, out string loginId))
+                ShowNotice(LoginInput.IdRule);
+            else if (!Passwords.IsValid(signUpPasswordInput.text))
+                ShowNotice(LoginInput.PasswordRule);
+            else if (signUpConfirmInput.text != signUpPasswordInput.text)
+                ShowNotice(LoginInput.PasswordMismatch);
+            else
+                SignUpRequested?.Invoke(loginId, signUpPasswordInput.text);
         }
 
         private void OpenSignUp()
@@ -57,11 +80,11 @@ namespace MiniChess.Client.UI
             _noticeUntil = -1f;
         }
 
-        /// <summary>보이는 쪽만 누를 수 있게 한다(사라지는 쪽은 흐려지는 동안에도 막는다).</summary>
+        /// <summary>보이는 쪽만 누를 수 있게 한다(사라지는 쪽은 흐려지는 동안에도 막는다). 답을 기다리는 동안은 둘 다 막는다.</summary>
         private void SetSignUpInteractable(bool signingUp)
         {
-            SetInteractable(loginForm, !signingUp);
-            SetInteractable(signUpForm, signingUp);
+            SetInteractable(loginForm, !signingUp && !_busy);
+            SetInteractable(signUpForm, signingUp && !_busy);
         }
 
         private static void SetInteractable(CanvasGroup group, bool interactable)
@@ -72,7 +95,7 @@ namespace MiniChess.Client.UI
 
         private void UpdateSignUp()
         {
-            if (IsSigningUp && Input.GetKeyDown(KeyCode.Escape))
+            if (IsSigningUp && !_busy && Input.GetKeyDown(KeyCode.Escape))
                 CloseSignUp();
 
             if (Mathf.Approximately(_signUp, _signUpTarget))

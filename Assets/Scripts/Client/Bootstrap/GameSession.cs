@@ -192,6 +192,9 @@ namespace MiniChess.Client.Bootstrap
         private void Awake()
         {
             var account = new AccountClient(() => logNetwork, UnityClientLog.Instance, () => Time.realtimeSinceStartup, _http, new PlayerPrefsGuestKeys());
+            // 로그인 씬에서 아이디/비밀번호로 로그인했으면 그것을 이어받는다. 없으면(에디터에서 경기 씬을 바로 실행) 로비에서 게스트로 로그인한다.
+            if (LoginProfile.Session != null)
+                account.Resume(LoginProfile.Session);
             var client = new OnlineMatchClient(() => logNetwork, UnityClientLog.Instance, () => Time.realtimeSinceStartup, () => new ServerConnection(), account);
             _match = new MatchSession(client, () => online, GetControl, UnityClientLog.Instance);
             _match.Updated += OnMatchUpdated;

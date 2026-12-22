@@ -11,10 +11,14 @@ using UnityEngine.SceneManagement;
 namespace MiniChess.Client.Bootstrap
 {
     // 온라인: 로비의 서버 주소와 닉네임으로 로그인해 대기방에 들어가기, 방 목록, 준비, 방으로 돌아가기, 경기 시작과 연결 끊김 알림, 로그인 씬으로 돌아가기.
+    // 로그인 씬에서 아이디/비밀번호로 로그인했으면 그 서버(LoginServerUrl)에만 들어가고, 그 로그인이 끝나면(NeedsLogin) 로그인 씬으로 돌려보낸다.
     public partial class GameSession
     {
         /// <summary>서버 주소를 비워 두면 쓰는 기본 서버 주소(인스펙터의 serverUrl).</summary>
         public string DefaultServerUrl => serverUrl;
+
+        /// <summary>아이디/비밀번호로 로그인한 서버의 로비 주소. 로비의 서버 주소 설정 대신 이 서버를 쓴다. 게스트면 null.</summary>
+        public string LoginServerUrl => _match.Online.Account.Session?.LobbyUrl;
 
         /// <summary>
         /// 서버 주소로 로그인하고 접속해 온라인 경기를 시작한다. "IP:포트"(예: 192.168.100.23:5055) 또는 "IP"(포트는 serverUrl 의 것).
@@ -64,17 +68,35 @@ namespace MiniChess.Client.Bootstrap
             _roomList.Cancel();
         }
 
-        /// <summary>온라인 연결과 받던 방 목록을 그만두고 로그인 씬으로 돌아간다(로비의 뒤로 가기).</summary>
+        /// <summary>온라인 연결과 받던 방 목록을 그만두고 로그아웃한 뒤 로그인 씬으로 돌아간다(로비의 뒤로 가기).</summary>
         public void ReturnToLogin()
         {
             _roomList.Cancel();
             _match.LeaveOnline();
+            LoginProfile.Session = null;
             SceneManager.LoadScene(loginScene);
         }
 
+        /// <summary>들어갈 서버: 아이디/비밀번호로 로그인했으면 그 서버, 아니면 입력한 주소(비어 있으면 serverUrl).</summary>
         private string OrDefaultServer(string address)
         {
+            string loginServer = LoginServerUrl;
+            if (loginServer != null)
+                return loginServer;
             return string.IsNullOrWhiteSpace(address) ? serverUrl : address.Trim();
+        }
+
+        /// <summary>
+        /// 아이디/비밀번호 로그인이 끝났으면(토큰 만료, 서버가 거절) 안내를 들고 로그인 씬으로 돌아가 다시 로그인하게 한다. 돌아가면 true.
+        /// </summary>
+        private bool ReturnToLoginIfExpired(string message)
+        {
+            if (!_match.Online.Account.NeedsLogin)
+                return false;
+
+            LoginProfile.Notice = message;
+            ReturnToLogin();
+            return true;
         }
 
         /// <summary>대기방에서 나가(또는 로그인이나 들어가기를 그만두고) 접속 화면으로 돌아간다. 연결을 끊으면 서버가 그 자리를 비운다.</summary>
@@ -128,17 +150,27 @@ namespace MiniChess.Client.Bootstrap
             ReportFailure($"경기 시작: {opponent} 님과 대전 ({TeamText.Name(team)})");
         }
 
-        /// <summary>대기방에 들어가기 전의 로그인이 끝났다. 실패면 이유를 띄운다(접속하지 않았으므로 접속 화면이 다시 보인다).</summary>
+        /// <summary>
+        /// 대기방에 들어가기 전의 로그인이 끝났다. 실패면 이유를 띄운다(접속하지 않았으므로 접속 화면이 다시 보인다).
+        /// 아이디/비밀번호 로그인이 끝나서 실패했으면 로그인 씬으로 돌아간다.
+        /// </summary>
         private void OnLoginFinished(string error)
         {
+            if (error != null && ReturnToLoginIfExpired(error))
+                return;
             if (error != null)
                 ReportFailure(error);
             StatusChanged?.Invoke();
         }
 
-        /// <summary>서버 연결이 끊겼다. 경기가 끝나 닫힌 것이면 안내(message) 없이 화면만 갱신한다.</summary>
+        /// <summary>
+        /// 서버 연결이 끊겼다. 경기가 끝나 닫힌 것이면 안내(message) 없이 화면만 갱신한다.
+        /// 아이디/비밀번호 로그인이 끝나서 닫혔으면(대기방 참가가 LoginRequired 로 거절됨) 로그인 씬으로 돌아간다.
+        /// </summary>
         private void OnOnlineClosed(string message)
         {
+            if (message != null && ReturnToLoginIfExpired(message))
+                return;
             if (message != null)
                 ReportFailure(message);
             StatusChanged?.Invoke();

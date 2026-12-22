@@ -79,7 +79,7 @@ namespace MiniChess.Client.Tests
             h.Tick();
 
             Assert.Equal(2, h.Connections.Count);
-            Assert.Equal("로그인이 만료되었습니다. 다시 접속하세요", Assert.Single(h.ClosedNotices));
+            Assert.Equal("로그인이 만료되었습니다. 다시 로그인하세요", Assert.Single(h.ClosedNotices));
             Assert.False(h.Client.HasConnection);
         }
 

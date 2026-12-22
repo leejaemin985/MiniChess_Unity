@@ -6,15 +6,17 @@ using MiniChess.Protocol.Accounts;
 namespace MiniChess.Client.Network
 {
     /// <summary>
-    /// 계정 로그인(지금은 게스트만). 서버의 계정 HTTP API(ProtocolInfo.GuestSignUpPath 등)로 접속 토큰을 받아 두고 로비 참가(OnlineMatchClient)에 준다.
+    /// 계정 로그인. 서버의 계정 HTTP API(ProtocolInfo 의 계정 경로)로 접속 토큰을 받아 두고 로비 참가(OnlineMatchClient)에 준다.
+    /// 아이디/비밀번호 로그인은 부분 파일 AccountClient.Password 에 있다. 그쪽으로 로그인했으면 아래 게스트 로그인은 하지 않는다.
     ///   - 로그인(LogIn): 같은 서버의 토큰을 아직 쓸 수 있으면 그대로 쓴다. 아니면 그 서버용으로 간직한 게스트 키로 로그인하고,
     ///     키가 없거나 서버가 모르는 키(UnknownGuestKey)면 닉네임으로 새 게스트 계정을 만들어 받은 키를 간직한다(IGuestKeyStore).
     ///     로그인한 계정의 닉네임이 접속 패널의 닉네임과 다르면 서버에서 바꾼다.
-    ///   - 다시 로그인(Relogin): 서버가 토큰을 거절하면(LoginRequired) 간직한 게스트 키로 새 토큰을 받는다.
-    /// 토큰은 받은 때부터 ExpiresInSeconds 동안 쓴다(기기 시계가 아니라 clock 으로 잰다). 게스트 키와 접속 토큰은 로그에 남기지 않는다.
+    ///     아이디/비밀번호로 로그인했으면 그 서버의 받은 토큰만 쓰고, 토큰이 없으면 실패한다(NeedsLogin).
+    ///   - 다시 로그인(Relogin): 서버가 토큰을 거절하면(LoginRequired) 간직한 게스트 키로 새 토큰을 받는다. 아이디/비밀번호로 로그인했으면 실패한다.
+    /// 토큰은 받은 때부터 ExpiresInSeconds 동안 쓴다(기기 시계가 아니라 clock 으로 잰다). 비밀번호, 게스트 키, 접속 토큰은 로그에 남기지 않는다.
     /// 결과는 done(실패 안내, 성공이면 null)으로 알린다. 끝나기 전에 새로 로그인하거나 그만두면(Cancel) 앞 요청의 결과는 버린다.
     /// </summary>
-    public sealed class AccountClient
+    public sealed partial class AccountClient
     {
         /// <summary>토큰이 만료되기 이만큼(초) 전부터는 쓰지 않고 새로 로그인한다(보내는 사이 만료되지 않게).</summary>
         private const int ExpiryMarginSeconds = 60;
@@ -77,6 +79,18 @@ namespace MiniChess.Client.Network
                 return;
             }
 
+            if (_password)
+            {
+                // 아이디/비밀번호로 로그인했으면 비밀번호를 간직하지 않으므로 그 서버의 받은 토큰만 쓴다.
+                if (lobby.Authority != _server)
+                    Finish(attempt, done, OtherServerText);
+                else if (AccessToken == null)
+                    Finish(attempt, done, FailureText(401, AccountErrors.LoginRequired));
+                else
+                    MatchNickname(attempt, nickname, false, done);
+                return;
+            }
+
             if (lobby.Authority != _server)
                 Forget();
             _lobby = lobby;
@@ -88,12 +102,15 @@ namespace MiniChess.Client.Network
                 LogInWithKey(attempt, nickname, done);
         }
 
-        /// <summary>서버가 토큰을 거절했다(LoginRequired). 로그인한 서버에 간직한 게스트 키로 새 토큰을 받는다.</summary>
+        /// <summary>
+        /// 서버가 토큰을 거절했다(LoginRequired). 로그인한 서버에 간직한 게스트 키로 새 토큰을 받는다.
+        /// 아이디/비밀번호로 로그인했으면 다시 로그인할 수 없어 실패한다(NeedsLogin 이 참이 된다).
+        /// </summary>
         public void Relogin(Action<string> done)
         {
             int attempt = Begin();
             _accessToken = null;
-            if (_server == null)
+            if (_server == null || _password)
             {
                 Finish(attempt, done, FailureText(401, AccountErrors.LoginRequired));
                 return;
@@ -174,7 +191,7 @@ namespace MiniChess.Client.Network
         }
 
         /// <summary>
-        /// 계정 닉네임이 nickname 과 다르면 서버에서 바꾼다. 토큰이 거절되면(서버의 토큰이 지워짐 등) 한 번 다시 로그인해서 맞춘다.
+        /// 계정 닉네임이 nickname 과 다르면 서버에서 바꾼다. 토큰이 거절되면(서버의 토큰이 지워짐 등) 게스트는 한 번 다시 로그인해서 맞춘다.
         /// freshLogin: 방금 로그인해 받은 토큰이면 다시 로그인하지 않는다.
         /// </summary>
         private void MatchNickname(int attempt, string nickname, bool freshLogin, Action<string> done)
@@ -188,9 +205,10 @@ namespace MiniChess.Client.Network
             Send(attempt, "PUT", ProtocolInfo.NicknamePath, new NicknameChangeRequest { Nickname = nickname }, _accessToken, (status, body) =>
             {
                 AccountProfile profile = Read<AccountProfile>(status, body, out string code);
-                if (code == AccountErrors.LoginRequired && !freshLogin)
-                {
+                if (code == AccountErrors.LoginRequired)
                     _accessToken = null;
+                if (code == AccountErrors.LoginRequired && !freshLogin && !_password)
+                {
                     LogInWithKey(attempt, nickname, done);
                     return;
                 }
@@ -231,11 +249,12 @@ namespace MiniChess.Client.Network
             Profile = new AccountProfile { PlayerId = login.PlayerId, Nickname = login.Nickname };
         }
 
-        /// <summary>로그인한 것(토큰, 계정)을 버린다. 간직한 게스트 키는 그대로 둔다.</summary>
+        /// <summary>로그인한 것(토큰, 계정, 로그인 수단)을 버린다. 간직한 게스트 키는 그대로 둔다.</summary>
         private void Forget()
         {
             _accessToken = null;
             Profile = null;
+            _password = false;
         }
 
         /// <summary>로그인한 서버의 계정 경로로 요청을 보낸다. 답이 오기 전에 새로 로그인했거나 그만두었으면 그 답은 버린다.</summary>
@@ -271,8 +290,12 @@ namespace MiniChess.Client.Network
             switch (code)
             {
                 case AccountErrors.InvalidNickname: return NicknameInput.Rule;
-                case AccountErrors.TooManyRequests: return "계정을 만드는 요청이 너무 많습니다. 잠시 후 다시 시도하세요";
-                case AccountErrors.LoginRequired: return "로그인이 만료되었습니다. 다시 접속하세요";
+                case AccountErrors.InvalidLoginId: return LoginInput.IdRule;
+                case AccountErrors.InvalidPassword: return LoginInput.PasswordRule;
+                case AccountErrors.LoginIdTaken: return "이미 사용 중인 아이디입니다";
+                case AccountErrors.WrongCredentials: return "아이디 또는 비밀번호가 맞지 않습니다";
+                case AccountErrors.TooManyRequests: return "요청이 너무 많습니다. 잠시 후 다시 시도하세요";
+                case AccountErrors.LoginRequired: return "로그인이 만료되었습니다. 다시 로그인하세요";
                 case AccountErrors.UnknownGuestKey: return "계정을 찾을 수 없습니다. 다시 접속하세요";
                 case AccountErrors.InvalidRequest: return "서버가 로그인 요청을 처리하지 못했습니다";
             }

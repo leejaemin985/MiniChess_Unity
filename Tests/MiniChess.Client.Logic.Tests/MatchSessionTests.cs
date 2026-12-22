@@ -276,7 +276,7 @@ namespace MiniChess.Client.Tests
             h.AccountServer.Override = _ => (429, "{\"Code\":\"TooManyRequests\"}");
             h.AccountServer.Release();
 
-            Assert.Equal("계정을 만드는 요청이 너무 많습니다. 잠시 후 다시 시도하세요", login);
+            Assert.Equal("요청이 너무 많습니다. 잠시 후 다시 시도하세요", login);
             Assert.False(match.HasConnection);
             Assert.Empty(h.Connections);
         }

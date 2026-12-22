@@ -5,12 +5,14 @@ using MiniChess.Protocol.Accounts;
 namespace MiniChess.Client.Tests.Support
 {
     /// <summary>
-    /// 계정 HTTP API 의 가짜 서버(IHttpTransport). 계정 만들기, 게스트 키 로그인, 닉네임 바꾸기를 서버 계약대로 답한다(성공 200, 실패는 상태와 AccountFailure).
+    /// 계정 HTTP API 의 가짜 서버(IHttpTransport). 아이디/비밀번호와 게스트의 계정 만들기와 로그인, 닉네임 바꾸기를 서버 계약대로 답한다
+    /// (성공 200, 실패는 상태와 AccountFailure). 계정은 게스트 키(아이디 계정은 "login:아이디")로 찾는다.
     /// 기본은 바로 답한다. Hold 를 켜면 답을 쌓아 두고 Release 로 보낸다(답이 늦게 오는 경우). Override 가 답을 돌려주면 그것을 대신 보낸다.
     /// </summary>
     internal sealed class FakeAccountServer : IHttpTransport
     {
         private readonly Dictionary<string, AccountProfile> _accounts = new Dictionary<string, AccountProfile>();
+        private readonly Dictionary<string, string> _passwords = new Dictionary<string, string>();
         private readonly Dictionary<string, string> _tokens = new Dictionary<string, string>();
         private readonly Queue<Action> _held = new Queue<Action>();
         private int _created;
@@ -28,7 +30,7 @@ namespace MiniChess.Client.Tests.Support
         /// <summary>로그인으로 주는 토큰의 남은 시간(초).</summary>
         public int ExpiresInSeconds { get; set; } = 86400;
 
-        /// <summary>발급한 게스트 키의 수(만든 계정 수).</summary>
+        /// <summary>만든 계정 수(게스트와 아이디 계정).</summary>
         public int AccountCount => _accounts.Count;
 
         public void Send(string method, Uri uri, string body, string accessToken, Action<int, string> done)
@@ -68,6 +70,12 @@ namespace MiniChess.Client.Tests.Support
         {
             switch ($"{request.Method} {request.Path}")
             {
+                case "POST /" + ProtocolInfo.PasswordSignUpPath:
+                    return PasswordSignUp(ProtocolJson.DecodeBody<PasswordSignUpRequest>(request.Body));
+                case "POST /" + ProtocolInfo.PasswordLoginPath:
+                    PasswordLoginRequest login = ProtocolJson.DecodeBody<PasswordLoginRequest>(request.Body);
+                    string key = "login:" + LoginIds.Normalize(login?.LoginId);
+                    return _passwords.TryGetValue(key, out string password) && password == login?.Password ? Ok(Login(key)) : Fail(AccountErrors.WrongCredentials);
                 case "POST /" + ProtocolInfo.GuestSignUpPath:
                     return SignUp(ProtocolJson.DecodeBody<GuestSignUpRequest>(request.Body));
                 case "POST /" + ProtocolInfo.GuestLoginPath:
@@ -94,6 +102,24 @@ namespace MiniChess.Client.Tests.Support
             {
                 PlayerId = login.PlayerId, Nickname = login.Nickname, AccessToken = login.AccessToken, ExpiresInSeconds = login.ExpiresInSeconds, GuestKey = guestKey,
             });
+        }
+
+        private (int, string) PasswordSignUp(PasswordSignUpRequest request)
+        {
+            string loginId = LoginIds.Normalize(request?.LoginId);
+            if (!LoginIds.IsValid(loginId))
+                return Fail(AccountErrors.InvalidLoginId);
+            if (!Passwords.IsValid(request.Password))
+                return Fail(AccountErrors.InvalidPassword);
+
+            string key = "login:" + loginId;
+            if (_accounts.ContainsKey(key))
+                return Fail(AccountErrors.LoginIdTaken);
+
+            _created++;
+            _accounts[key] = new AccountProfile { PlayerId = $"PLAYER{_created:00}", Nickname = loginId };
+            _passwords[key] = request.Password;
+            return Ok(Login(key));
         }
 
         private (int, string) ChangeNickname(string accessToken, NicknameChangeRequest request)
