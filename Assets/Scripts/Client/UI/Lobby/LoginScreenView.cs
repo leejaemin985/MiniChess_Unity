@@ -4,6 +4,7 @@ using MiniChess.Client.Network;
 using MiniChess.Protocol.Accounts;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace MiniChess.Client.UI
@@ -16,6 +17,7 @@ namespace MiniChess.Client.UI
     ///   - 회원가입을 누르면 로고는 그대로 두고 입력 묶음만 회원가입으로 바뀐다(부분 파일 LoginScreenView.SignUp).
     ///   - 비밀번호 찾기는 준비 중 안내만 띄운다.
     ///   - 진행 중인 경기 알림 창(MatchInProgress)이 화면 위에 숨어 있다. 띄우고 답을 받는 것은 LoginEntry 가 한다.
+    ///   - 입력칸에서 Tab 을 누르면 보이는 입력 묶음의 다음 칸으로, Shift+Tab 이면 앞 칸으로 넘어간다(끝에서는 처음으로 돌아간다).
     /// </summary>
     public partial class LoginScreenView : MonoBehaviour
     {
@@ -64,6 +66,10 @@ namespace MiniChess.Client.UI
         private TextMeshProUGUI _shownNotice;
         private float _noticeUntil = -1f;
 
+        /// <summary>Tab 으로 넘어가는 입력칸 순서(로그인, 회원가입).</summary>
+        private TMP_InputField[] _loginFields;
+        private TMP_InputField[] _signUpFields;
+
         /// <summary>로그인을 눌렀고 입력이 규칙에 맞다. 다듬은 아이디와 비밀번호를 넘긴다(비밀번호는 받은 그대로).</summary>
         public event Action<string, string> LogInRequested;
 
@@ -87,6 +93,8 @@ namespace MiniChess.Client.UI
             SetNoticeAlpha(notice, 0f);
 
             BindSignUp();
+            _loginFields = new[] { idInput, passwordInput };
+            _signUpFields = new[] { signUpIdInput, signUpPasswordInput, signUpConfirmInput };
             matchInProgressPopup.Bind();
         }
 
@@ -106,7 +114,25 @@ namespace MiniChess.Client.UI
         private void Update()
         {
             UpdateSignUp();
+            UpdateTabFocus();
             UpdateNotice();
+        }
+
+        /// <summary>입력칸에 포커스가 있을 때 Tab 이면 보이는 입력 묶음의 다음 칸, Shift+Tab 이면 앞 칸으로 옮긴다. 입력칸 밖이면 그대로 둔다.</summary>
+        private void UpdateTabFocus()
+        {
+            if (_busy || !Input.GetKeyDown(KeyCode.Tab) || EventSystem.current == null)
+                return;
+
+            TMP_InputField[] fields = IsSigningUp ? _signUpFields : _loginFields;
+            int index = Array.FindIndex(fields, field => field.gameObject == EventSystem.current.currentSelectedGameObject);
+            if (index < 0)
+                return;
+
+            bool back = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+            TMP_InputField next = fields[(index + (back ? fields.Length - 1 : 1)) % fields.Length];
+            next.Select();
+            next.ActivateInputField();
         }
 
         /// <summary>아이디가 규칙에 맞고 비밀번호가 비어 있지 않으면 로그인을 알린다. 아니면 무엇이 틀렸는지 안내한다.</summary>
