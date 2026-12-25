@@ -4,7 +4,7 @@
 # four slabs meet and in short stretches along a joint. uv = world xz / 4, so joints lie at (k + 0.5) m. Colours are sRGB albedo.
 import bpy, numpy as np, os
 N, M = 1024, 4.0
-OUT = os.environ.get("RUINS_TEX_OUT", r"C:\Users\USER\Desktop\ljm\Minichess\MiniChess_unity\Assets\Art\Environment\Textures")
+OUT = os.environ.get("RUINS_TEX_OUT", r"C:\Users\USER\Desktop\ljm\Minichess\MiniChess_unity\Assets\Art\Maps\RuinsMap\Floor\Textures")
 STONE_D, STONE_L = np.array([0.335, 0.305, 0.285]), np.array([0.535, 0.490, 0.460])
 MOSS_D, MOSS_L = np.array([0.190, 0.200, 0.095]), np.array([0.350, 0.360, 0.165])
 rng = np.random.default_rng(20261225)

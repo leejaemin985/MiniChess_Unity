@@ -1,6 +1,6 @@
 # Export the 15 kit slabs as one FBX each for Unity (Y-up, 1 unit = 1 m, no root rotation, vertex colours raw).
 import bpy, os
-DST = os.environ.get("RUINS_FBX_OUT") or r"C:\Users\USER\Desktop\ljm\Minichess\MiniChess_unity\Assets\Art\Environment\Meshes\RuinsSlab"
+DST = os.environ.get("RUINS_FBX_OUT") or r"C:\Users\USER\Desktop\ljm\Minichess\MiniChess_unity\Assets\Art\Maps\RuinsMap\Floor\Meshes"
 os.makedirs(DST, exist_ok=True)
 sc = bpy.data.scenes["RS_Kit"]; vl = sc.view_layers[0]
 win = bpy.context.window_manager.windows[0]

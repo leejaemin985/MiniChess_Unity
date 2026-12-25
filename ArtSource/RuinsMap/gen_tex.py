@@ -1,6 +1,6 @@
 # Tileable stone texture set for StoneSurface (T_RuinsStone_*), 1024 px.
 # Run without touching an open Blender:  blender -b --python gen_tex.py   (or: node bl.js gen_tex.py)
-# Optional environment variable RUINS_TEX_OUT: write somewhere else than Assets/Art/Environment/Textures.
+# Optional environment variable RUINS_TEX_OUT: write somewhere else than Assets/Art/Maps/RuinsMap/Floor/Textures.
 #
 # The shader samples uv * _Tiling (0.7) with top uv = cell-local metres, so one tile = 1.43 m and a slab shows about 700 px.
 # In the game a cell is only ~140 px on screen: the stone reads through smooth faces, cracks cut into the mesh and the light rim on the slab edge
@@ -13,7 +13,7 @@ import bpy, numpy as np, os
 
 N = 1024
 SEED = 20261226
-TEX = r"C:\Users\USER\Desktop\ljm\Minichess\MiniChess_unity\Assets\Art\Environment\Textures"
+TEX = r"C:\Users\USER\Desktop\ljm\Minichess\MiniChess_unity\Assets\Art\Maps\RuinsMap\Floor\Textures"
 OUT = os.environ.get("RUINS_TEX_OUT", TEX)
 BASE = np.array([0.610, 0.565, 0.532])      # mean stone colour (sRGB)
 rng = np.random.default_rng(SEED)

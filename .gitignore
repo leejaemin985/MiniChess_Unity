@@ -51,3 +51,6 @@ GoogleService-Info.plist.meta
 # OS
 .DS_Store
 Thumbs.db
+
+# Meshy originals (large, local only)
+/ArtSource/RuinsMap/Meshy/
