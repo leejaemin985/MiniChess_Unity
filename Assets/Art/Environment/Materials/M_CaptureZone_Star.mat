@@ -29,7 +29,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _BodyBrightness: 1.1
+    - _BodyBrightness: 3
     - _FacetContrast: 0.6
     - _GlowIntensity: 5
     - _LineEnd: 0.85
@@ -37,6 +37,6 @@ Material:
     - _PulseAmount: 0.2
     - _PulseSpeed: 1.2
     m_Colors:
-    - _BodyColor: {r: 0.45, g: 0.8, b: 1, a: 1}
+    - _BodyColor: {r: 1, g: 1, b: 1, a: 1}
     - _GlowColor: {r: 0.2, g: 0.62, b: 1, a: 1}
   m_BuildTextureStacks: []
