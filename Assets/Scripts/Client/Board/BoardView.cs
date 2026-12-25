@@ -90,6 +90,9 @@ namespace MiniChess.Client.Board
         /// </summary>
         public System.Predicate<string> HasFieldVisual { get; set; }
 
+        /// <summary>시작 칸에 팀 색조를 섞을지. 배치 단계에만 켠다(전투 중에는 판석 본래 색). 바꾸면 다음 Build/SyncEffects 부터 반영된다.</summary>
+        public bool ShowSpawnTint { get; set; }
+
         private void Update()
         {
             float now = Time.time;
@@ -358,11 +361,11 @@ namespace MiniChess.Client.Board
             Clear();
         }
 
-        /// <summary>바닥 칸의 기본 색(점령 칸 / 체크 무늬 + 시작 위치 색조).</summary>
+        /// <summary>바닥 칸의 기본 색(바닥 / 점령 칸, 배치 단계에는 시작 위치 색조를 섞음).</summary>
         private Color GetTerrainColor(Position position, BoardCell cell)
         {
             Color color = GetGroundColor(cell);
-            if (_spawnTints.TryGetValue(position, out Color tint))
+            if (ShowSpawnTint && _spawnTints.TryGetValue(position, out Color tint))
                 color = Color.Lerp(color, tint, spawnTintStrength);
 
             return color;
