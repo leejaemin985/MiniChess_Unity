@@ -22,6 +22,7 @@ Shader "MiniChess/PropSurface"
 
         [Header(Leaves)]
         _LeafDetect ("Leaf Detect (saturation threshold)", Range(0, 1)) = 0.25
+        _LeafGreen ("Leaf Green (min green/red, lower = yellow leaves too)", Range(0.4, 1)) = 0.95
         _LeafDark ("Leaf Dark", Color) = (0.29, 0.41, 0.25, 1)
         _LeafLight ("Leaf Light", Color) = (0.53, 0.63, 0.35, 1)
         _LeafRecolor ("Leaf Recolor", Range(0, 1)) = 0.85
@@ -49,6 +50,7 @@ Shader "MiniChess/PropSurface"
             half _StoneSaturation;
             half _StoneBrightness;
             half _LeafDetect;
+            half _LeafGreen;
             half4 _LeafDark;
             half4 _LeafLight;
             half _LeafRecolor;
@@ -143,7 +145,7 @@ Shader "MiniChess/PropSurface"
                 half saturation = (maxChannel - minChannel) / max(maxChannel, 0.001);
                 half leaf = smoothstep(_LeafDetect, _LeafDetect + 0.12, saturation)
                     * smoothstep(0.0, 0.06, source.g - source.b * 1.1)
-                    * smoothstep(-0.03, 0.02, source.g - source.r * 0.95);
+                    * smoothstep(-0.03, 0.02, source.g - source.r * _LeafGreen);
 
                 half luminance = dot(source, half3(0.299, 0.587, 0.114));
                 half3 stone = lerp(luminance.xxx, source, _StoneSaturation) * _StoneTint.rgb * _StoneBrightness;
