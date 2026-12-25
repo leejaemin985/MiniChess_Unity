@@ -12,27 +12,29 @@ namespace MiniChess.Client.Editor.Environment
     /// </summary>
     public static class BannerClothBuilder
     {
-        private const string Root = "Assets/Art/Environment";
+        private const string PrefabFolderName = "/Prefabs/";
 
         [MenuItem("MiniChess/Environment/Build Banner Cloth From Prop Prefab")]
         public static void BuildSelected()
         {
             string path = AssetDatabase.GetAssetPath(Selection.activeObject);
             string name = System.IO.Path.GetFileNameWithoutExtension(path);
-            if (!path.StartsWith(PropImporter.PrefabFolder) || !name.StartsWith("P_"))
+            if (!path.Contains(PrefabFolderName) || !name.StartsWith("P_") || !path.EndsWith(".prefab"))
             {
-                Debug.LogWarning("[BannerClothBuilder] Project 창에서 PropImporter 로 만든 P_ 프리팹을 선택하세요");
+                Debug.LogWarning("[BannerClothBuilder] Project 창에서 Prefabs 폴더의 P_ 프리팹을 선택하세요");
                 return;
             }
 
-            Build(name.Substring(2));
+            Build(path);
         }
 
-        public static GameObject Build(string propName)
+        /// <summary>메시와 머티리얼은 프리팹이 있는 Prefabs 폴더 옆의 Meshes, Materials 에서 찾고 저장한다.</summary>
+        public static GameObject Build(string prefabPath)
         {
-            string prefabPath = $"{PropImporter.PrefabFolder}/P_{propName}.prefab";
-            string meshPath = $"{Root}/Meshes/SM_{propName}_Cloth.asset";
-            string materialPath = $"{Root}/Materials/M_{propName}.mat";
+            string propName = System.IO.Path.GetFileNameWithoutExtension(prefabPath).Substring(2);
+            string folder = prefabPath.Substring(0, prefabPath.LastIndexOf(PrefabFolderName, System.StringComparison.Ordinal));
+            string meshPath = $"{folder}/Meshes/SM_{propName}_Cloth.asset";
+            string materialPath = $"{folder}/Materials/M_{propName}.mat";
 
             Mesh cloth = BakeMesh(prefabPath, meshPath, out float length);
             if (cloth == null)

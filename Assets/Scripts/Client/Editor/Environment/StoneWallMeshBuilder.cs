@@ -12,18 +12,20 @@ namespace MiniChess.Client.Editor.Environment
     {
         public const int WallVariantCount = 3;
 
-        public static string WallPathOf(int variant) => $"{StoneSlabMeshBuilder.Folder}/SM_StoneWall_{variant}.asset";
+        private const string Folder = "Assets/Art/Maps/RuinsMap/Obstacle/Meshes";
+
+        public static string WallPathOf(int variant) => $"{Folder}/SM_Obstacle_Wall_{variant}.asset";
 
         [MenuItem("MiniChess/Environment/Build Stone Wall Meshes")]
         public static void BuildAll()
         {
-            EnvironmentAssetUtil.EnsureFolder(StoneSlabMeshBuilder.Folder);
+            EnvironmentAssetUtil.EnsureFolder(Folder);
             StoneSlabMeshBuilder.Save(BrokenWall(new System.Random(301)), WallPathOf(0));
             StoneSlabMeshBuilder.Save(Pillar(new System.Random(302)), WallPathOf(1));
             StoneSlabMeshBuilder.Save(LowRuin(new System.Random(303)), WallPathOf(2));
 
             AssetDatabase.SaveAssets();
-            Debug.Log($"[StoneWallMeshBuilder] {StoneSlabMeshBuilder.Folder} 에 벽 {WallVariantCount}종을 만들었습니다");
+            Debug.Log($"[StoneWallMeshBuilder] {Folder} 에 벽 {WallVariantCount}종을 만들었습니다");
         }
 
         /// <summary>위쪽 두 단이 한쪽으로 무너져 내린 큰 돌 벽(칸 대부분을 채운다, 높이 약 0.8~1.0).</summary>
@@ -38,7 +40,7 @@ namespace MiniChess.Client.Editor.Environment
                 wall.Course(course, 0.2f, 0.3f, 0.46f, (center, along) => missing + (upper ? 0.45f * Mathf.Clamp01(fallSide * along) : 0f));
             }
 
-            return wall.ToMesh("SM_StoneWall_0");
+            return wall.ToMesh("SM_Obstacle_Wall_0");
         }
 
         /// <summary>받침돌 위에 선 네모 기둥(높이 약 0.95). 꼭대기 돌은 반쯤 깨져 있다.</summary>
@@ -62,7 +64,7 @@ namespace MiniChess.Client.Editor.Environment
 
             // 꼭대기: 반쪽만 남은 돌
             pillar.Block(new Vector2(-0.12f, 0.02f), size * 0.5f, size * 0.9f, 0.14f, yawJitter: 4f);
-            return pillar.ToMesh("SM_StoneWall_1");
+            return pillar.ToMesh("SM_Obstacle_Wall_1");
         }
 
         /// <summary>두세 단만 남은 낮은 벽 + 앞에 떨어진 돌 몇 개(높이 약 0.5~0.6).</summary>
@@ -79,7 +81,7 @@ namespace MiniChess.Client.Editor.Environment
             for (int i = 0; i < 3; i++)
                 ruin.Rubble();
 
-            return ruin.ToMesh("SM_StoneWall_2");
+            return ruin.ToMesh("SM_Obstacle_Wall_2");
         }
 
         /// <summary>벽돌 쌓기. 바닥 영역을 작은 격자로 나눠 칸마다 지금 높이를 기억하고, 새 벽돌은 그 아래 가장 높은 곳에 얹는다.</summary>

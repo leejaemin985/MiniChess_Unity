@@ -17,20 +17,23 @@ RuinsMap 바닥 판석(SM_RuinsSlab_01~15)과 돌 텍스처(T_RuinsStone_*)를 �
 
 ## 폴더
 
-Unity 에셋은 `Assets/Art/Maps/RuinsMap` 아래에 부위별로 두고, 부위 안에서 `Meshes`, `Materials`, `Textures` 로 나눈다.
+Unity 에셋은 `Assets/Art/Maps/RuinsMap` 아래에 부위별로 두고, 부위 안에서 `Meshes`, `Materials`, `Textures`, `Prefabs` 로 나눈다.
 
 | 폴더 | 내용 |
 |---|---|
 | `Floor` | 판석, 줄눈 바닥 |
 | `CaptureZone` | 점령지 |
 | `Edge` | 가장자리 계단식 턱 |
-| `Structures` | 큰 기둥, 벽, 아치, 석상 |
-| `Props` | 크리스탈 받침대, 깃발 같은 소품 |
-| `Obstacles` | 판 위 장애물 |
+| `Structure` | 큰 석조물: 크리스탈 제단, 깃발 탑, 석상, 기둥, 아치, 성물함, 옛 돌담 |
+| `Prop` | 크리스탈과 그 빛, 깃발, 깃대 |
+| `Obstacle` | 판 위 장애물(옛 돌벽, 잔해) |
+| `Backdrop` | 섬 주변 배경: 다리, 계단, 첨탑, 구름다리 |
+| `Island` | 떠 있는 섬, 풀 |
 
-- 이름: `SM_`(메시), `M_`(재질), `T_`(텍스처) + 부위 + 세부 이름. 예: `SM_CaptureZone_Base`.
+- 이름: `SM_`(메시), `M_`(재질), `T_`(텍스처), `P_`(프리팹) + 폴더 이름 + 세부 이름. 예: `SM_CaptureZone_Base`, `P_Structure_Pillar`.
 - Meshy 원본은 Unity 밖 `ArtSource/RuinsMap/Meshy/{부위}_{이름}/` 에 `{부위}_{이름}.fbx`, `.png`, `_normal.png` 로 둔다. 용량이 커서 git 에 넣지 않으므로 받은 PC 에만 있다.
-- 셰이더와 다른 맵도 쓸 수 있는 소품은 `Assets/Art/Environment` 에 둔다.
+- 셰이더, 하늘과 구름, 공용 돌 텍스처(`T_Stone_*`), 여러 부위가 쓰는 `M_GlowGround_Strong` 은 `Assets/Art/Environment` 에 둔다.
+- 씬 하이어라키의 오브젝트는 옛 이름(`P_StonePillar` 등)을 그대로 쓴다.
 
 ## 다시 만들기
 
@@ -66,7 +69,7 @@ Unity 에셋은 `Assets/Art/Maps/RuinsMap` 아래에 부위별로 두고, 부위
 - 재질: `M_CaptureZone_Base`(URP Lit), `M_CaptureZone_Star`(`MiniChess/CaptureCrystal`: 텍스처의 밝은 모서리 선만 HDR 로 빛남). 바닥 빛은 `M_GlowGround_Strong` 을 같이 쓴다.
 - 씬: `Board/Capture Zone`(3, 0.05, 3). `Cell (3, 3)` 의 자식으로 넣지 않는다. `CellView` 가 칸 자식의 `_BaseColor` 를 점령 칸 색(금색)으로 덮어쓴다.
 - 동서남북 마름모: `Capture Zone/Gems` 아래 4개(지금은 꺼 둠). 메시는 토큰 보석(`SM_TokenGem`)을 눕혀 같이 쓰고, 재질은 `M_CaptureZone_Gem`(`MiniChess/Crystal`). 별보다 약하게 빛난다.
-- 가운데 떠 있는 크리스탈: `Capture Zone/Float Crystal`(부모 크기를 상쇄해 자식은 실제 m 단위). `SM_CaptureZone_FloatCrystal` 은 `SM_CrystalShard` 를 세워 높이 0.32m 로 구운 메시(씬에서 0.19m 로 줄여 씀)(UV1 = 회전 중심), 재질 `M_CaptureZone_FloatCrystal`(`MiniChess/Crystal` 의 `_FLOATING` 켬). 빛줄기는 세로 판 2장에 `M_CaptureZone_Beam`(`MiniChess/GlowHalo`).
+- 가운데 떠 있는 크리스탈: `Capture Zone/Float Crystal`(부모 크기를 상쇄해 자식은 실제 m 단위). `SM_CaptureZone_FloatCrystal` 은 `SM_Prop_CrystalShard` 를 세워 높이 0.32m 로 구운 메시(씬에서 0.19m 로 줄여 씀)(UV1 = 회전 중심), 재질 `M_CaptureZone_FloatCrystal`(`MiniChess/Crystal` 의 `_FLOATING` 켬). 빛줄기는 세로 판 2장에 `M_CaptureZone_Beam`(`MiniChess/GlowHalo`).
 - 주변 조각 12개: `Float Crystal/Shards`. `SM_CaptureZone_Shards` 한 메시(삼각형 1,116)에 조각가 피격 파편(`SculptorShards`), 결정(`SM_CaptureZone_FloatCrystal`), 토큰 보석(`SM_TokenGem`)을 섞어 구웠다. 위치와 크기는 레퍼런스 POINT ZONE 에서 잰 값(크기는 0.8배)이고, UV1 에 조각 중심과 위상이 들어 있어 따로 움직인다. 재질 `M_CaptureZone_Shards`.
 - 빛 번짐: `Float Crystal/Motes`. `SM_CaptureZone_GlowMotes`(판 44장: 바닥 빛, 공중 빛, 크리스탈과 조각의 빛 번짐, 알갱이) + `M_CaptureZone_GlowMotes`(`MiniChess/GlowMotes`). 바닥이 밝아 더하기만 하면 하얗게 뜨므로 뒤 색을 덜어 낸 뒤 더한다(`_Absorb`). `_BobHeight/_BobSpeed` 는 `M_CaptureZone_Shards` 와 같아야 조각과 같이 움직인다. 예전 `Halo` 는 꺼 둠.
 - 라이트: `Float Crystal/Light`(실시간 포인트, 그림자 없음, 세기 1, 범위 1.8m).
@@ -81,6 +84,7 @@ Unity 에셋은 `Assets/Art/Maps/RuinsMap` 아래에 부위별로 두고, 부위
 | `SM_Edge_Post` | 두 단, 한쪽 끝에 낮은 기둥 | 1.91 × 0.48 × 0.57 |
 | `SM_Edge_Pillar` | 세 단, 한쪽 끝에 무너진 기둥 | 1.90 × 0.66 × 0.74 |
 
-- 재질 `M_Edge_*`(`MiniChess/PropSurface`)는 `M_LowStoneWall` 의 값을 복사해 시작했다. FBX 에 연결해 두어 씬에 끌어다 놓으면 바로 입혀진다.
+- 재질 `M_Edge_*`(`MiniChess/PropSurface`)는 `M_Structure_LowWall` 의 값을 복사해 시작했다. FBX 에 연결해 두어 씬에 끌어다 놓으면 바로 입혀진다.
 - 이 모델들은 잎이 노란 편이라 셰이더의 `_LeafGreen` 을 0.58 로 낮춰 잎으로 잡는다(기본값 0.95 = 옛 소품). 새 턱 조각의 재질은 `M_Edge_Low` 를 복사해 시작한다.
 - `RuinsMap_Redesign` 의 `RuinsMap/Edge` 에 8개를 두었다. 레퍼런스의 타일 대비 크기에 맞춰 길이 1.3배, 두께 1.3~1.5배, 높이 1.3~1.65배로 키웠고, 기둥이 반대쪽에 와야 하는 곳은 X 스케일을 음수로 뒤집었다.
+

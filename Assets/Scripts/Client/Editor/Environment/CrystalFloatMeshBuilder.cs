@@ -5,14 +5,14 @@ using UnityEngine;
 namespace MiniChess.Client.Editor.Environment
 {
     /// <summary>
-    /// 큰 크리스탈(P_CrystalShard) 주위를 떠다니는 작은 파편들을 메시 하나로 합쳐 에셋으로 저장한다(Crystal 셰이더의 _FLOATING 으로 움직인다).
+    /// 큰 크리스탈(P_Prop_CrystalShard) 주위를 떠다니는 작은 파편들을 메시 하나로 합쳐 에셋으로 저장한다(Crystal 셰이더의 _FLOATING 으로 움직인다).
     /// 크리스탈 메시를 작게 줄여 크리스탈 둘레/위쪽에 흩어 놓고, 조각마다 중심(UV1.xyz)과 위상(UV1.w)을 넣는다.
     /// 좌표는 프리팹 루트 기준(바닥 중앙 = 원점, 크리스탈 높이 약 1.9)이라 프리팹 루트 아래에 회전/크기 없이 붙이면 된다.
     /// </summary>
     public static class CrystalFloatMeshBuilder
     {
-        public const string MeshPath = "Assets/Art/Environment/Meshes/SM_CrystalFloat.asset";
-        private const string CrystalPrefabPath = "Assets/Art/Environment/Prefabs/P_CrystalShard.prefab";
+        public const string MeshPath = "Assets/Art/Maps/RuinsMap/Prop/Meshes/SM_Prop_CrystalFloat.asset";
+        private const string CrystalPrefabPath = "Assets/Art/Maps/RuinsMap/Prop/Prefabs/P_Prop_CrystalShard.prefab";
         private const int PieceCount = 5;
 
         [MenuItem("MiniChess/Environment/Build Crystal Float Mesh")]
@@ -62,7 +62,7 @@ namespace MiniChess.Client.Editor.Environment
             if (created)
                 mesh = new Mesh();
             mesh.Clear();
-            mesh.name = "SM_CrystalFloat";
+            mesh.name = "SM_Prop_CrystalFloat";
             mesh.SetVertices(vertices);
             mesh.SetNormals(normals);
             mesh.SetUVs(1, pieces);
