@@ -66,5 +66,24 @@ namespace MiniChess.Client.Board
             Shader.SetGlobalVector(CountId, Vector4.zero);
             Object.Destroy(_texture);
         }
+
+#if UNITY_EDITOR
+        /// <summary>
+        /// 편집 모드에서는 보드가 없으므로 전역 칸 수를 0 으로 되돌린다. 플레이 중 스크립트가 다시 컴파일되면 Dispose 가 불리지 않아 값이 남고,
+        /// 지워진 텍스처(회색)가 곱해져 편집 화면의 판석이 어둡게 보인다.
+        /// </summary>
+        [UnityEditor.InitializeOnLoadMethod]
+        private static void ResetOutsidePlayMode()
+        {
+            if (!UnityEditor.EditorApplication.isPlayingOrWillChangePlaymode)
+                Shader.SetGlobalVector(CountId, Vector4.zero);
+
+            UnityEditor.EditorApplication.playModeStateChanged += state =>
+            {
+                if (state == UnityEditor.PlayModeStateChange.EnteredEditMode)
+                    Shader.SetGlobalVector(CountId, Vector4.zero);
+            };
+        }
+#endif
     }
 }
