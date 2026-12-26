@@ -24,9 +24,9 @@ Unity 에셋은 `Assets/Art/Maps/RuinsMap` 아래에 부위별로 두고, 부위
 | `Floor` | 판석, 줄눈 바닥 |
 | `CaptureZone` | 점령지 |
 | `Edge` | 가장자리 계단식 턱 |
-| `Structure` | 큰 석조물: 크리스탈 제단, 깃발 탑, 석상, 기둥, 아치, 성물함, 옛 돌담 |
+| `Structure` | 큰 석조물: 크리스탈 제단, 깃발 탑, 크리스탈 기둥, 문양 기둥, 석상, 기둥, 아치, 성물함, 옛 돌담 |
 | `Prop` | 크리스탈과 그 빛, 깃발, 깃대 |
-| `Obstacle` | 판 위 장애물(옛 돌벽, 잔해) |
+| `Obstacle` | 판 위 장애물: 무너진 벽, 덩굴 벽, 덮개돌 벽, 계단 벽, 옛 돌벽과 잔해 |
 | `Backdrop` | 섬 주변 배경: 다리, 계단, 첨탑, 구름다리 |
 | `Island` | 떠 있는 섬, 풀 |
 
@@ -96,3 +96,9 @@ Unity 에셋은 `Assets/Art/Maps/RuinsMap` 아래에 부위별로 두고, 부위
 |---|---|---|---|
 | `SM_Structure_CrystalAltar` | 크리스탈 받침 2개와 문양 석재 블록 | 1.89 × 1.17 × 0.90 | 2,964 |
 | `SM_Structure_BannerTower` | 아치 문양이 있는 깃발 탑 | 1.86 × 1.90 × 1.44 | 1,970 |
+| `SM_Structure_CrystalPillar` | 앞에 파란 천이 걸리고 위에 크리스탈을 꽂는 구멍이 있는 기둥 | 1.16 × 1.90 × 0.85 | 3,000 |
+| `SM_Structure_RunePillar` | 파란 문양 판이 박힌 덩굴 돌기둥 | 1.79 × 1.90 × 1.27 | 3,000 |
+| `SM_Obstacle_BrokenWall` | 한쪽이 높게 남은 무너진 돌벽 | 1.90 × 1.27 × 0.92 | 3,000 |
+| `SM_Obstacle_IvyWall` | 높은 기둥과 낮은 기둥 사이를 이은 덩굴 돌벽 | 1.90 × 1.42 × 0.90 | 2,964 |
+| `SM_Obstacle_CappedWall` | 덮개돌 두 개가 얹힌 두꺼운 돌벽 | 1.90 × 1.09 × 0.96 | 2,940 |
+| `SM_Obstacle_SteppedWall` | 한쪽으로 계단처럼 낮아지는 돌벽 | 1.90 × 1.07 × 0.82 | 3,000 |
