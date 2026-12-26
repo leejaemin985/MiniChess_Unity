@@ -120,10 +120,11 @@ namespace MiniChess.Client.Bootstrap
         /// 지금 시점 경기로 경기 화면을 연다: 판, 칸 효과, 토큰, 유닛, 이펙트 뷰를 짓고 카메라와 판 입력을 맞춘다.
         /// 전투 자원은 여기서 뷰마다 필요한 것만 넘긴다. viewTeam: 카메라가 그 팀 시작 구역 쪽에서 보게 할 팀(설정이 켜져 있을 때).
         /// </summary>
-        public void Open(BoardCoordinates coordinates, BattleContent battle, CameraSettings cameraSettings, Team viewTeam)
+        public void Open(BoardCoordinates coordinates, BattleContent battle, GameOptions options, Team viewTeam)
         {
             Coordinates = coordinates;
             GameState state = State;
+            CameraSettings cameraSettings = options.Camera;
 
             // 보드는 칸 효과를 그릴 때 장판 이펙트가 있는 종류인지 장판 뷰에 묻는다(HasFieldVisual). 그래서 장판 뷰를 먼저 준비한다.
             fieldEffectsView.Build(coordinates, battle.FieldEffects);
@@ -136,7 +137,7 @@ namespace MiniChess.Client.Bootstrap
             tokensView.Build(coordinates, battle.HpToken, battle.ApToken);
             tokensView.Sync(state);
             // 몸체는 자기 시작 구역에서 상대 쪽(보드 중심 방향)을 본다 = 그 팀 화면의 카메라 방향.
-            unitsView.Build(state, coordinates, battle.Characters, battle.Statuses, battle.SharedShield, GetViewYaw);
+            unitsView.Build(state, coordinates, battle.Characters, battle.Statuses, battle.SharedShield, () => options.UnitScale, GetViewYaw);
             attackEffectsView.Build(coordinates);
             skillEffectsView.Build(coordinates, battle.SkillEffects);
             statusEffectsView.Build(battle.Statuses);

@@ -23,12 +23,14 @@ namespace MiniChess.Client.Interaction
         private Func<string, string> _characterName;
         private Func<string, GameObject> _bodyPrefab;
         private Func<Team, float> _facingYaw;
+        private Func<float> _unitScale;
 
+        /// <param name="unitScale">몸 크기 배율(UnitView 와 같은 값).</param>
         /// <param name="bodyPrefab">캐릭터 Id → 몸체 모델 프리팹(없으면 null, 캡슐). null 이면 모두 캡슐.</param>
         /// <param name="facingYaw">팀 → 몸체가 바라볼 방향(도). null 이면 +z.</param>
         public void Initialize(
             PlacementDraft placement, Func<BoardCoordinates> coordinates, Func<Team, Color> teamColor, Func<string, string> characterName,
-            Func<string, GameObject> bodyPrefab = null, Func<Team, float> facingYaw = null)
+            Func<float> unitScale, Func<string, GameObject> bodyPrefab = null, Func<Team, float> facingYaw = null)
         {
             if (_placement != null)
                 _placement.Changed -= Refresh;
@@ -37,6 +39,7 @@ namespace MiniChess.Client.Interaction
             _coordinates = coordinates;
             _teamColor = teamColor;
             _characterName = characterName;
+            _unitScale = unitScale;
             _bodyPrefab = bodyPrefab;
             _facingYaw = facingYaw;
             _placement.Changed += Refresh;
@@ -79,12 +82,14 @@ namespace MiniChess.Client.Interaction
             var root = new GameObject($"Placement {label}");
             root.transform.SetParent(transform, false);
             root.transform.localPosition = position;
+            float scale = _unitScale();
 
             if (bodyPrefab != null)
             {
                 // UnitView 와 같은 모델 몸체(피벗 발밑, 높이 1), 상대 진영 쪽을 본다.
                 GameObject model = Instantiate(bodyPrefab, root.transform, false);
                 model.name = "Body";
+                model.transform.localScale *= scale;
                 model.transform.localRotation = Quaternion.Euler(0f, facingYaw, 0f) * model.transform.localRotation;
             }
             else
@@ -94,16 +99,16 @@ namespace MiniChess.Client.Interaction
                 body.name = "Body";
                 Destroy(body.GetComponent<Collider>()); // 클릭은 칸이 받는다
                 body.transform.SetParent(root.transform, false);
-                body.transform.localPosition = Vector3.up * 0.5f;
-                body.transform.localScale = new Vector3(0.6f, 0.5f, 0.6f);
+                body.transform.localPosition = Vector3.up * (0.5f * scale);
+                body.transform.localScale = new Vector3(0.6f, 0.5f, 0.6f) * scale;
                 SetColor(body.GetComponent<Renderer>(), color);
             }
 
-            CreateRing(root.transform, color);
+            CreateRing(root.transform, color, scale);
 
             var labelObject = new GameObject("Label");
             labelObject.transform.SetParent(root.transform, false);
-            labelObject.transform.localPosition = Vector3.up * 1.1f;
+            labelObject.transform.localPosition = Vector3.up * (scale + 0.1f);
             labelObject.AddComponent<Billboard>();
 
             var text = labelObject.AddComponent<TextMeshPro>();
@@ -122,11 +127,14 @@ namespace MiniChess.Client.Interaction
         }
 
         /// <summary>발밑에 옅은 팀 색 고리(UnitView 의 팀 고리와 같은 TeamRing).</summary>
-        private static void CreateRing(Transform parent, Color color)
+        private static void CreateRing(Transform parent, Color color, float scale)
         {
             Renderer ring = TeamRing.Create(parent);
-            if (ring != null)
-                SetColor(ring, color);
+            if (ring == null)
+                return;
+
+            ring.transform.localScale *= scale;
+            SetColor(ring, color);
         }
 
         private static void SetColor(Renderer renderer, Color color)

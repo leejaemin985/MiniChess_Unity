@@ -13,7 +13,11 @@ namespace MiniChess.Client.Common
 
         [SerializeField] private CameraSettings camera = new CameraSettings();
 
+        [Tooltip("캐릭터 크기 배율(칸 대비). 몸, 발밑 고리, 얼굴, HP 바를 같이 줄인다. 표시만 바뀌고 규칙과 이펙트 크기는 그대로다. 플레이 중에 바꾸면 바로 반영된다.")]
+        [SerializeField, Range(0.4f, 1.5f)] private float unitScale = 1f;
+
         public CameraSettings Camera => camera;
+        public float UnitScale => unitScale;
     }
 
     /// <summary>보드 카메라 기본 배치와 조작(회전/기울기/확대/이동) 범위.</summary>

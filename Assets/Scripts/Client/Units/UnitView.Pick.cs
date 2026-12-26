@@ -6,13 +6,15 @@ namespace MiniChess.Client.Units
     public partial class UnitView
     {
         /// <summary>
-        /// 탭으로 유닛을 고르는 몸통 원기둥의 반지름(월드 단위). 실제 캐릭터 실루엣에 맞춰 가늘게 잡는다
+        /// 탭으로 유닛을 고르는 몸통 원기둥의 반지름(월드 단위, 몸 크기 배율 1 기준). 실제 캐릭터 실루엣에 맞춰 가늘게 잡는다
         /// (두꺼우면 비스듬한 시점에서 뒤 칸을 많이 가린다).
         /// </summary>
         private const float PickRadius = 0.25f;
 
         /// <summary>탭 판정: 몸통 원기둥 높이(몸 꼭대기). 머리 위 얼굴 구는 UnitOverhead 의 FaceHeight, FaceRadius(얼굴이 없으면 반지름 0).</summary>
         private float _pickBodyTop;
+        /// <summary>탭 판정: 몸 크기 배율을 곱한 몸통 원기둥 반지름.</summary>
+        private float _pickRadius;
 
         /// <summary>
         /// 화면 탭의 레이가 이 유닛에 맞는지. 맞으면 레이 위 거리.
@@ -42,10 +44,10 @@ namespace MiniChess.Client.Units
             Vector2 origin = new Vector2(ray.origin.x - foot.x, ray.origin.z - foot.z);
             Vector2 direction = new Vector2(ray.direction.x, ray.direction.z);
 
-            // 옆면: 수평으로 축에서 PickRadius 거리가 되는 지점 중 앞쪽, 그 높이가 몸통 안이면 맞음.
+            // 옆면: 수평으로 축에서 _pickRadius 거리가 되는 지점 중 앞쪽, 그 높이가 몸통 안이면 맞음.
             float a = Vector2.Dot(direction, direction);
             float b = 2f * Vector2.Dot(origin, direction);
-            float c = Vector2.Dot(origin, origin) - PickRadius * PickRadius;
+            float c = Vector2.Dot(origin, origin) - _pickRadius * _pickRadius;
             float discriminant = b * b - 4f * a * c;
             if (a > 1e-6f && discriminant >= 0f)
             {
@@ -60,7 +62,7 @@ namespace MiniChess.Client.Units
             {
                 float enter = (top - ray.origin.y) / ray.direction.y;
                 Vector2 hit = origin + direction * enter;
-                if (enter >= 0f && enter < distance && hit.sqrMagnitude <= PickRadius * PickRadius)
+                if (enter >= 0f && enter < distance && hit.sqrMagnitude <= _pickRadius * _pickRadius)
                     distance = enter;
             }
 

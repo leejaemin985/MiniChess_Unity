@@ -48,10 +48,11 @@ namespace MiniChess.Client.Units
         /// <param name="statusStyle">상태 배지 모양(UnitsView 인스펙터 값, 공유). null 이면 기본값.</param>
         /// <param name="bodyPrefab">캐릭터 모델 프리팹. null 이면 캡슐.</param>
         /// <param name="sharedShield">실드가 있는 동안 몸을 감싸는 공용 막 프리팹. null 이면 막 없이 HP 바로만 실드를 보인다.</param>
+        /// <param name="unitScale">유닛 크기 배율(칸 대비). 몸과 붙는 표시(발밑 고리, 얼굴, HP 바 등)에 같이 곱한다.</param>
         /// <param name="ringColor">발밑 고리 색(팀 색). ringActedColor 는 이번 턴 행동을 마쳤을 때의 색.</param>
         /// <param name="facingYaw">몸체가 바라볼 방향(도, 0 = +z). 모델 프리팹은 +z 를 앞으로 만든다.</param>
         public static UnitView Create(
-            Transform parent, Unit unit, Color teamColor, Color actedColor, Color ringColor, Color ringActedColor, float facingYaw,
+            Transform parent, Unit unit, float unitScale, Color teamColor, Color actedColor, Color ringColor, Color ringActedColor, float facingYaw,
             Sprite face, Sprite faceMask = null, Sprite frameShape = null,
             StatusVisualCatalog statusVisuals = null, StatusBadgeStyle statusStyle = null, GameObject bodyPrefab = null, SharedShield sharedShield = null)
         {
@@ -64,10 +65,11 @@ namespace MiniChess.Client.Units
             view._actedColor = actedColor;
             view._statusVisuals = statusVisuals;
             float scale = unit.IsSummon ? SummonScale : 1f;
-            view._body = UnitBody.Create(root.transform, bodyPrefab, BodyHeight, BodyWidth, scale);
-            view._pickBodyTop = BodyHeight * scale;
+            view._body = UnitBody.Create(root.transform, bodyPrefab, BodyHeight, BodyWidth, scale * unitScale);
+            view._pickBodyTop = BodyHeight * scale * unitScale;
+            view._pickRadius = PickRadius * unitScale;
             view._overhead = UnitOverhead.Create(
-                root, view._pickBodyTop, scale, unit.IsSummon, teamColor, ringColor, ringActedColor,
+                root, unitScale, BodyHeight * scale, scale, unit.IsSummon, teamColor, ringColor, ringActedColor,
                 face, faceMask, frameShape, statusVisuals, statusStyle, sharedShield);
             view._motion = UnitMotion.Create(root, view._body, view._overhead, facingYaw);
             return view;

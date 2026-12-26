@@ -25,3 +25,4 @@ MonoBehaviour:
     pitchSpeed: 90
     wheelZoomStep: 0.12
     smoothing: 0.08
+  unitScale: 0.83

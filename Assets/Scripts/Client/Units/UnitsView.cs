@@ -28,6 +28,9 @@ namespace MiniChess.Client.Units
         private SharedShield _sharedShield;
         /// <summary>팀마다 몸체가 바라볼 방향(도). 비어 있으면 0(+z).</summary>
         private System.Func<Team, float> _facingYaw;
+        /// <summary>몸 크기 배율(GameOptions.UnitScale)과, 지금 뷰들을 만들 때 쓴 값.</summary>
+        private System.Func<float> _unitScale;
+        private float _builtScale = 1f;
 
         [Tooltip("유닛 머리 위 상태 배지 모양. 플레이 중에 바꾸면 바로 반영된다.")]
         [SerializeField] private StatusBadgeStyle statusBadge = new StatusBadgeStyle();
@@ -120,10 +123,11 @@ namespace MiniChess.Client.Units
         /// <param name="visuals">캐릭터 몸체와 얼굴 데이터(전투 자원). null 이면 얼굴 없이 캡슐로 그린다.</param>
         /// <param name="statusVisuals">상태 이름/색/아이콘(유닛 머리 위 상태 아이콘)과 몸체 재질. null 이면 기본 색과 이름 글자로 그린다.</param>
         /// <param name="sharedShield">실드가 있는 동안 유닛을 감싸는 공용 막. null 이면 막 없이 HP 바로만 실드를 보인다.</param>
+        /// <param name="unitScale">몸 크기 배율. 유닛 뷰를 만들 때 읽는다.</param>
         /// <param name="facingYaw">팀마다 몸체가 바라볼 방향(도, 상대 진영 쪽). null 이면 모두 +z.</param>
         public void Build(
             GameState state, BoardCoordinates coordinates, CharacterVisualCatalog visuals, StatusVisualCatalog statusVisuals,
-            SharedShield sharedShield, System.Func<Team, float> facingYaw = null)
+            SharedShield sharedShield, System.Func<float> unitScale, System.Func<Team, float> facingYaw = null)
         {
             Clear();
             _coordinates = coordinates;
@@ -131,6 +135,8 @@ namespace MiniChess.Client.Units
             _visuals = visuals;
             _statusVisuals = statusVisuals;
             _sharedShield = sharedShield;
+            _unitScale = unitScale;
+            _builtScale = unitScale();
             _facingYaw = facingYaw;
 
             Sync();
@@ -185,6 +191,19 @@ namespace MiniChess.Client.Units
         {
             if (Application.isPlaying)
                 Sync();
+        }
+
+        /// <summary>플레이 중에 몸 크기 배율을 바꾸면 유닛 뷰를 새 크기로 다시 만든다.</summary>
+        private void Update()
+        {
+            if (_state == null || Mathf.Approximately(_unitScale(), _builtScale))
+                return;
+
+            GameState state = _state;
+            Clear();
+            _state = state;
+            _builtScale = _unitScale();
+            Sync();
         }
 #endif
 
@@ -285,7 +304,7 @@ namespace MiniChess.Client.Units
 
             float facing = _facingYaw?.Invoke(unit.Team) ?? 0f;
             UnitView view = UnitView.Create(
-                transform, unit, color, actedColor, ringColor, ringActedColor, facing,
+                transform, unit, _builtScale, color, actedColor, ringColor, ringActedColor, facing,
                 FindFace(unit), _visuals?.FaceMask, _visuals?.FaceFrame, _statusVisuals, statusBadge, FindBodyPrefab(unit), _sharedShield);
 
             // 소환물: 소환자 캐릭터의 소환물 모습(분신 → 그림자). 방금 소환된 것이면 바닥에서 솟아오른다.

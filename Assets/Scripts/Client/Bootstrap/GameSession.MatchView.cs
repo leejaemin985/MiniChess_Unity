@@ -51,7 +51,7 @@ namespace MiniChess.Client.Bootstrap
             screen.ClearPresentation();
 
             _match.Begin(game);
-            screen.Open(coordinates, battle, gameOptions.Camera, _match.ViewTeam);
+            screen.Open(coordinates, battle, gameOptions, _match.ViewTeam);
 
             StateChanged?.Invoke();
         }

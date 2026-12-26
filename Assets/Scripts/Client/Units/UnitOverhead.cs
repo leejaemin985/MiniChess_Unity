@@ -38,12 +38,13 @@ namespace MiniChess.Client.Units
         private Color _ringActedColor;
 
         /// <summary>피해 숫자의 기준 위치. 사망 처리로 코어의 Position 이 없어져도 현재 뷰 위치를 사용한다.</summary>
-        public Vector3 DamageNumberPosition => transform.TransformPoint(Vector3.up * (_overheadHeight + 0.3f));
+        public Vector3 DamageNumberPosition => _decor.TransformPoint(Vector3.up * (_overheadHeight + 0.3f));
 
-        /// <summary>머리 위 얼굴의 중심 높이와 반지름(탭 판정). 얼굴이 없으면 반지름 0.</summary>
+        /// <summary>머리 위 얼굴의 중심 높이와 반지름(월드 단위, 탭 판정). 얼굴이 없으면 반지름 0.</summary>
         public float FaceHeight { get; private set; }
         public float FaceRadius { get; private set; }
 
+        /// <param name="unitScale">표시 묶음 전체의 배율(GameOptions.UnitScale). 아래 값들은 이 배율을 곱하기 전 크기다.</param>
         /// <param name="bodyTop">몸 꼭대기 높이. 얼굴과 HP 바를 그 위에 쌓는다.</param>
         /// <param name="scale">몸 크기 배율(소환물은 작다). 얼굴, HP 바 폭, 실드 막을 같이 줄인다.</param>
         /// <param name="summon">소환물(분신)이면 소환자 얼굴을 옅게 쓴다.</param>
@@ -53,7 +54,7 @@ namespace MiniChess.Client.Units
         /// <param name="statusStyle">상태 배지 모양(UnitsView 인스펙터 값, 공유). null 이면 기본값.</param>
         /// <param name="sharedShield">실드가 있는 동안 몸을 감싸는 공용 막 프리팹. null 이면 막 없이 HP 바로만 실드를 보인다.</param>
         public static UnitOverhead Create(
-            GameObject root, float bodyTop, float scale, bool summon, Color teamColor, Color ringColor, Color ringActedColor,
+            GameObject root, float unitScale, float bodyTop, float scale, bool summon, Color teamColor, Color ringColor, Color ringActedColor,
             Sprite face, Sprite faceMask, Sprite frameShape, StatusVisualCatalog statusVisuals, StatusBadgeStyle statusStyle, SharedShield sharedShield)
         {
             var overhead = root.AddComponent<UnitOverhead>();
@@ -61,6 +62,7 @@ namespace MiniChess.Client.Units
             overhead._ringActedColor = ringActedColor;
             overhead._decor = new GameObject("Decor").transform;
             overhead._decor.SetParent(root.transform, false);
+            overhead._decor.localScale = Vector3.one * unitScale;
             overhead.CreateTeamRing();
             overhead.CreateSharedShield(sharedShield, scale);
             float labelHeight = bodyTop + FaceGap;
@@ -72,8 +74,8 @@ namespace MiniChess.Client.Units
                 badge.transform.localPosition = Vector3.up * (labelHeight + badge.OuterSize * 0.5f);
                 overhead._face = badge;
                 overhead._iconHeight = labelHeight + badge.OuterSize * 0.5f;
-                overhead.FaceHeight = overhead._iconHeight;
-                overhead.FaceRadius = badge.OuterSize * 0.5f;
+                overhead.FaceHeight = overhead._iconHeight * unitScale;
+                overhead.FaceRadius = badge.OuterSize * 0.5f * unitScale;
 
                 // 소환물(분신)은 소환자 얼굴을 옅게 쓴다.
                 if (summon)
