@@ -28,6 +28,7 @@ Unity 에셋은 `Assets/Art/Maps/RuinsMap` 아래에 부위별로 두고, 부위
 | `Prop` | 크리스탈과 그 빛, 깃발, 깃대 |
 | `Obstacle` | 판 위 장애물: 무너진 벽, 덩굴 벽, 덮개돌 벽, 계단 벽, 옛 돌벽과 잔해 |
 | `Backdrop` | 섬 주변 배경: 다리, 계단, 첨탑, 구름다리 |
+| `Foliage` | 턱과 석조물에 얹는 넝쿨 |
 | `Island` | 떠 있는 섬, 풀 |
 
 - 이름: `SM_`(메시), `M_`(재질), `T_`(텍스처), `P_`(프리팹) + 폴더 이름 + 세부 이름. 예: `SM_CaptureZone_Base`, `P_Structure_Pillar`.
@@ -102,3 +103,14 @@ Unity 에셋은 `Assets/Art/Maps/RuinsMap` 아래에 부위별로 두고, 부위
 | `SM_Obstacle_IvyWall` | 높은 기둥과 낮은 기둥 사이를 이은 덩굴 돌벽 | 1.90 × 1.42 × 0.90 | 2,964 |
 | `SM_Obstacle_CappedWall` | 덮개돌 두 개가 얹힌 두꺼운 돌벽 | 1.90 × 1.09 × 0.96 | 2,940 |
 | `SM_Obstacle_SteppedWall` | 한쪽으로 계단처럼 낮아지는 돌벽 | 1.90 × 1.07 × 0.82 | 3,000 |
+
+## 넝쿨
+
+`meshy_part.py` 로 뽑았고 재질은 `M_Obstacle_IvyWall` 을 복사해 양면(`_Cull` 0), 이끼 없음(`_Moss` 0)으로 바꿨다. 잎이 누런 편이라 거의 전부를 맵 잎 색으로 다시 칠한다(`_LeafDetect` 0.3, `_LeafGreen` 0.5, `_LeafRecolor` 0.95). 텍스처는 가져오기 설정에서 512 로 줄인다. 원점은 바닥 가운데.
+
+| 이름 | 모양 | 크기(폭 × 높이 × 깊이, m) | 삼각형 |
+|---|---|---|---|
+| `SM_Foliage_IvyCreeper` | 바닥에 넓게 퍼지는 넝쿨 | 1.83 × 0.46 × 0.65 | 990 |
+| `SM_Foliage_IvyClimber` | 덤불에서 줄기가 위로 타고 오르는 넝쿨 | 1.75 × 1.27 × 0.98 | 996 |
+| `SM_Foliage_IvyHanging` | 아래로 늘어지는 넝쿨 | 0.97 × 1.72 × 0.35 | 970 |
+| `SM_Foliage_IvyGarland` | 가늘고 긴 줄 모양 넝쿨 | 1.88 × 0.41 × 0.23 | 954 |
