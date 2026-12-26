@@ -2,7 +2,7 @@
 //   - 텍스처 3장(색, 노멀, 마스크)을 메시 UV 로 읽는다. 마스크: R = 금, G = 움푹한 곳, B = 매끈함 변화, A = 이끼 얼룩.
 //   - 이끼: 마스크 A 얼룩이 윗면/아랫단(정점 B)/모서리(정점 R) 중 머티리얼이 정한 자리에서 문턱을 넘으면 이끼 색으로 덮는다.
 //   - 칸마다 다르게: 월드 위치가 속한 칸(_CellSize)으로 난수를 만들어 텍스처 위치/90도 회전, 색조, 밝기, 금 유무를 흔든다.
-//     칸 중심이 (X * _CellSize, Y * _CellSize) 라는 보드 좌표 규칙(BoardCoordinates)을 따른다.
+//     맵 씬에서는 타일의 실제 위치와 간격(_BoardGrid, MapSceneSettings 가 넣음)을 쓰고, 없으면 칸 중심을 (X * _CellSize, Y * _CellSize) 로 본다.
 //   - 모서리: 메시의 정점 색을 쓴다(StoneSlabMeshBuilder, StoneMeshKit). R = 모서리 닳음, G = 깨진 자리/갈라진 면, B = 아래쪽 때, A = 조각 밝기.
 //   - 칸별 색: 보드 칸 색 텍스처(BoardCellTints, 칸 좌표로 읽음)의 지형 색조(시작 위치, 점령 칸, 벽)를 곱하고 장판 덧칠(a = 세기)을 섞는다.
 //     렌더러마다 MaterialPropertyBlock 을 걸지 않아 SRP Batcher 로 묶인다. _BaseColor / _OverlayColor 는 머티리얼 전체 값.
@@ -112,6 +112,15 @@ Shader "MiniChess/StoneSurface"
             // 칸별 색(BoardCellTints 가 전역으로 넣음). W × 2H: 아래 절반 = 지형 색조, 위 절반 = 덧칠. _BoardCellCount = (W, H), 0 이면 보드 없음.
             TEXTURE2D(_BoardCellData);
             float4 _BoardCellCount;
+            // 타일 격자(MapSceneSettings 가 전역으로 넣음): 첫 칸 x, 첫 칸 z, 칸 간격. 간격 0 이면 없음.
+            float4 _BoardGrid;
+
+            float2 BoardCell(float2 positionXZ)
+            {
+                return _BoardGrid.z > 0.0
+                    ? floor((positionXZ - _BoardGrid.xy) / _BoardGrid.z + 0.5)
+                    : floor(positionXZ / _CellSize + 0.5);
+            }
 
             void BoardCellColors(float2 cell, out half3 terrain, out half4 overlay)
             {
@@ -192,7 +201,7 @@ Shader "MiniChess/StoneSurface"
                 UNITY_SETUP_INSTANCE_ID(input);
 
                 // 칸마다 다른 난수: x = 회전, y = 색조, z = 밝기, w = 금 유무. 텍스처 위치는 두 번째 난수(hash2)로 정한다.
-                float2 cell = floor(input.positionWS.xz / _CellSize + 0.5);
+                float2 cell = BoardCell(input.positionWS.xz);
                 float4 hash = CellHash(cell);
                 float4 hash2 = CellHash(cell + 17.0);
                 float rotation = floor(hash.x * 4.0);

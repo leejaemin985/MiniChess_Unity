@@ -12,7 +12,7 @@ namespace MiniChess.Client.Board
     /// 맵 씬을 불러와 경기에 쓸 판 정보를 꺼낸다(GameSession 에서 맵 준비를 떼어 낸 것).
     ///   1. Load: 맵 씬을 지금 씬 위에 덧붙여(Additive) 불러오고, 그 씬의 MapSceneSettings 를 찾는다. 이미 불러온 맵이 있으면 먼저 내린다.
     ///      맵 씬을 활성 씬으로 해 그 맵의 하늘/주변광을 쓴다(햇빛/볼륨/배경 안개도 맵 씬에 있다). 불러오는 쪽 씬은 환경 설정을 갖지 않는다.
-    ///   2. Prepare: 코어 보드와 맵 씬이 맞는지 검사하고(MapSceneSettings.Validate), 맵의 칸 크기로 좌표 변환(BoardCoordinates)을 만든다.
+    ///   2. Prepare: 코어 보드와 맵 씬이 맞는지 검사하고(MapSceneSettings.Validate), 맵에 놓인 타일을 읽는 좌표 변환(BoardCoordinates)을 만든다.
     /// 맵 씬은 Build Settings 의 씬 목록에 들어 있어야 불러올 수 있다.
     /// 규칙/판정은 코어가 하므로, 검사에 실패한 맵으로는 경기를 시작하지 않는다(보이는 판과 판정이 어긋나므로).
     /// </summary>
@@ -73,7 +73,7 @@ namespace MiniChess.Client.Board
         }
 
         /// <summary>
-        /// 불러온 맵이 코어 보드와 맞는지 검사하고, 맞으면 맵의 칸 크기로 좌표 변환을 만든다.
+        /// 불러온 맵이 코어 보드와 맞는지 검사하고, 맞으면 맵의 타일을 읽는 좌표 변환을 만든다.
         /// 맞지 않으면 어긋난 점을 로그로 남기고 false.
         /// </summary>
         public bool TryPrepare(CoreBoard board, out BoardCoordinates coordinates)
@@ -87,18 +87,13 @@ namespace MiniChess.Client.Board
 
             List<string> issues = Current.Validate(board);
 
-            // 좌표 변환(BoardCoordinates)은 칸 (0, 0) 이 월드 원점이라고 본다 → 맵 루트가 원점에 회전/크기 없이 있어야 한다.
-            Transform root = Current.transform;
-            if (root.position != Vector3.zero || root.rotation != Quaternion.identity || root.lossyScale != Vector3.one)
-                issues.Add($"맵 루트 '{root.name}' 가 원점에 회전/크기 없이 있어야 함(위치 {root.position}, 회전 {root.eulerAngles}, 크기 {root.lossyScale})");
-
             if (issues.Count > 0)
             {
                 Debug.LogError($"[MapLoader] 맵 '{Current.MapId}' 이 코어 보드와 맞지 않음:\n- " + string.Join("\n- ", issues), Current);
                 return false;
             }
 
-            coordinates = new BoardCoordinates(board.Width, board.Height, Current.CellSize);
+            coordinates = Current.CreateCoordinates();
             return true;
         }
 
