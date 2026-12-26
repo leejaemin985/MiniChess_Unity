@@ -184,7 +184,7 @@ MonoBehaviour:
   fieldEffects: {fileID: 0}
   skillEffects: {fileID: 0}
   gameOptions: {fileID: 0}
-  mapScene: 
+  mapScene: RuinsMap_Redesign
   mapLoader: {fileID: 0}
   boardView: {fileID: 0}
   fieldEffectsView: {fileID: 0}

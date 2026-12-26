@@ -140,11 +140,11 @@ namespace MiniChess.Client.Tests
         [Fact]
         public void UnreachableCell_ReportsWhy_AndDeselects()
         {
-            var far = new Position(0, 4);
-            MoveFailReason reason = _game.GetMovePreview(_p1[0], far).FailReason;
+            var far = new Position(2, 3); // 재봉사 앞의 벽 (2,2) 너머
+            MoveFailReason reason = _game.GetMovePreview(_p1[2], far).FailReason;
             Assert.NotEqual(MoveFailReason.None, reason);
 
-            _selection.OnCellClicked(WarriorCell);
+            _selection.OnCellClicked(SeamstressCell);
             _selection.OnCellClicked(far);
 
             Assert.Equal(FailReasonText.Describe(reason), Assert.Single(_host.Failures));
