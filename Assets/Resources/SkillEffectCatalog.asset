@@ -253,7 +253,7 @@ MonoBehaviour:
     handCastEffect: {fileID: 0}
   - skillId: SCULPTOR_CORRECTION
     prefab: {fileID: 0}
-    castEffect: {fileID: 0}
+    castEffect: {fileID: 5720093845202715559, guid: a3f4252117bf3d8499e3738c4e683c57, type: 3}
     castOnMotionStart: 0
     hitEffect: {fileID: 0}
     projectileEffect: {fileID: 0}
