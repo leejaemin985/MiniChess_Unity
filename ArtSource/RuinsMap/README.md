@@ -61,6 +61,7 @@ Unity 에셋은 `Assets/Art/Maps/RuinsMap` 아래에 부위별로 두고, 부위
 - 레퍼런스의 판석은 흙이 아니라 같은 계열의 돌 바닥 위에 얇게 얹혀 있다. 이끼는 네 판석이 만나는 자리 위주로 조금만 낀다.
 - 텍스처: `gen_joint_tex.py` → `T_RuinsJoint_Albedo`(1024px = 4m = 4칸, uv = 월드 xz / 4). 재질 `M_RuinsFloorBed`(URP Lit).
 - 메시: `Assets/Art/Maps/RuinsMap/Floor/Meshes/SM_RuinsMap_FloorBed.asset`(Unity 에디터에서 한 번 만든 것). 높이 -0.017 ~ -0.005 로 판석 윗면(약 +0.02)보다 3cm 쯤 낮다. 판석 y 가 0.013 보다 낮으면 앞쪽이 잠긴다. 판 바깥으로 14cm 나와 섬과의 틈을 막고, 판석 밑은 -0.13 평면 하나. 정점은 월드 좌표라 `Board/Floor Bed` 는 위치 0, 크기 1 이다.
+- 섬 외벽 밑: `SM_RuinsMap_WallBed.asset`(같은 재질, uv = 월드 xz / 4, Unity 에디터에서 만든 것). 석대가 없는 앞면, 오른쪽 앞, 왼쪽 홈에 붙인 외벽(`Outer/Cliffs/Island Walls`)과 가장자리 턱 사이의 틈을 막는다. 높이 -0.035(왼쪽 홈 -0.05)이고, 외벽 윗면(메시 높이의 0.845)은 -0.01 에 맞췄다. 바닥은 외벽 가운데 줄까지만 깔아 외벽 윗면을 덮지 않는다.
 - 판석 간격: 씬의 `Cell (x, y)/Slab` 가로세로 크기를 1.012 배로 두어 틈을 약 3.5cm 에서 2.3cm 로 좁혔다(FBX 는 그대로).
 - 판석 윗모서리: `kitlib.py` 의 `SLAB_EDGE`(3cm). 넓게 둥글리면 그늘진 곡면까지 틈으로 보인다(6cm 일 때 화면의 틈이 칸의 5%, 3cm 에서 4%, 레퍼런스 3.5%). 위에서 본 귀퉁이 반지름은 `SLAB_BEVEL`(6cm).
 
