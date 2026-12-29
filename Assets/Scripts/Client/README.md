@@ -131,7 +131,7 @@
 
 ### 새 캐릭터의 화면
 1. 모델 `Art/Characters/{이름}/Model/{이름}.fbx` → 메뉴 `MiniChess/Build Character Body Prefabs`(몸체 프리팹)
-   - 머리카락이나 옷자락을 흔들려면 모델에 뼈 줄기를 심는다. 이름은 `Hair_{줄기}_{번호}`, `Cloak_{줄기}_{번호}`(1번부터, 끝은 `_End`), 부모는 머리카락은 머리, 허리 망토는 골반, 어깨 망토는 어깨(쇄골), 소매(`Cloak_S…`)는 팔이다. 메뉴가 찾아 `SpringBones` 를 붙이고, 세기는 몸체 프리팹에서 조정한다(다시 만들어도 이어받는다).
+   - 머리카락이나 옷자락을 흔들려면 모델에 뼈 줄기를 심는다. 이름은 `Hair_{줄기}_{번호}`, `Cloak_{줄기}_{번호}`(1번부터, 끝은 `_End`), 부모는 머리카락은 머리, 허리 망토는 골반, 어깨 망토는 어깨(쇄골), 목도리는 윗가슴, 소매(`Cloak_S…`)는 팔이다. 메뉴가 찾아 `SpringBones` 를 붙이고, 세기는 몸체 프리팹에서 조정한다(다시 만들어도 이어받는다).
 2. 메뉴 `MiniChess/Create Missing Character Visuals` → `CharacterVisual` 에셋에 일러스트, 얼굴 영역, 무기, 기본 공격 이펙트를 채운다
 3. 애니메이션: `AC_Unit` 의 오버라이드 컨트롤러(`AOC_{이름}`). 맞는 순간이 있는 클립에는 Hit 이벤트를 둔다
 4. 스킬: `SkillEffectCatalog` 과 `SkillDescriptionCatalog` 에 스킬 Id 로 등록
