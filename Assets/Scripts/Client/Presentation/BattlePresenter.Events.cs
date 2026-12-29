@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using MiniChess.Client.Units;
 using MiniChess.Client.Visuals;
 using MiniChess.Client.Visuals.Effects;
 using MiniChess.Core.Combat;
@@ -78,7 +79,7 @@ namespace MiniChess.Client.Presentation
                     // 연속 베기: PlayActionStart 가 대상을 지나는 시점에 이미 띄웠다.
                     break;
                 case UnitDamagedEvent damaged:
-                    _damageNumbers.Play(damaged);
+                    PlayDamageImpact(damaged);
                     if (damaged.Type == DamageType.Redirected)
                         PlayGuardReaction(damaged, ActionEvents.FindGuardedDamage(events, index));
                     break;
@@ -96,6 +97,33 @@ namespace MiniChess.Client.Presentation
                     _skillEffects.PlayStrike(landed.Strike.SourceId, landed.Strike.SkillId, landed.Strike.Cells);
                     break;
             }
+        }
+
+        /// <summary>
+        /// 피해 숫자를 띄우고, 직접 맞은 피해면 맞은 유닛의 피격 반응(반동, 섬광)을 재생한다. 일반 공격은 타격 시점, 연속 베기는 각 대상을 지나는 시점에 한 번만 부른다.
+        /// 지속 피해, 표식 추가 피해, 피로도는 숫자만 띄운다.
+        /// </summary>
+        private void PlayDamageImpact(UnitDamagedEvent damaged)
+        {
+            _damageNumbers.Play(damaged);
+            if (damaged.AppliedAmount <= 0 && damaged.ShieldAbsorbed <= 0)
+                return;
+
+            if (damaged.Type == DamageType.Fatigue || damaged.Type == DamageType.DoT ||
+                damaged.Type == DamageType.MarkBonus || !_units.TryGetView(damaged.TargetId, out UnitView target))
+                return;
+
+            Vector3 direction = Vector3.zero;
+            if (damaged.Type == DamageType.Direct && damaged.SourceId is int id && _units.TryGetView(id, out UnitView source))
+            {
+                direction = target.transform.position - source.transform.position;
+                direction.y = 0f;
+                // 연속 베기처럼 두 유닛이 같은 자리에 있으면 시전자의 진행 방향을 쓴다.
+                if (direction.sqrMagnitude < 0.001f)
+                    direction = source.Forward;
+            }
+
+            target.PlayImpact(direction, damaged.AppliedAmount == 0);
         }
 
         /// <summary>

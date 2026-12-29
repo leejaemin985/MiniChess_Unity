@@ -209,7 +209,7 @@ namespace MiniChess.Client.Presentation
         {
             yield return new WaitForSeconds(delay);
             if (_damageNumbers != null)
-                _damageNumbers.Play(damaged);
+                PlayDamageImpact(damaged);
         }
 
         /// <summary>
