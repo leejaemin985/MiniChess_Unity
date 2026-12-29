@@ -33,6 +33,6 @@ namespace MiniChess.Client.Tests.Support
 
         public void ReportFailure(string message) => Failures.Add(message);
 
-        public bool TryPlaceUnits(Team team, IReadOnlyList<UnitPlacement> placements) => _match.TryPlaceUnits(team, placements);
+        public bool TryPlaceUnits(Team team, IReadOnlyList<UnitPlacement> placements, string spellId = null) => _match.TryPlaceUnits(team, placements, spellId);
     }
 }

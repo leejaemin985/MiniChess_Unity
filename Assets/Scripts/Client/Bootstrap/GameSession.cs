@@ -300,7 +300,8 @@ namespace MiniChess.Client.Bootstrap
         // (결과는 나중에 온다: 실패는 토스트, 성공은 OnMatchUpdated 로 반영).
 
         /// <summary>한 팀의 배치를 확정한다. 두 팀이 모두 확정하면 코어가 Battle 을 시작한다.</summary>
-        public bool TryPlaceUnits(Team team, IReadOnlyList<UnitPlacement> placements) => _match.TryPlaceUnits(team, placements);
+        public bool TryPlaceUnits(Team team, IReadOnlyList<UnitPlacement> placements, string spellId = null) =>
+            _match.TryPlaceUnits(team, placements, spellId);
 
         public bool TryMove(Unit unit, Position destination) => _match.TryMove(unit, destination);
 

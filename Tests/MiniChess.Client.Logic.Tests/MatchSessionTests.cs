@@ -7,6 +7,7 @@ using MiniChess.Client.UI;
 using MiniChess.Core.Actions;
 using MiniChess.Core.Common;
 using MiniChess.Core.Controller;
+using MiniChess.Core.Spells;
 using MiniChess.Core.State;
 using MiniChess.Core.Turns;
 using MiniChess.Protocol;
@@ -141,6 +142,30 @@ namespace MiniChess.Client.Tests
             match.ApplyView(_updated.Last());
             Assert.True(match.TrySubmitBotAction(BotAction.EndTurn(Team.Player2)));
             Assert.Equal(Team.Player1, match.Authority.State.CurrentTeam);
+        }
+
+        [Fact]
+        public void BotSpell_IsPlacedAndCastThroughTheSameCommands()
+        {
+            _player1 = PlayerControl.Bot;
+            _player2 = PlayerControl.Bot;
+            MatchSession match = StartLocal(new LocalMatchSettings { Player1IsBot = true, Player2IsBot = true });
+            foreach (Team team in new[] { match.Authority.State.Rules.Match.FirstTeam, TurnSystem.GetOpponent(match.Authority.State.Rules.Match.FirstTeam) })
+            {
+                Assert.True(match.TryPlaceUnits(team, RandomPlacement(match.Authority, team), SpellIds.Phalanx));
+                match.ApplyView(_updated.Last());
+                Assert.Equal(SpellIds.Phalanx, match.Authority.State.GetPlayer(team).SpellId);
+            }
+
+            Team caster = match.Authority.State.CurrentTeam;
+            while (match.Authority.GetSpell(caster).Usable == SpellFailReason.SpellLocked || match.Authority.State.CurrentTeam != caster)
+            {
+                Assert.True(match.TrySubmitBotAction(BotAction.EndTurn(match.Authority.State.CurrentTeam)));
+                match.ApplyView(_updated.Last());
+            }
+
+            Assert.True(match.TrySubmitBotAction(BotAction.CastSpell(caster, SpellIds.Phalanx, new Position[0])));
+            Assert.Equal(SpellFailReason.SpellOnCooldown, match.Authority.GetSpell(caster).Usable);
         }
 
         [Fact]

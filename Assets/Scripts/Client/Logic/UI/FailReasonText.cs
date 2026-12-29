@@ -31,6 +31,7 @@ namespace MiniChess.Client.UI
                 case AttackMessage _ when Enum.TryParse(reason, out AttackFailReason attack): return Describe(attack);
                 case AttackObstacleMessage _ when Enum.TryParse(reason, out AttackFailReason attack): return Describe(attack);
                 case UseSkillMessage _ when Enum.TryParse(reason, out SkillFailReason skill): return Describe(skill);
+                case CastSpellMessage _ when Enum.TryParse(reason, out SpellFailReason spell): return Describe(spell);
                 case EndTurnMessage _ when Enum.TryParse(reason, out EndTurnFailReason endTurn): return Describe(endTurn);
                 default: return reason;
             }
@@ -104,6 +105,22 @@ namespace MiniChess.Client.UI
             }
         }
 
+        public static string Describe(SpellFailReason reason)
+        {
+            switch (reason)
+            {
+                case SpellFailReason.NotBattlePhase: return "Not in battle";
+                case SpellFailReason.NotYourTurn: return "Not your turn";
+                case SpellFailReason.NoSpell: return "No spell chosen";
+                case SpellFailReason.SpellLocked: return "Spell is not unlocked yet";
+                case SpellFailReason.SpellOnCooldown: return "Spell is on cooldown";
+                case SpellFailReason.NotEnoughAp: return "Not enough AP";
+                case SpellFailReason.InvalidTarget: return "No valid target";
+                case SpellFailReason.InvalidRequest: return InvalidRequestText;
+                default: return reason.ToString();
+            }
+        }
+
         public static string Describe(PlaceFailReason reason)
         {
             switch (reason)
@@ -116,6 +133,7 @@ namespace MiniChess.Client.UI
                 case PlaceFailReason.DuplicateCharacter: return "같은 캐릭터는 한 번만 배치할 수 있습니다";
                 case PlaceFailReason.NotSpawnCell: return "자기 영역(시작 칸)에만 배치할 수 있습니다";
                 case PlaceFailReason.DuplicatePosition: return "한 칸에 하나만 배치할 수 있습니다";
+                case PlaceFailReason.UnknownSpell: return "알 수 없는 스펠";
                 case PlaceFailReason.InvalidRequest: return InvalidRequestText;
                 default: return reason.ToString();
             }

@@ -14,12 +14,13 @@ namespace MiniChess.Client.Bootstrap
     // 명령: 사람 입력과 봇 행동을 명령 메시지로 만들어 지금 경기 방식의 진행 쪽으로 보낸다(요청 팀과 턴 번호를 채운다).
     public sealed partial class MatchSession
     {
-        /// <summary>한 팀의 배치를 확정한다. 두 팀이 모두 확정하면 코어가 Battle 을 시작한다.</summary>
-        public bool TryPlaceUnits(Team team, IReadOnlyList<UnitPlacement> placements)
+        /// <summary>한 팀의 배치와 스펠(null 이면 스펠 없이)을 확정한다. 두 팀이 모두 확정하면 코어가 Battle 을 시작한다.</summary>
+        public bool TryPlaceUnits(Team team, IReadOnlyList<UnitPlacement> placements, string spellId = null)
         {
             return Submit(team, new PlaceUnitsMessage
             {
                 Placements = placements.Select(p => new PlacementEntry { CharacterId = p.CharacterId, Position = p.Position }).ToList(),
+                SpellId = spellId,
             });
         }
 
@@ -66,6 +67,8 @@ namespace MiniChess.Client.Bootstrap
                     {
                         UnitId = action.UnitId, SkillId = action.SkillId, Targets = action.Targets.ToList(), Rotation = action.Rotation,
                     });
+                case BotActionKind.CastSpell:
+                    return Submit(action.Team, new CastSpellMessage { Targets = action.Targets.ToList() });
                 case BotActionKind.EndTurn:
                     return Submit(action.Team, new EndTurnMessage());
                 default:

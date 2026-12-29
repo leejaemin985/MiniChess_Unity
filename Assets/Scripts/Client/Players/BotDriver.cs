@@ -4,7 +4,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using MiniChess.Bot;
 using MiniChess.Client.Bootstrap;
-using MiniChess.Core.Actions;
 using MiniChess.Core.Common;
 using MiniChess.Core.Controller;
 using MiniChess.Core.State;
@@ -101,8 +100,8 @@ namespace MiniChess.Client.Players
 
             if (game == _game)
             {
-                IReadOnlyList<UnitPlacement> placements = GetBot(team).DecidePlacement(game, team);
-                if (!_session.TryPlaceUnits(team, placements))
+                BotPlayer bot = GetBot(team);
+                if (!_session.TryPlaceUnits(team, bot.DecidePlacement(game, team), bot.DecideSpell(game, team)))
                     Debug.LogError($"[BotDriver] {team} 봇 배치가 거부됨");
             }
 

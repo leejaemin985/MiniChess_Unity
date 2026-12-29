@@ -27,6 +27,6 @@ namespace MiniChess.Client.Interaction
         /// <summary>배치 안내(예: 시작 칸이 아님)를 띄운다.</summary>
         void ReportFailure(string message);
 
-        bool TryPlaceUnits(Team team, IReadOnlyList<UnitPlacement> placements);
+        bool TryPlaceUnits(Team team, IReadOnlyList<UnitPlacement> placements, string spellId = null);
     }
 }
