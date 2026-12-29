@@ -143,6 +143,9 @@ namespace MiniChess.Client.Units
             _shield.transform.localScale = Vector3.one * scale;
         }
 
+        /// <summary>조준 중인 스킬에 맞으면 줄어들 HP 를 HP 바에 표시한다(0 이면 지움).</summary>
+        public void PreviewDamage(int amount) => _hpBar.PreviewDamage(amount);
+
         private void SetRingColor(Color color)
         {
             if (_ring == null)

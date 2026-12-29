@@ -217,7 +217,7 @@ namespace MiniChess.Client.Bootstrap
         private void Start()
         {
             // 둘 다 보드 하이라이트를 쓰므로, 상태 변경 시 선택(지우기) → 배치(다시 그리기) 순으로 처리되도록 이 순서로 초기화한다.
-            selection.Initialize(this, screen.BoardInput, screen.BoardView);
+            selection.Initialize(this, screen.BoardInput, screen.BoardView, screen.UnitsView);
             placement.Initialize(this, screen.BoardInput, screen.BoardView);
             placementPreview.Initialize(
                 placement.Model, () => Coordinates, screen.UnitsView.GetTeamColor, id => Game?.State.Characters.Find(id)?.Name ?? id,

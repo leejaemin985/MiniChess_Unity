@@ -271,6 +271,28 @@ namespace MiniChess.Client.Units
             return _views.TryGetValue(unitId, out view) && view != null;
         }
 
+        /// <summary>
+        /// 조준 중인 스킬에 맞을 유닛의 HP 바에 줄어들 HP 를 표시하고, 나머지 유닛의 표시는 지운다.
+        /// 실드나 상태가 있으면 실제 피해가 달라질 수 있어 표시하지 않는다.
+        /// </summary>
+        public void PreviewDamage(IReadOnlyList<Unit> targets, int amount)
+        {
+            foreach (UnitView view in _views.Values)
+            {
+                if (view != null)
+                    view.PreviewDamage(0);
+            }
+
+            if (amount <= 0)
+                return;
+
+            foreach (Unit target in targets)
+            {
+                if (target.Statuses.Count == 0 && target.Stats.Shield == 0 && TryGetView(target.Id, out UnitView view))
+                    view.PreviewDamage(amount);
+            }
+        }
+
         public void Clear()
         {
             StopAllCoroutines();

@@ -4,6 +4,7 @@ namespace MiniChess.Client.Common
 {
     /// <summary>
     /// 유닛 머리 위의 작은 HP 바(월드 공간, 항상 카메라를 바라봄). 어두운 바탕 위에 HP 비율만큼 초록, 보호막이 있으면 그 양만큼 하늘색을 왼쪽부터 덮는다(비율 기준은 최대 HP).
+    /// 조준 중에는 맞으면 줄어들 만큼을 노란색으로 보인다(PreviewDamage).
     /// 정확한 숫자와 이름은 하단 유닛 카드에서 본다.
     /// </summary>
     public class UnitHpBar : MonoBehaviour
@@ -11,11 +12,15 @@ namespace MiniChess.Client.Common
         private static readonly Color BackColor = new Color(0.06f, 0.06f, 0.08f, 0.85f);
         private static readonly Color HpColor = new Color(0.4f, 0.8f, 0.5f);
         private static readonly Color ShieldColor = new Color(0.5f, 0.83f, 1f);
+        private static readonly Color ForecastColor = new Color(1f, 0.86f, 0.42f);
         private static Sprite _white;
 
         private SpriteRenderer _back;
         private SpriteRenderer _hp;
         private SpriteRenderer _shield;
+        private SpriteRenderer _forecast;
+        private int _currentHp;
+        private int _maxHp;
         private float _width;
         private float _height;
 
@@ -42,11 +47,34 @@ namespace MiniChess.Client.Common
 
         public void Set(int hp, int maxHp, int shield)
         {
+            _currentHp = hp;
+            _maxHp = maxHp;
+            PreviewDamage(0);
             // 테두리 두께만큼 안쪽에 채운다.
             float border = _height * 0.2f;
             float inner = _width - border * 2f;
             SetFill(_hp, inner, max: maxHp, value: hp);
             SetFill(_shield, inner, max: maxHp, value: shield);
+        }
+
+        /// <summary>확정 전 줄어들 HP 만큼을 현재 HP 의 오른쪽 끝에 표시한다. 0 이면 지운다. 실제 HP 표시는 그대로다.</summary>
+        public void PreviewDamage(int amount)
+        {
+            if (amount <= 0 || _currentHp <= 0 || _maxHp <= 0)
+            {
+                if (_forecast != null)
+                    _forecast.enabled = false;
+                return;
+            }
+
+            if (_forecast == null)
+                _forecast = CreatePart("Forecast", ForecastColor, _hp.sortingOrder + 2);
+
+            float inner = _width - _height * 0.4f;
+            float length = inner * Mathf.Min(_currentHp, amount) / _maxHp;
+            _forecast.enabled = true;
+            _forecast.transform.localScale = new Vector3(length, _height * 0.6f, 1f);
+            _forecast.transform.localPosition = new Vector3(inner * ((float)_currentHp / _maxHp - 0.5f) - length * 0.5f, 0f, -0.002f);
         }
 
         private void SetFill(SpriteRenderer fill, float inner, int max, int value)

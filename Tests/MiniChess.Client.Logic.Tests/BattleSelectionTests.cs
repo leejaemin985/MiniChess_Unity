@@ -8,6 +8,7 @@ using MiniChess.Core.Common;
 using MiniChess.Core.Controller;
 using MiniChess.Core.Presets;
 using MiniChess.Core.Skills.Areas;
+using MiniChess.Core.Skills.Effects;
 using MiniChess.Core.State;
 using Xunit;
 
@@ -226,6 +227,32 @@ namespace MiniChess.Client.Tests
 
             Assert.Null(_selection.PendingSkillId);
             Assert.Equal(_p1[3], _selection.Selected.Id);
+        }
+
+        [Fact]
+        public void SlashPreview_RecountsTargetsOnRotation_AndClearsWhenTappingElsewhere()
+        {
+            _selection.OnCellClicked(ScytheCell);
+            _selection.OnCellClicked(new Position(3, 4));
+            _selection.ConfirmCandidate();
+            _selection.OnStateChanged();
+            Assert.Equal(new Position(3, 4), _selection.Selected.Position);
+
+            _selection.BeginSkill(ScythePiece.SlashId);
+            _selection.OnCellClicked(new Position(2, 5));
+            var damage = Assert.IsType<DamageEffect>(_game.State.Skills.Find(ScythePiece.SlashId).Effects[0]);
+            Assert.Equal(3, _selection.PreviewEnemyCount);
+            Assert.Equal(3, Marked(CellHighlight.SkillHit).Count);
+            Assert.Equal(damage.Amount, _selection.PreviewDamagePerEnemy);
+
+            _selection.RotateCandidate();
+            Assert.Equal(1, _selection.PreviewEnemyCount);
+            Assert.Single(Marked(CellHighlight.SkillHit));
+
+            _selection.OnCellClicked(new Position(0, 0)); // 다른 칸을 누르면 조준이 끝나고 예고도 지워진다
+            Assert.Null(_selection.PendingSkillId);
+            Assert.Empty(_selection.PreviewEnemies);
+            Assert.Equal(0, _selection.PreviewDamagePerEnemy);
         }
 
         [Fact]

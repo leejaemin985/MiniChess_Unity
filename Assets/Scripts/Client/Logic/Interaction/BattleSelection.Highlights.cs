@@ -1,8 +1,12 @@
 using System.Collections.Generic;
 using System.Linq;
 using MiniChess.Client.Board;
+using MiniChess.Core.Combat;
 using MiniChess.Core.Common;
 using MiniChess.Core.Controller;
+using MiniChess.Core.Skills;
+using MiniChess.Core.Skills.Effects;
+using MiniChess.Core.Skills.Targeting;
 using MiniChess.Core.State;
 
 namespace MiniChess.Client.Interaction
@@ -17,6 +21,9 @@ namespace MiniChess.Client.Interaction
 
         private void Redraw()
         {
+            _previewEnemies.Clear();
+            PreviewObstacleCount = 0;
+            PreviewDamagePerEnemy = 0;
             BuildHighlights();
             PreviewChanged?.Invoke();
         }
@@ -89,28 +96,71 @@ namespace MiniChess.Client.Interaction
                 // 시전자가 옮겨 갈 칸(연속 베기의 착지 칸, 수리검의 물러날 칸)은 대상 칸과 구분해 이동 칸 색으로 보인다.
                 List<Position> landings = Game.GetSkillLandingCells(_selected.Id, _skill.Id, _skill.Chosen);
                 foreach (Position target in _skill.Candidates)
-                    Mark(target, landings.Contains(target) ? CellHighlight.Move : CellHighlight.SkillTarget);
+                    Mark(target, landings.Contains(target) ? CellHighlight.Landing : CellHighlight.SkillTarget);
             }
 
-            if (_skill.IsSelfOnly)
+            // 피해 범위의 기준은 첫 지정 칸이다. 후속 지정은 착지나 밀기 방향일 수 있다.
+            Position? areaTarget = complete ? _skill.CommandTargets(_selected)[0] : _hoveredCell();
+            if (areaTarget.HasValue && (complete || _skill.Candidates.Contains(areaTarget.Value)))
             {
-                foreach (Position cell in _skill.SelfArea(Game, _selected))
+                var area = Game.GetSkillArea(_selected.Id, _skill.Id, areaTarget.Value, _skill.Rotation);
+                foreach (Position cell in area)
                     Mark(cell, CellHighlight.SkillArea);
-            }
-            else
-            {
-                Position? areaTarget = complete ? _skill.LastChosen : _hoveredCell();
-                if (areaTarget.HasValue && (complete || _skill.Candidates.Contains(areaTarget.Value)))
-                {
-                    foreach (Position cell in Game.GetSkillArea(_selected.Id, _skill.Id, areaTarget.Value, _skill.Rotation))
-                        Mark(cell, CellHighlight.SkillArea);
-                }
+                if (complete)
+                    PreviewDamage(area);
             }
 
             foreach (Position chosen in _skill.Chosen)
                 Mark(chosen, CellHighlight.SkillChosen);
 
+            if (complete && _skill.Chosen.Count > 1)
+            {
+                Position[] prior = _skill.Chosen.Take(_skill.Chosen.Count - 1).ToArray();
+                Position last = _skill.LastChosen.Value;
+                if (Game.GetSkillLandingCells(_selected.Id, _skill.Id, prior).Contains(last))
+                    Mark(last, CellHighlight.Candidate);
+            }
             MarkPushPreview(complete);
+        }
+
+        private readonly List<Unit> _previewEnemies = new List<Unit>();
+        public IReadOnlyList<Unit> PreviewEnemies => _previewEnemies;
+        public int PreviewEnemyCount => _previewEnemies.Count;
+        public int PreviewObstacleCount { get; private set; }
+
+        /// <summary>스킬의 기본 피해. 실드, 호위, 표식 보너스 등은 실제 판정 때 적용된다.</summary>
+        public int PreviewDamagePerEnemy { get; private set; }
+
+        private void PreviewDamage(IReadOnlyList<Position> area)
+        {
+            var definition = State.Skills.Find(_skill.Id);
+            if (definition.Effects.Count == 0)
+                return;
+
+            IReadOnlyList<Position> cells;
+            switch (definition.Effects[0])
+            {
+                case ChainStrikeEffect chain:
+                    cells = ChainStrikeTargeting.GetTargetCells(_skill.Chosen);
+                    PreviewDamagePerEnemy = (cells.Count == 1 ? chain.SingleDamage : chain.MultiDamage) ?? 0;
+                    break;
+                case DamageEffect damage when damage.Filter == TargetFilter.Enemy:
+                    cells = area;
+                    PreviewDamagePerEnemy = damage.Amount ?? 0;
+                    break;
+                default:
+                    return;
+            }
+            _previewEnemies.AddRange(TargetFilter.Enemy.GetUnits(State.Board, cells, _selected));
+            foreach (Unit enemy in _previewEnemies)
+                Mark(enemy.Position.Value, CellHighlight.SkillHit);
+            foreach (Position cell in cells.Distinct())
+            {
+                if (ObstacleDamage.Find(State, cell) == null)
+                    continue;
+                PreviewObstacleCount++;
+                Mark(cell, CellHighlight.SkillHit);
+            }
         }
 
         /// <summary>

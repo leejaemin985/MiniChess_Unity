@@ -156,6 +156,9 @@ namespace MiniChess.Client.Units
 
         public void ShowActionIcon(Sprite icon, float duration) => _overhead.ShowActionIcon(icon, duration);
 
+        /// <summary>조준 중인 스킬에 맞으면 줄어들 HP 를 HP 바에 표시한다(0 이면 지움).</summary>
+        public void PreviewDamage(int amount) => _overhead.PreviewDamage(amount);
+
         /// <summary>몸체가 쥔 무기의 궤적(WeaponTrail)을 seconds 초 동안 끄고 남은 궤적을 지운다(돌진 등 몸 전체가 빠르게 움직일 때).</summary>
         public void SuppressWeaponTrails(float seconds)
         {
