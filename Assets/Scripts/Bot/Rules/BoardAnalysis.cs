@@ -122,8 +122,14 @@ namespace MiniChess.Bot.Rules
         public static bool IsInstalled(Unit unit) => unit.IsInstalled;
         public static bool IsStunned(Unit unit) => unit.FindStatus(StatusLibrary.StunnedId) != null;
 
-        /// <summary>이번 턴에 아직 쓰지 않은 기본 공격이나 스킬이 남아 있는지.</summary>
-        public static bool CanStillFight(Unit unit) => unit.HasCombatActionLeft;
+        /// <summary>이번 턴에 아직 쓰지 않은 기본 공격이나 스킬이 남아 있는지. 기절이면 쓸 수 없다.</summary>
+        public static bool CanStillFight(Unit unit) => unit.HasCombatActionLeft && !IsStunned(unit);
+
+        /// <summary>상태가 지켜 주는 체력 하한(불굴). 없으면 0.</summary>
+        public static int MinHp(Unit unit) => SkillEstimates.FindBehavior<EndureBehavior>(unit, StatusLibrary.EndureId)?.MinHp ?? 0;
+
+        /// <summary>대상이 직접 피해 한 대마다 더 받는 피해(집중 표식). 없으면 0.</summary>
+        public static int FocusBonus(Unit target) => SkillEstimates.FindBehavior<FocusMarkBehavior>(target, StatusLibrary.FocusMarkId)?.BonusDamage ?? 0;
 
         /// <summary>used 를 쓴 뒤에도 이번 턴에 기본 공격이나 다른 스킬이 남는지(행동 종료 스킬이면 false).</summary>
         public static bool CanFightAfter(Unit unit, SkillDefinition used)
@@ -267,17 +273,28 @@ namespace MiniChess.Bot.Rules
         #region Damage
 
         /// <summary>
-        /// target 에게 amount 피해를 주는 가치. 호위(직접 피해 대신 받기), 저주 표식 추가 피해, 보호막, 처치를 반영한다.
-        /// 아군이 맞으면 음수. dealtBefore 는 같은 턴에 이 대상에게 먼저 줄 피해로, 그 뒤에 더하는 몫의 가치만 센다(처치 보너스는 한 번).
+        /// target 에게 amount 피해를 주는 가치. 호위(직접 피해 대신 받기), 저주 표식과 집중 표식 추가 피해, 불굴, 보호막, 처치를 반영한다.
+        /// 아군이 맞으면 음수. dealtBefore 는 같은 턴에 이 대상에게 먼저 줄 피해(집중 표식 추가 피해 포함)로, 그 뒤에 더하는 몫의 가치만 센다(처치 보너스는 한 번).
         /// </summary>
         public double DamageValue(Unit attacker, Unit target, double amount, DamageType type, double dealtBefore)
         {
+            if (amount <= 0)
+                return 0;
+
+            if (type == DamageType.Direct)
+                amount += FocusBonus(target);
             return dealtBefore <= 0
-                ? DamageValue(attacker, target, amount, type)
-                : DamageValue(attacker, target, dealtBefore + amount, type) - DamageValue(attacker, target, dealtBefore, type);
+                ? TotalDamageValue(attacker, target, amount, type)
+                : TotalDamageValue(attacker, target, dealtBefore + amount, type) - TotalDamageValue(attacker, target, dealtBefore, type);
         }
 
         public double DamageValue(Unit attacker, Unit target, double amount, DamageType type)
+        {
+            return DamageValue(attacker, target, amount, type, dealtBefore: 0);
+        }
+
+        /// <summary>한 대마다 더해지는 피해(집중 표식)까지 이미 합친 피해량의 가치.</summary>
+        public double TotalDamageValue(Unit attacker, Unit target, double amount, DamageType type)
         {
             if (amount <= 0 || !target.IsOnBoard)
                 return 0;
@@ -293,12 +310,13 @@ namespace MiniChess.Bot.Rules
             }
 
             int shield = target.Stats.Shield;
-            int hp = target.Stats.CurrentHp;
+            int minHp = MinHp(target);
+            int hp = Math.Max(0, target.Stats.CurrentHp - minHp);
             double toShield = Math.Min(shield, amount);
             double toHp = Math.Min(hp, amount - toShield);
 
             double value = toHp + toShield * Weights.ShieldDamageRatio;
-            if (toHp >= hp)
+            if (toHp >= hp && minHp == 0)
                 value += KillValue(target);
 
             if (State.Capture.Tile.HasValue && target.Position == State.Capture.Tile && State.Capture.GetProgress(target.Team) > 0)
@@ -342,6 +360,43 @@ namespace MiniChess.Bot.Rules
             }
 
             return cached;
+        }
+
+        /// <summary>적 하나가 아무것도 하지 못할 때 이 칸의 예상 피해(기절의 가치 계산용).</summary>
+        public double DangerWithout(Position position, Unit enemy) => ComputeDanger(position, enemy.Id);
+
+        /// <summary>내 다음 턴이 시작되기 전까지 모든 유닛이 받는 피로도 피해 합(이번 내 턴 종료 + 상대 턴 종료, 상대 차례면 상대 턴 종료만).</summary>
+        public int UpcomingFatigue
+        {
+            get
+            {
+                int now = FatigueSystem.GetDamage(State.Rules.Fatigue, State.TurnNumber);
+                return State.CurrentTeam == Team ? now + FatigueSystem.GetDamage(State.Rules.Fatigue, State.TurnNumber + 1) : now;
+            }
+        }
+
+        /// <summary>내 유닛이 이 칸에서 내 다음 턴까지 버틸 때 예상되는 손해.</summary>
+        public double ExposureLoss(Unit unit, Position cell) => ExposureLoss(unit, DangerAt(cell), unit.Stats.CurrentHp, MinHp(unit));
+
+        /// <summary>
+        /// 예상 피해 danger 와 피로도를 받을 때의 손해. 위협은 신중함 배수를 곱하지만, 피로도만으로 죽는 것은 확실하므로 유닛을 잃은 것으로 본다.
+        /// </summary>
+        /// <param name="hp">가정하는 체력(회복한 뒤의 값 등).</param>
+        /// <param name="minHp">가정하는 체력 하한(불굴). 0 이면 죽을 수 있다.</param>
+        public double ExposureLoss(Unit unit, double danger, int hp, int minHp)
+        {
+            int shield = unit.Stats.Shield;
+            int losable = Math.Max(0, hp - minHp) + shield;
+            int fatigue = UpcomingFatigue;
+            bool canDie = minHp <= 0;
+            if (canDie && fatigue >= losable)
+                return hp + shield * Weights.ShieldDamageRatio + KillValue(unit);
+
+            double total = danger + fatigue;
+            double loss = Caution * Weights.Danger * Math.Min(total, losable);
+            if (canDie && total >= losable)
+                loss += Caution * Weights.DeathRisk * KillValue(unit);
+            return loss;
         }
 
         /// <summary>가장 가까운 적(소환물이 아닌 적 우선)까지의 거리. 적이 없으면 0.</summary>
@@ -509,7 +564,8 @@ namespace MiniChess.Bot.Rules
         /// 이 칸의 다음 상대 턴 예상 피해. 적마다 (이동 가정 + 사거리) 안에 닿는 기본 공격과 피해 스킬을 모아(각각 한 번씩),
         /// 상대의 다음 턴 AP 로 할 수 있는 만큼 큰 것부터 더한다. 상대 예약 포격과 상대 피해 장판도 더한다. 벽은 0.
         /// </summary>
-        private double ComputeDanger(Position position)
+        /// <param name="ignoredEnemyId">공격을 세지 않을 적. 0 이면 모두 센다.</param>
+        private double ComputeDanger(Position position, int ignoredEnemyId = 0)
         {
             BoardCell cell = State.Board.GetCell(position);
             if (cell.Terrain == TerrainType.Wall)
@@ -523,6 +579,9 @@ namespace MiniChess.Bot.Rules
             int ap = _enemyApNext.Value;
             foreach (EnemyHit hit in _enemyHits)
             {
+                if (hit.UnitId == ignoredEnemyId)
+                    continue;
+
                 int distance = RangeCalculator.GetDistance(hit.From, position);
                 if (distance > hit.Mobility + hit.Reach)
                     continue;
@@ -550,6 +609,7 @@ namespace MiniChess.Bot.Rules
         /// <summary>적 하나의 공격 하나(기본 공격, 피해 스킬 각각): 어디서, 얼마나 움직여, 얼마 사거리로, 얼마 피해를, 몇 AP 에.</summary>
         private struct EnemyHit
         {
+            public int UnitId;
             public Position From;
             public int Mobility;
             public int Reach;
@@ -588,12 +648,12 @@ namespace MiniChess.Bot.Rules
                 Position from = enemy.Position.Value;
                 int moveCost = MoveCostPerCell(enemy);
                 if (!IsInstalled(enemy))
-                    hits.Add(new EnemyHit { From = from, Mobility = mobility, Reach = enemy.Stats.AttackRange, Damage = BasicAttackDamage(enemy), Cost = AttackCost, MoveCost = moveCost });
+                    hits.Add(new EnemyHit { UnitId = enemy.Id, From = from, Mobility = mobility, Reach = enemy.Stats.AttackRange, Damage = BasicAttackDamage(enemy), Cost = AttackCost, MoveCost = moveCost });
 
                 foreach (SkillFacts facts in skills)
                 {
                     if (facts.EnemyDamage > 0)
-                        hits.Add(new EnemyHit { From = from, Mobility = mobility, Reach = facts.Reach, Damage = facts.EnemyDamage, Cost = SkillCost(enemy, facts.Skill), MoveCost = moveCost });
+                        hits.Add(new EnemyHit { UnitId = enemy.Id, From = from, Mobility = mobility, Reach = facts.Reach, Damage = facts.EnemyDamage, Cost = SkillCost(enemy, facts.Skill), MoveCost = moveCost });
                 }
             }
 

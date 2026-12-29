@@ -1,4 +1,5 @@
 using System.Linq;
+using MiniChess.Core.Combat;
 using MiniChess.Core.Skills;
 using MiniChess.Core.Skills.Effects;
 using MiniChess.Core.Skills.Targeting;
@@ -33,6 +34,29 @@ namespace MiniChess.Bot.Rules
                         break;
                     case ApplyStatusEffect status when status.Filter == TargetFilter.Enemy:
                         damage += StatusDamage(status.Status);
+                        break;
+                }
+            }
+
+            return damage;
+        }
+
+        /// <summary>적 한 명에게 한 번에 주는 직접 피해(집중 표식이 붙는 피해). 없으면 0.</summary>
+        public static double DirectDamage(SkillDefinition skill)
+        {
+            double damage = 0;
+            foreach (SkillEffect effect in skill.Effects)
+            {
+                switch (effect)
+                {
+                    case DamageEffect hit when hit.Filter == TargetFilter.Enemy && hit.Type == DamageType.Direct:
+                        damage += hit.Amount ?? 0;
+                        break;
+                    case FrontStrikeEffect strike:
+                        damage += strike.Damage ?? 0;
+                        break;
+                    case ChainStrikeEffect chain:
+                        damage += chain.SingleDamage ?? 0;
                         break;
                 }
             }

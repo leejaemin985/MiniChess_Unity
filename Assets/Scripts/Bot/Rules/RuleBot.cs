@@ -10,7 +10,7 @@ namespace MiniChess.Bot.Rules
 {
     /// <summary>
     /// 규칙 기반 봇(탐색 깊이 0). 시뮬레이션 없이 매 행동마다 모든 후보의 점수(ActionScorer)를 매겨 가장 좋은 것을 고르고,
-    /// 남은 후보가 모두 MinActionScore 이하면 턴을 끝낸다. 모든 행동이 AP 를 쓰므로 한 턴은 반드시 끝난다.
+    /// 남은 후보가 모두 MinActionScore 이하면 턴을 끝낸다. AP 를 쓰지 않는 행동(분신 이동)이 이어져도 MaxActionsPerTurn 에서 턴이 끝난다.
     /// MistakeChance 를 주면 그 확률로 차선책을 골라 약해진다(쉬움 난이도).
     /// </summary>
     public class RuleBot : BotPlayer
@@ -31,6 +31,9 @@ namespace MiniChess.Bot.Rules
         /// <summary>배치할 캐릭터 Id. 비우면 역할(전투 2, 수호 1, 제어 1)에 맞춰 무작위로 고른다.</summary>
         public IReadOnlyList<string> Lineup { get; set; }
 
+        /// <summary>고를 스펠 Id. 비우면 무작위로 고른다.</summary>
+        public string SpellId { get; set; }
+
         /// <summary>마지막 결정의 후보 점수(높은 순). 디버그/로그용.</summary>
         public IReadOnlyList<(BotAction Action, double Score)> LastScores { get; private set; } = Array.Empty<(BotAction, double)>();
 
@@ -43,6 +46,11 @@ namespace MiniChess.Bot.Rules
         public override IReadOnlyList<UnitPlacement> DecidePlacement(GameController game, Team team)
         {
             return BotPlacement.ByRole(game, team, _random, Lineup);
+        }
+
+        public override string DecideSpell(GameController game, Team team)
+        {
+            return BotPlacement.PickSpell(game, _random, SpellId);
         }
 
         protected override BotAction Choose(GameController game, Team team)

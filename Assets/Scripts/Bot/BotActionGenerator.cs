@@ -51,7 +51,42 @@ namespace MiniChess.Bot
                 }
             }
 
+            AddSpellCasts(game, team, actions);
             return actions;
+        }
+
+        /// <summary>팀 스펠을 지금 쓸 수 있으면 가능한 지정마다 하나씩 더한다.</summary>
+        private static void AddSpellCasts(GameController game, Team team, List<BotAction> actions)
+        {
+            SpellInfo spell = game.GetSpell(team);
+            if (spell == null || spell.Usable != SpellFailReason.None)
+                return;
+
+            // 지정이 없는 스펠은 후보 칸으로 거를 수 없으므로 명령과 같은 검사로 확인한다(적용할 아군이 없는 경우).
+            if (spell.Definition.TargetCount == 0)
+            {
+                if (game.GetSpellFailReason(team, new Position[0]) == SpellFailReason.None)
+                    actions.Add(BotAction.CastSpell(team, spell.Definition.Id, new Position[0]));
+                return;
+            }
+
+            foreach (List<Position> targets in ExtendSpell(game, team, spell.Definition.TargetCount, new List<Position>()))
+                actions.Add(BotAction.CastSpell(team, spell.Definition.Id, targets));
+        }
+
+        private static IEnumerable<List<Position>> ExtendSpell(GameController game, Team team, int targetCount, List<Position> chosen)
+        {
+            if (chosen.Count == targetCount)
+            {
+                yield return chosen;
+                yield break;
+            }
+
+            foreach (Position next in game.GetSpellTargets(team, chosen))
+            {
+                foreach (List<Position> targets in ExtendSpell(game, team, targetCount, new List<Position>(chosen) { next }))
+                    yield return targets;
+            }
         }
 
         /// <summary>지정이 끝날 때까지(지정 수가 바뀌는 스킬 포함) GetSkillTargets 를 따라가며 가능한 지정 순서를 모두 만든다.</summary>

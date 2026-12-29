@@ -26,6 +26,11 @@ namespace MiniChess.Bot
             return BotPlacement.Random(game, team, _random);
         }
 
+        public override string DecideSpell(GameController game, Team team)
+        {
+            return BotPlacement.PickSpell(game, _random);
+        }
+
         protected override BotAction Choose(GameController game, Team team)
         {
             List<BotAction> actions = BotActionGenerator.Generate(game, team);

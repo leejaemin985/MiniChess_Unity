@@ -17,7 +17,7 @@ namespace MiniChess.Bot
         public static void Place(GameController game, Team team, BotPlayer bot)
         {
             IReadOnlyList<UnitPlacement> placements = bot.DecidePlacement(game, team);
-            var response = game.PlaceUnits(new PlaceUnitsRequest(team, placements));
+            var response = game.PlaceUnits(new PlaceUnitsRequest(team, placements, bot.DecideSpell(game, team)));
             if (!response.Success)
                 throw new InvalidOperationException($"{team} 봇 배치 거부: {response.Reason}");
         }

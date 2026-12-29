@@ -13,6 +13,7 @@ namespace MiniChess.Bot
         Attack,
         AttackObstacle,
         UseSkill,
+        CastSpell,
         EndTurn,
     }
 
@@ -25,7 +26,7 @@ namespace MiniChess.Bot
         public BotActionKind Kind { get; }
         public Team Team { get; }
 
-        /// <summary>행동하는 유닛. EndTurn 이면 0.</summary>
+        /// <summary>행동하는 유닛. CastSpell, EndTurn 이면 0.</summary>
         public int UnitId { get; }
 
         /// <summary>Move 의 도착 칸, AttackObstacle 의 장애물 칸.</summary>
@@ -36,13 +37,16 @@ namespace MiniChess.Bot
 
         public string SkillId { get; }
 
-        /// <summary>UseSkill 의 지정 칸(지정 순).</summary>
+        /// <summary>CastSpell 의 스펠(배치 때 고른 스펠이라 요청에는 싣지 않는다).</summary>
+        public string SpellId { get; }
+
+        /// <summary>UseSkill, CastSpell 의 지정 칸(지정 순).</summary>
         public IReadOnlyList<Position> Targets { get; }
 
         public AreaRotation Rotation { get; }
 
         private BotAction(BotActionKind kind, Team team, int unitId = 0, Position cell = default, int targetUnitId = 0,
-            string skillId = null, IReadOnlyList<Position> targets = null, AreaRotation rotation = AreaRotation.R0)
+            string skillId = null, IReadOnlyList<Position> targets = null, AreaRotation rotation = AreaRotation.R0, string spellId = null)
         {
             Kind = kind;
             Team = team;
@@ -50,6 +54,7 @@ namespace MiniChess.Bot
             Cell = cell;
             TargetUnitId = targetUnitId;
             SkillId = skillId;
+            SpellId = spellId;
             Targets = targets ?? Array.Empty<Position>();
             Rotation = rotation;
         }
@@ -66,9 +71,12 @@ namespace MiniChess.Bot
         public static BotAction UseSkill(Team team, int unitId, string skillId, IReadOnlyList<Position> targets, AreaRotation rotation = AreaRotation.R0) =>
             new BotAction(BotActionKind.UseSkill, team, unitId, skillId: skillId, targets: targets, rotation: rotation);
 
+        public static BotAction CastSpell(Team team, string spellId, IReadOnlyList<Position> targets) =>
+            new BotAction(BotActionKind.CastSpell, team, spellId: spellId, targets: targets);
+
         public static BotAction EndTurn(Team team) => new BotAction(BotActionKind.EndTurn, team);
 
-        /// <summary>같은 요청인지(종류, 팀, 유닛, 칸, 대상, 스킬, 지정 칸 순서, 회전이 모두 같다). 복사한 경기에서 고른 행동을 실제 경기 후보와 맞춰 볼 때 쓴다.</summary>
+        /// <summary>같은 요청인지(종류, 팀, 유닛, 칸, 대상, 스킬, 스펠, 지정 칸 순서, 회전이 모두 같다). 복사한 경기에서 고른 행동을 실제 경기 후보와 맞춰 볼 때 쓴다.</summary>
         public bool SameAs(BotAction other)
         {
             return other != null
@@ -78,6 +86,7 @@ namespace MiniChess.Bot
                 && Cell == other.Cell
                 && TargetUnitId == other.TargetUnitId
                 && SkillId == other.SkillId
+                && SpellId == other.SpellId
                 && Rotation == other.Rotation
                 && Targets.SequenceEqual(other.Targets);
         }
@@ -95,6 +104,8 @@ namespace MiniChess.Bot
                     return game.AttackObstacle(new AttackObstacleRequest(Team, UnitId, Cell)).Success;
                 case BotActionKind.UseSkill:
                     return game.UseSkill(new UseSkillRequest(Team, UnitId, SkillId, Targets, Rotation)).Success;
+                case BotActionKind.CastSpell:
+                    return game.CastSpell(new CastSpellRequest(Team, Targets)).Success;
                 case BotActionKind.EndTurn:
                     return game.EndTurn(new EndTurnRequest(Team)).Success;
                 default:
@@ -114,6 +125,8 @@ namespace MiniChess.Bot
                     return $"{Team} #{UnitId} 장애물 공격 → {Cell}";
                 case BotActionKind.UseSkill:
                     return $"{Team} #{UnitId} {SkillId} → {string.Join(", ", Targets.Select(t => t.ToString()))} ({Rotation})";
+                case BotActionKind.CastSpell:
+                    return $"{Team} 스펠 {SpellId} → {string.Join(", ", Targets.Select(t => t.ToString()))}";
                 default:
                     return $"{Team} 턴 종료";
             }

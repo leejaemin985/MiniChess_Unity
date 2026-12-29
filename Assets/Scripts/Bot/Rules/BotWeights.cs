@@ -99,6 +99,12 @@ namespace MiniChess.Bot.Rules
         /// <summary>장애물 설치/파괴 가치.</summary>
         public double Obstacle { get; set; } = 0.2;
 
+        /// <summary>
+        /// 스펠을 바로 쓸 수 있는 상태의 가치(쿨타임이 도는 만큼 줄어든다). 스펠은 이득이 이 값과 AP 비용을 넘을 때 쓴다.
+        /// 크면 좋은 때를 기다리며 아끼고, 작으면 쿨타임마다 바로 쓴다.
+        /// </summary>
+        public double SpellReady { get; set; } = 1;
+
         /// <summary>쓸 곳이 없는 설치형 유닛이 해체할 때의 가치.</summary>
         public double Uninstall { get; set; } = 3;
     }

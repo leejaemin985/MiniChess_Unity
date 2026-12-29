@@ -22,7 +22,7 @@ namespace MiniChess.Bot.Rules
     /// 행동 후보 하나의 점수(예상 이득 - AP 비용). 시뮬레이션 없이 판 분석과 스킬 정의(효과 부품)만으로 추정한다.
     /// 점수 단위는 대략 "상대에게 준 HP 피해 1" 이다.
     /// </summary>
-    internal class ActionScorer
+    internal partial class ActionScorer
     {
         private readonly BoardAnalysis _a;
         private readonly BotWeights _w;
@@ -46,6 +46,8 @@ namespace MiniChess.Bot.Rules
                     return _w.Obstacle - ApPenalty(_a.AttackCost, _a.Ap);
                 case BotActionKind.UseSkill:
                     return ScoreSkill(action);
+                case BotActionKind.CastSpell:
+                    return ScoreSpell(action);
                 default:
                     return 0;
             }
@@ -92,11 +94,7 @@ namespace MiniChess.Bot.Rules
 
             value -= _w.Approach * _a.StepsToEngage(cell, _a.PreferredRange(unit));
 
-            double danger = _a.DangerAt(cell);
-            int effectiveHp = BoardAnalysis.EffectiveHp(unit);
-            value -= _a.Caution * _w.Danger * Math.Min(danger, effectiveHp);
-            if (danger >= effectiveHp)
-                value -= _a.Caution * _w.DeathRisk * _a.KillValue(unit);
+            value -= _a.ExposureLoss(unit, cell);
 
             if (!unit.IsSummon && _a.CaptureOpen && _a.State.Capture.Tile == cell)
                 value += _w.Capture * (1 + _a.State.Capture.GetProgress(_a.Team));
@@ -172,7 +170,7 @@ namespace MiniChess.Bot.Rules
                 var chosen = options[bestIndex];
                 total += bestValue;
                 ap -= chosen.Cost;
-                dealt[chosen.Enemy.Id] = (dealt.TryGetValue(chosen.Enemy.Id, out double sum) ? sum : 0) + chosen.Damage;
+                dealt[chosen.Enemy.Id] = (dealt.TryGetValue(chosen.Enemy.Id, out double sum) ? sum : 0) + chosen.Damage + BoardAnalysis.FocusBonus(chosen.Enemy);
                 if (chosen.Basic)
                     basicSpent = true;
                 else
@@ -370,9 +368,7 @@ namespace MiniChess.Bot.Rules
                     return PushValue(push, g);
 
                 case CleanseEffect cleanse:
-                    return UnitsIn(g.Area, cleanse.Filter, caster).Sum(unit => unit.Statuses
-                        .Where(status => CleanseEffect.IsCleansable(unit, status))
-                        .Sum(status => DebuffValue(status.Definition, unit, already: false)));
+                    return UnitsIn(g.Area, cleanse.Filter, caster).Sum(CleanseValue);
 
                 case SummonEffect _:
                     return _w.Summon;
@@ -389,6 +385,14 @@ namespace MiniChess.Bot.Rules
                 default:
                     return 0;
             }
+        }
+
+        /// <summary>상대가 건 상태를 모두 지우는 가치.</summary>
+        private double CleanseValue(Unit unit)
+        {
+            return unit.Statuses
+                .Where(status => CleanseEffect.IsCleansable(unit, status))
+                .Sum(status => DebuffValue(status.Definition, unit, already: false));
         }
 
         private double StrikeHitChance(Unit enemy)
@@ -557,7 +561,7 @@ namespace MiniChess.Bot.Rules
             if (gained == 0)
                 return 0;
 
-            double uncovered = Math.Max(0, _a.DangerAt(unit.Position.Value) - unit.Stats.Shield);
+            double uncovered = Math.Max(0, _a.DangerAt(unit.Position.Value) + _a.UpcomingFatigue - unit.Stats.Shield);
             return Math.Min(gained, uncovered) * _a.Caution * _w.Protection + gained * _w.ShieldIdle;
         }
 

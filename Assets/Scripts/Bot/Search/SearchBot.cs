@@ -14,7 +14,7 @@ namespace MiniChess.Bot.Search
     /// 수 읽기 봇. 턴을 시작할 때 경기를 복사(GameController.Fork, 자기 팀 시점이라 숨겨진 정보는 모른다)해
     /// 행동 순서를 실제로 실행해 보고, 턴을 끝낸 판(깊이 2 면 상대 응수 뒤의 판)의 점수(Evaluator)가 가장 좋은 순서를 고른다.
     ///   - 후보: 규칙 봇 점수(ActionScorer)가 높은 행동 CandidatesPerStep 개.
-    ///   - 넓이: 단계마다 판 점수가 높은 순서 BeamWidth 개만 이어서 읽는다(빔 탐색).
+    ///   - 넓이: 단계마다 판 점수가 높은 순서 BeamWidth 개만 이어서 읽는다(빔 탐색). 스펠을 쓴 순서는 하나를 따로 남긴다.
     ///   - 깊이: 1 = 이번 턴, 2 = + 상대 응수, 3 = + 그 뒤 내 다음 턴(SearchSettings.Depth).
     /// 고른 순서를 한 행동씩 내며, 다음 행동을 지금 할 수 없으면(예상과 다른 결과) 그 자리에서 다시 읽는다.
     /// 상태는 이 봇 객체와 복사한 경기만 쓰므로, 실제 경기가 바뀌지 않는 동안이면 다른 스레드에서 불러도 된다.
@@ -33,6 +33,9 @@ namespace MiniChess.Bot.Search
         /// <summary>배치할 캐릭터 Id. 비우면 역할(전투 2, 수호 1, 제어 1)에 맞춰 무작위로 고른다.</summary>
         public IReadOnlyList<string> Lineup { get; set; }
 
+        /// <summary>고를 스펠 Id. 비우면 무작위로 고른다.</summary>
+        public string SpellId { get; set; }
+
         /// <summary>마지막으로 읽은 결과: 고른 순서의 판 점수와 실행해 본 판 수. 디버그/로그용.</summary>
         public double LastPlanScore { get; private set; }
         public int LastNodesSearched { get; private set; }
@@ -48,6 +51,11 @@ namespace MiniChess.Bot.Search
         public override IReadOnlyList<UnitPlacement> DecidePlacement(GameController game, Team team)
         {
             return BotPlacement.ByRole(game, team, _random, Lineup);
+        }
+
+        public override string DecideSpell(GameController game, Team team)
+        {
+            return BotPlacement.PickSpell(game, _random, SpellId);
         }
 
         protected override BotAction Choose(GameController game, Team team)
@@ -89,6 +97,9 @@ namespace MiniChess.Bot.Search
             public GameController Game;
             public List<BotAction> Actions;
             public double Score;
+
+            /// <summary>이번 턴에 스펠을 쓴 순서인지.</summary>
+            public bool CastSpell;
         }
 
         private IReadOnlyList<BotAction> Search(GameController game, Team team)
@@ -168,33 +179,60 @@ namespace MiniChess.Bot.Search
                             continue;
 
                         _nodes++;
-                        var extended = new Line { Game = child, Actions = new List<BotAction>(line.Actions) { action } };
+                        var extended = new Line { Game = child, Actions = new List<BotAction>(line.Actions) { action },
+                            CastSpell = line.CastSpell || action.Kind == BotActionKind.CastSpell };
                         extended.Score = ScoreEndingTurn(child, team, stalled);
                         next.Add(extended);
                     }
                 }
 
-                beam = next.OrderByDescending(line => line.Score).Take(Settings.BeamWidth).ToList();
+                List<Line> ordered = next.OrderByDescending(line => line.Score).ToList();
+                beam = ordered.Take(Settings.BeamWidth).ToList();
+
+                // 집중 표식처럼 뒤따르는 행동에서 이득이 나는 스펠은 쓴 직후 점수가 낮다. 이어서 읽어 볼 순서를 하나 남긴다.
+                if (!beam.Any(line => line.CastSpell))
+                {
+                    Line cast = ordered.FirstOrDefault(line => line.CastSpell);
+                    if (cast != null)
+                        beam.Add(cast);
+                }
+
                 finished.AddRange(beam);
             }
 
             return finished.OrderByDescending(line => line.Score).ToList();
         }
 
-        /// <summary>규칙 봇 점수가 높은 후보 CandidatesPerStep 개. 같은 유닛의 같은 스킬 변형은 MaxVariantsPerSkill 개까지만.</summary>
+        /// <summary>
+        /// 규칙 봇 점수가 높은 후보 CandidatesPerStep 개. 같은 유닛의 같은 스킬 변형(스펠도 같다)은 MaxVariantsPerSkill 개까지만.
+        /// 스펠이 그 안에 들지 못하면 가장 좋은 지정 하나를 더 본다.
+        /// </summary>
         private IEnumerable<BotAction> Candidates(GameController game, Team team, bool stalled)
         {
             var scorer = new ActionScorer(new BoardAnalysis(game, team, Weights, stalled, _caution));
             var variants = new Dictionary<(int UnitId, string SkillId), int>();
 
-            return BotActionGenerator.Generate(game, team)
+            List<BotAction> ordered = BotActionGenerator.Generate(game, team)
                 .Select(action => (Action: action, Score: scorer.Score(action)))
                 .Where(pair => pair.Score > Settings.MinCandidateScore)
                 .OrderByDescending(pair => pair.Score)
-                .Where(pair => pair.Action.Kind != BotActionKind.UseSkill || TakeVariant(variants, (pair.Action.UnitId, pair.Action.SkillId)))
-                .Take(Settings.CandidatesPerStep)
                 .Select(pair => pair.Action)
                 .ToList();
+
+            List<BotAction> taken = ordered
+                .Where(action => VariantId(action) == null || TakeVariant(variants, (action.UnitId, VariantId(action))))
+                .Take(Settings.CandidatesPerStep)
+                .ToList();
+
+            if (!taken.Any(action => action.Kind == BotActionKind.CastSpell))
+                taken.AddRange(ordered.Where(action => action.Kind == BotActionKind.CastSpell).Take(1));
+            return taken;
+        }
+
+        /// <summary>지정만 다른 변형이 여럿 나오는 행동의 이름(스킬, 스펠). 아니면 null.</summary>
+        private static string VariantId(BotAction action)
+        {
+            return action.Kind == BotActionKind.CastSpell ? action.SpellId : action.SkillId;
         }
 
         private bool TakeVariant(Dictionary<(int UnitId, string SkillId), int> variants, (int UnitId, string SkillId) key)

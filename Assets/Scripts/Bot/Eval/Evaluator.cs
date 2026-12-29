@@ -45,6 +45,7 @@ namespace MiniChess.Bot.Eval
                 new PendingStrikesTerm(),
                 new CaptureTerm(),
                 new CarriedApTerm(),
+                new SpellReadyTerm(),
             }, scales);
         }
 

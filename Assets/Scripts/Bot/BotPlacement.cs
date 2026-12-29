@@ -5,6 +5,7 @@ using MiniChess.Core.Actions;
 using MiniChess.Core.Common;
 using MiniChess.Core.Controller;
 using MiniChess.Core.Data;
+using MiniChess.Core.Spells;
 
 namespace MiniChess.Bot
 {
@@ -15,6 +16,19 @@ namespace MiniChess.Bot
         public static List<CharacterDefinition> GetPlayableCharacters(GameController game)
         {
             return game.GetCharacters().Where(character => character.GetMissingFields().Count == 0).ToList();
+        }
+
+        /// <summary>
+        /// 배치와 함께 낼 스펠. preferred 가 이 경기에서 고를 수 있는 스펠이면 그것, 아니면 무작위. 스펠이 없는 경기면 null.
+        /// 스펠은 서로 성능이 비슷하게 맞추는 값이라 특정 스펠로 치우치지 않게 고른다.
+        /// </summary>
+        public static string PickSpell(GameController game, Random random, string preferred = null)
+        {
+            IReadOnlyList<SpellDefinition> spells = game.GetSpells();
+            if (spells.Count == 0)
+                return null;
+
+            return spells.Any(spell => spell.Id == preferred) ? preferred : spells[random.Next(spells.Count)].Id;
         }
 
         /// <summary>무작위 구성을 무작위 시작 칸에 둔다.</summary>
