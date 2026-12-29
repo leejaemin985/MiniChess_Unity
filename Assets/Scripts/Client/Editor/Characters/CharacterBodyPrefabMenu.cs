@@ -12,6 +12,7 @@ namespace MiniChess.Client.Editor
     ///   - 리깅된 Humanoid 모델은 Animator 에 CharacterVisual 의 컨트롤러(없으면 공용 AC_Unit)를 넣는다. 루트 모션은 끄고(칸 위치는 UnitView 가 정함), 화면 밖이면 뼈 갱신을 멈춘다.
     ///     양손에 손바닥 소켓을 만들고 CharacterHandRig 를 붙인다. CharacterVisual 에 무기가 있으면 무기의 쥐는 손 소켓에 붙인다(반대손은 런타임 IK).
     ///     설치 중 자세가 있으면 무기 보관 지점과 InstallStance 를 붙인다(박격포 설치 중 권총을 허리춤으로).
+    ///     모델에 흔들림 뼈(머리카락, 옷자락)가 있으면 SpringBones 를 붙인다(SpringBonesBuilder, 프리팹에서 조정한 값은 이어받는다).
     ///   - CharacterVisual 의 동반 오브젝트(예: 불 정령, 허리춤 권총)는 루트 기준 지정 위치에 붙인다. followBone 이면 그 자리에서 지정 뼈 아래로 옮긴다.
     ///   - 앞 방향은 +z(Meshy 내보내기 기준). 팀별로 상대 진영을 보게 돌리는 것은 UnitView 가 한다.
     /// 폴더 이름(PascalCase)을 코어 캐릭터 Id(UPPER_SNAKE, 예: ChainGuard → CHAIN_GUARD)로 바꿔 CharacterVisual 을 찾는다.
@@ -84,6 +85,7 @@ namespace MiniChess.Client.Editor
                 animator.applyRootMotion = false;
                 animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
                 CharacterWeapon weapon = AddHandRig(animator, visual != null ? visual.WeaponPrefab : null, visual != null ? visual.OffHandWeaponPrefab : null);
+                SpringBonesBuilder.Add(animator, AssetDatabase.LoadAssetAtPath<GameObject>($"{prefabFolder}/P_{name}Body.prefab"));
                 if (visual != null)
                     AddInstallStance(root.transform, animator, weapon, visual.InstallStance);
             }
