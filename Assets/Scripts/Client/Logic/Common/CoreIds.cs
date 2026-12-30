@@ -5,6 +5,7 @@ using System.Reflection;
 using MiniChess.Core.Characters;
 using MiniChess.Core.Effects;
 using MiniChess.Core.Presets;
+using MiniChess.Core.Spells;
 using MiniChess.Core.Statuses.Library;
 
 namespace MiniChess.Client.Common
@@ -16,6 +17,7 @@ namespace MiniChess.Client.Common
         Skill,
         Status,
         CellEffect,
+        Spell,
     }
 
     /// <summary>
@@ -24,6 +26,7 @@ namespace MiniChess.Client.Common
     ///   - 스킬: 프리셋 스킬 목록의 Id(고유 기능, 소환물 스킬 포함)
     ///   - 상태: StatusLibrary 의 "...Id" 문자열 상수
     ///   - 칸 효과: CellEffectKinds 의 문자열 상수
+    ///   - 스펠: SpellIds 의 문자열 상수
     /// 코어에 추가되면 자동으로 늘어난다.
     /// </summary>
     public static class CoreIds
@@ -70,6 +73,8 @@ namespace MiniChess.Client.Common
                     return Constants(typeof(StatusLibrary), "Id");
                 case CoreIdKind.CellEffect:
                     return Constants(typeof(CellEffectKinds), "");
+                case CoreIdKind.Spell:
+                    return Constants(typeof(SpellIds), "");
                 default:
                     throw new ArgumentOutOfRangeException(nameof(kind), kind, null);
             }

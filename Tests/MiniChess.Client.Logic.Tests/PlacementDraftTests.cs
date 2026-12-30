@@ -7,6 +7,7 @@ using MiniChess.Client.Tests.Support;
 using MiniChess.Core.Common;
 using MiniChess.Core.Controller;
 using MiniChess.Core.Data;
+using MiniChess.Core.Spells;
 using MiniChess.Core.State;
 using MiniChess.Core.Turns;
 using Xunit;
@@ -43,13 +44,14 @@ namespace MiniChess.Client.Tests
 
         private GameController Game => _match.Game;
 
-        /// <summary>배치에 쓸 수 있는 캐릭터를 앞에서부터 팀 인원만큼 편성하고 확정한다.</summary>
+        /// <summary>배치에 쓸 수 있는 캐릭터를 앞에서부터 팀 인원만큼 편성하고 스펠(회복)과 함께 확정한다.</summary>
         private List<CharacterDefinition> ConfirmLineup(PlacementDraft draft)
         {
             List<CharacterDefinition> picks = Game.GetCharacters().Where(PlacementDraft.IsConfigured).Take(draft.RequiredCount).ToList();
             draft.StartLineupEdit(Game.GetCharacters().Select(c => c.Id));
             foreach (CharacterDefinition character in picks)
                 draft.ToggleLineup(character);
+            draft.SelectSpell(SpellIds.Recover);
             draft.ConfirmLineup();
             return picks;
         }
@@ -58,6 +60,7 @@ namespace MiniChess.Client.Tests
         public void Lineup_CanBeConfirmedOnlyWhenFull_AndNotBeyondTheTeamSize()
         {
             PlacementDraft draft = Start();
+            draft.SelectSpell(SpellIds.Stun);
             List<CharacterDefinition> configured = Game.GetCharacters().Where(PlacementDraft.IsConfigured).ToList();
             Assert.True(configured.Count > draft.RequiredCount);
             Assert.Equal(Game.State.Rules.Match.FirstTeam, draft.PlacingTeam);
@@ -98,6 +101,37 @@ namespace MiniChess.Client.Tests
             // 이번 경기에 없는 캐릭터는 처음 값에서 빠진다.
             draft.StartLineupEdit(picks.Skip(1).Select(c => c.Id));
             Assert.Equal(picks.Skip(1).Select(c => c.Id), draft.LineupDraft);
+        }
+
+        [Fact]
+        public void Spell_IsRequiredForTheLineup_AndKeptWhenTheLineupIsReopened()
+        {
+            PlacementDraft draft = Start();
+            foreach (CharacterDefinition character in Game.GetCharacters().Where(PlacementDraft.IsConfigured).Take(draft.RequiredCount))
+                draft.ToggleLineup(character);
+
+            Assert.True(draft.IsLineupFull);
+            Assert.True(draft.NeedsSpell);
+            Assert.False(draft.CanConfirmLineup);
+            draft.ConfirmLineup();
+            Assert.False(draft.IsLineupConfirmed);
+
+            draft.SelectSpell("SPELL_UNKNOWN");
+            Assert.Null(draft.SpellId);
+
+            draft.SelectSpell(SpellIds.Stun);
+            draft.SelectSpell(SpellIds.Teleport);
+            Assert.Equal(SpellIds.Teleport, draft.SpellId);
+            Assert.True(draft.CanConfirmLineup);
+
+            // 확정한 뒤에는 편성 변경으로 돌아와야 바꿀 수 있고, 고른 스펠은 남아 있다.
+            draft.ConfirmLineup();
+            draft.SelectSpell(SpellIds.Stun);
+            Assert.Equal(SpellIds.Teleport, draft.SpellId);
+            draft.ReopenLineup();
+            Assert.Equal(SpellIds.Teleport, draft.SpellId);
+            draft.SelectSpell(SpellIds.Stun);
+            Assert.Equal(SpellIds.Stun, draft.SpellId);
         }
 
         [Fact]
@@ -168,6 +202,8 @@ namespace MiniChess.Client.Tests
             draft.OnStateChanged();
 
             Assert.True(Game.State.GetPlayer(first).HasPlaced);
+            Assert.Equal(SpellIds.Recover, _match.Authority.State.GetPlayer(first).SpellId);
+            Assert.Null(draft.SpellId);
             Assert.Equal(TurnSystem.GetOpponent(first), draft.PlacingTeam);
             Assert.False(draft.IsLineupConfirmed);
             Assert.Empty(draft.Pending);

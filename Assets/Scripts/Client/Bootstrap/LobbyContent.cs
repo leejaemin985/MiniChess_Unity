@@ -10,11 +10,12 @@ namespace MiniChess.Client.Bootstrap
     /// </summary>
     public sealed class LobbyContent
     {
-        public LobbyContent(CharacterVisualCatalog characters, SkillDescriptionCatalog skillDescriptions, StatusVisualCatalog statuses)
+        public LobbyContent(CharacterVisualCatalog characters, SkillDescriptionCatalog skillDescriptions, StatusVisualCatalog statuses, SpellVisualCatalog spells)
         {
             Characters = characters;
             SkillDescriptions = skillDescriptions;
             Statuses = statuses;
+            Spells = spells;
         }
 
         /// <summary>캐릭터 이름, 짧은 이름, 일러스트, 얼굴, 평타와 스킬 시전 아이콘.</summary>
@@ -25,5 +26,8 @@ namespace MiniChess.Client.Bootstrap
 
         /// <summary>상태 이름, 색, 아이콘, 설명.</summary>
         public StatusVisualCatalog Statuses { get; }
+
+        /// <summary>스펠 아이콘, 색, 설명.</summary>
+        public SpellVisualCatalog Spells { get; }
     }
 }

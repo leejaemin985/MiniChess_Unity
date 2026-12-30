@@ -35,7 +35,8 @@ namespace MiniChess.Client.Bootstrap
             return new GameContent(new LobbyContent(
                 Resources.Load<CharacterVisualCatalog>(CharacterVisualCatalog.ResourcePath),
                 Resources.Load<SkillDescriptionCatalog>(SkillDescriptionCatalog.ResourcePath),
-                Resources.Load<StatusVisualCatalog>(StatusVisualCatalog.ResourcePath)));
+                Resources.Load<StatusVisualCatalog>(StatusVisualCatalog.ResourcePath),
+                Resources.Load<SpellVisualCatalog>(SpellVisualCatalog.ResourcePath)));
         }
 
         /// <summary>경기 화면을 열기 전에: 전투 자원을 준비한다. 한 번 준비한 것은 다음 경기에도 쓴다.</summary>

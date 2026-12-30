@@ -15,6 +15,7 @@ namespace MiniChess.Client.Tests
         [InlineData("Assets/Resources/SkillEffectCatalog.asset", "skillId", CoreIdKind.Skill)]
         [InlineData("Assets/Resources/SkillDescriptionCatalog.asset", "skillId", CoreIdKind.Skill)]
         [InlineData("Assets/Resources/FieldEffectCatalog.asset", "kind", CoreIdKind.CellEffect)]
+        [InlineData("Assets/Resources/SpellVisualCatalog.asset", "spellId", CoreIdKind.Spell)]
         [InlineData("Assets/Art/CharacterVisuals", "characterId", CoreIdKind.Character)]
         [InlineData("Assets/Art/StatusVisuals", "statusId", CoreIdKind.Status)]
         public void Ids_AreKnownToCore(string path, string field, CoreIdKind kind)
@@ -34,6 +35,7 @@ namespace MiniChess.Client.Tests
         [InlineData(CoreIdKind.Skill)]
         [InlineData(CoreIdKind.Status)]
         [InlineData(CoreIdKind.CellEffect)]
+        [InlineData(CoreIdKind.Spell)]
         public void CoreIds_AreListedOnceEach(CoreIdKind kind)
         {
             IReadOnlyList<string> ids = CoreIds.Get(kind);
@@ -41,6 +43,15 @@ namespace MiniChess.Client.Tests
             Assert.NotEmpty(ids);
             Assert.Equal(ids.Count, ids.Distinct().Count());
             Assert.DoesNotContain(ids, string.IsNullOrEmpty);
+        }
+
+        /// <summary>스펠 선택 창은 코어의 스펠을 모두 보이므로 표시 데이터도 모두 있어야 한다.</summary>
+        [Fact]
+        public void EverySpell_HasAVisual()
+        {
+            IEnumerable<string> ids = ReadIds("Assets/Resources/SpellVisualCatalog.asset", "spellId").Select(entry => entry.Id);
+
+            Assert.Equal(CoreIds.Get(CoreIdKind.Spell).OrderBy(id => id), ids.OrderBy(id => id));
         }
 
         /// <summary>path(.asset 파일 하나, 또는 폴더 안의 .asset 전부)에서 "field: 값" 줄의 값들.</summary>
