@@ -139,7 +139,7 @@
 6. 그 캐릭터만 쓰는 코드는 `Visuals/Characters/{이름}/`(부품), `Visuals/Effects/Characters/{이름}/`(이펙트)에 둔다. 공용 코드에 그 타입을 적지 않는다(3장 4번)
 
 ### 새 스펠의 화면
-- `SpellVisualCatalog` 에 스펠 Id 로 아이콘(흰색 투명), 색, 설명을 등록한다(빠지면 `VisualCatalogTests` 가 잡는다). 이름, 비용, 쿨타임은 코어 값을 쓴다. 스펠 선택 창은 코어의 스펠 목록을 그대로 보인다.
+- `SpellVisualCatalog` 에 스펠 Id 로 아이콘(흰색 투명), 색, 설명을 등록한다(빠지면 `VisualCatalogTests` 가 잡는다). 이름, 해금 라운드는 코어 값을 쓴다. 스펠 선택 창은 코어의 스펠 목록을 그대로 보인다.
 
 ### 새 이펙트
 - 이펙트 시험 프로젝트(`../MiniChess_EffectTest`)에서 만들고, 완성한 것과 필요한 의존성만 `Assets/Art/Effects/{이름}/` 으로 옮긴다.

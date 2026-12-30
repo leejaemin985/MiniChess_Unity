@@ -1873,7 +1873,7 @@ MonoBehaviour:
   tileContainer: {fileID: 4371012546602328239}
   tileTemplate: {fileID: 224551177308760957}
   nameText: {fileID: 5894937855211924251}
-  costText: {fileID: 5472982470077930794}
+  conditionText: {fileID: 5472982470077930794}
   descriptionText: {fileID: 8817215875782861887}
   confirmButton: {fileID: 7285075428759370430}
   confirmText: {fileID: 7813196830676164732}

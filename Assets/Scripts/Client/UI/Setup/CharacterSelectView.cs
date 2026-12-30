@@ -326,7 +326,7 @@ namespace MiniChess.Client.UI
         private void OnSpellSlotClicked()
         {
             if (_placement.PlacingTeam.HasValue)
-                spellSelect.Open(_placement.PlacingTeam.Value, _placement.SpellId);
+                spellSelect.Open(_placement.SpellId);
         }
 
         /// <summary>채워진 편성 칸을 누르면 그 캐릭터를 본다(빼기는 편성에서 빼기 버튼으로).</summary>

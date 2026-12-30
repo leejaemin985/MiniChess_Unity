@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using MiniChess.Client.Bootstrap;
 using MiniChess.Client.Visuals;
-using MiniChess.Core.Common;
 using MiniChess.Core.Spells;
 using TMPro;
 using UnityEngine;
@@ -13,7 +12,7 @@ namespace MiniChess.Client.UI
 {
     /// <summary>
     /// 스펠 선택 창(캐릭터 선택 화면 프리팹 안). 화면을 어둡게 하고 아래쪽을 덮는다.
-    /// 타일을 누르면 이름, 비용, 쿨타임, 설명만 바뀌고, 선택 완료를 눌러야 Confirmed 로 알린다. X 나 바깥을 누르면 그대로 닫는다.
+    /// 타일을 누르면 이름, 해금 라운드, 설명만 바뀌고, 선택 완료를 눌러야 Confirmed 로 알린다. X 나 바깥을 누르면 그대로 닫는다.
     /// </summary>
     public class SpellSelectView : MonoBehaviour
     {
@@ -22,8 +21,8 @@ namespace MiniChess.Client.UI
         [SerializeField] private Transform tileContainer;
         [SerializeField] private SpellTileView tileTemplate;
         [SerializeField] private TMP_Text nameText;
-        [Tooltip("\"◆ 5 AP  |  쿨타임 5턴\" 처럼 스펠 이름 옆에 붙는 비용과 쿨타임.")]
-        [SerializeField] private TMP_Text costText;
+        [Tooltip("\"3라운드부터\" 처럼 스펠 이름 옆에 붙는 사용 조건.")]
+        [SerializeField] private TMP_Text conditionText;
         [SerializeField] private TMP_Text descriptionText;
         [SerializeField] private Button confirmButton;
         [SerializeField] private TMP_Text confirmText;
@@ -35,7 +34,6 @@ namespace MiniChess.Client.UI
 
         private readonly List<(SpellDefinition Spell, SpellTileView Tile)> _tiles = new List<(SpellDefinition, SpellTileView)>();
         private GameSession _session;
-        private Team _team;
         private string _focusedId;
 
         /// <summary>선택 완료를 눌렀다(고른 스펠 Id).</summary>
@@ -52,9 +50,8 @@ namespace MiniChess.Client.UI
         }
 
         /// <param name="spellId">지금 고른 스펠. 없으면 null.</param>
-        public void Open(Team team, string spellId)
+        public void Open(string spellId)
         {
-            _team = team;
             _focusedId = spellId;
             EnsureTiles();
             gameObject.SetActive(true);
@@ -117,14 +114,13 @@ namespace MiniChess.Client.UI
             confirmBorder.color = focused != null ? confirmBorderColor : disabledConfirmBorderColor;
             if (focused == null)
             {
-                nameText.text = costText.text = string.Empty;
+                nameText.text = conditionText.text = string.Empty;
                 descriptionText.text = "전투에서 쓸 스펠을 하나 고르세요";
                 return;
             }
 
             nameText.text = focused.Name;
-            costText.text = $"{HudPalette.Ap(_session.State.Rules.GetSpellCost(_team, focused))} AP  <color=#FFFFFF40>|</color>  "
-                + $"쿨타임 {_session.State.Rules.Spell.CooldownTurns}턴  <color=#FFFFFF40>|</color>  {_session.State.Rules.Spell.UnlockRound}라운드부터";
+            conditionText.text = $"{_session.State.Rules.Spell.UnlockRound}라운드부터";
             descriptionText.text = visuals != null ? visuals.FindDescription(focused.Id) : string.Empty;
         }
 
