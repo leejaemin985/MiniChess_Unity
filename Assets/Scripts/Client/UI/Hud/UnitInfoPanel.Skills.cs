@@ -4,7 +4,6 @@ using MiniChess.Core.Actions;
 using MiniChess.Core.Controller;
 using MiniChess.Core.State;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace MiniChess.Client.UI
 {
@@ -14,9 +13,6 @@ namespace MiniChess.Client.UI
         private void RefreshSkills(Unit unit)
         {
             List<SkillInfo> skills = _session.Game.GetSkills(unit.Id);
-            // 평타 버튼이 늘 있으므로 스킬이 없어도 버튼 줄을 보인다.
-            if (skillSection != null)
-                skillSection.SetActive(true);
             RefreshAttackButton(unit);
 
             int before = _skillButtons.Count;
@@ -41,7 +37,7 @@ namespace MiniChess.Client.UI
 
                 SkillInfo skill = skills[i];
                 // 정보만 보는 유닛(상대 등)의 스킬은 보여주기만 하고 누를 수 없다.
-                bool own = unit == _selection.Selected;
+                bool own = IsOperable(unit);
                 bool usable = own && skill.Usable == SkillFailReason.None;
                 bool active = own && _selection.PendingSkillId == skill.Id;
                 _skillButtons[i].Button.interactable = own;
@@ -50,28 +46,32 @@ namespace MiniChess.Client.UI
                     ? HudPalette.Ap(_session.State.Rules.GetSkillCost(_session.State, unit, skill.Definition))
                     : $"{HudPalette.Diamond} ?";
 
-                _skillButtons[i].Set(SkillText.Name(unit.Stats.Base.Id, skill.Id, skill.Definition), cost, null,
-                    active ? activeColor : usable ? usableColor : unusableColor, active ? activeBorderColor : borderColor);
+                SetButton(_skillButtons[i], SkillText.Name(unit.Stats.Base.Id, skill.Id, skill.Definition), cost, usable, active);
 
                 float artFocus = 0.5f;
                 Sprite art = _skillDescriptions != null ? _skillDescriptions.FindIcon(skill.Id, out artFocus) : null;
-                _skillButtons[i].SetArt(art, artFocus, usable || active ? Color.white : unusableArtColor);
+                _skillButtons[i].SetArt(art, artFocus);
             }
 
             RefreshTooltip();
         }
 
-        /// <summary>스킬 버튼 템플릿을 복제해 버튼 줄 맨 앞에 평타 버튼을 만든다(아이콘 = 기본 공격 아이콘, 글자 "평타").</summary>
+        /// <summary>공격·스킬 버튼을 누를 수 있는 유닛인지: 고른 내 유닛이고 스펠 지정 중이 아니다.</summary>
+        private bool IsOperable(Unit unit) => unit == _selection.Selected && !_selection.IsSpellPending;
+
+        private void SetButton(ActionButtonView view, string label, string cost, bool usable, bool active)
+        {
+            view.Set(label, cost, active ? activeColor : buttonColor, active ? activeBorderColor : borderColor, usable || active ? 1f : unusableAlpha);
+        }
+
+        /// <summary>스킬 버튼 템플릿을 복제해 버튼 줄 맨 앞에 평타 버튼을 만든다(아이콘 = 기본 공격 아이콘, 글자 "공격").</summary>
         private void CreateAttackButton()
         {
             _attackButton = Instantiate(skillTemplate, skillContainer);
             _attackButton.name = "BasicAttack";
             _attackButton.transform.SetAsFirstSibling();
             _attackButton.gameObject.SetActive(true);
-            var size = _attackButton.GetComponent<LayoutElement>();
-            if (size != null && attackButtonWidth > 0f)
-                size.minWidth = size.preferredWidth = attackButtonWidth;
-            _attackButton.SetArt(null, 0.5f, Color.white);
+            _attackButton.SetIcon(_session.Content.Lobby.Characters?.BasicAttackIcon);
 
             _attackButton.Button.onClick.AddListener(OnAttackClicked);
             HoverRelay relay = HoverRelay.Attach(_attackButton.gameObject);
@@ -79,16 +79,15 @@ namespace MiniChess.Client.UI
             relay.Exited += () => _selection.PreviewAttack(false);
         }
 
-        /// <summary>평타 버튼: 내 유닛이면 누를 수 있고, 공격할 대상이 있으면 사용 가능 색, 평타 지정 중이면 강조. 비용은 AP 게이지 미리보기로 보인다.</summary>
+        /// <summary>평타 버튼: 내 유닛이면 누를 수 있고, 공격할 대상이 있으면 사용 가능 색, 평타 지정 중이면 강조.</summary>
         private void RefreshAttackButton(Unit unit)
         {
-            bool own = unit == _selection.Selected;
+            bool own = IsOperable(unit);
             GameController game = _session.Game;
             bool usable = own && (game.GetAttackTargets(unit.Id).Count > 0 || game.GetAttackableObstacles(unit.Id).Count > 0);
             bool active = own && _selection.IsAttackPending;
             _attackButton.Button.interactable = own;
-            _attackButton.Set("평타", string.Empty, _session.Content.Lobby.Characters?.BasicAttackIcon,
-                active ? activeColor : usable ? usableColor : unusableColor, active ? activeBorderColor : borderColor);
+            SetButton(_attackButton, "공격", HudPalette.Ap(_session.State.Rules.GetBasicAttackCost(unit.Team)), usable, active);
         }
 
         private void OnAttackClicked()
@@ -100,7 +99,7 @@ namespace MiniChess.Client.UI
         }
 
         /// <summary>
-        /// 설명 말풍선: 마우스를 올린 상태 칸 → 마우스를 올린 스킬 버튼 → 지정 중인 스킬 버튼 순으로 하나를 그 위에 띄운다. 설명이 없으면 숨긴다.
+        /// 설명 말풍선: 마우스를 올린 상태 칸 → 마우스를 올린 스펠 버튼 → 마우스를 올린 스킬 버튼 → 지정 중인 스킬 버튼 순으로 하나를 그 위에 띄운다. 설명이 없으면 숨긴다.
         /// </summary>
         private void RefreshTooltip()
         {
@@ -112,6 +111,12 @@ namespace MiniChess.Client.UI
             if (TryGetStatusText(_hoverChip, out string statusText))
             {
                 _tooltip.Show((RectTransform)_chips[_hoverChip].transform, statusText);
+                return;
+            }
+
+            if (_hoverSpell && TryGetSpellText(out string spellText))
+            {
+                _tooltip.Show((RectTransform)spellButton.transform, spellText);
                 return;
             }
 

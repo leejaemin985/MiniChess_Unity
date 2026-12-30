@@ -86,7 +86,7 @@
 그 위를 로비(`LobbyScreenView`)가 덮는다. 방 목록에서 방 만들기, 빠른 입장, 방 입장을 고르면 온라인(`StartOnline`)으로, 위쪽 톱니의 개발용 설정(서버 주소, 로컬 플레이)에서 로컬 플레이를 고르면 로컬(`StartLocal`)로 경기를 만든다. 아이디로 로그인했으면 서버는 로그인한 서버(`GameSession.LoginServerUrl`)이고 설정의 서버 주소는 보이기만 한다. 게스트(에디터에서 경기 씬을 바로 실행)면 설정의 서버 주소를 쓰고, 비워 두면 기본 서버(`NetworkSettings.ServerUrl`)를 쓴다. 로비의 뒤로 가기는 방에서 나가거나(대기방) 로그아웃하고 로그인 씬으로 돌아간다(방 목록). `BeginGame` 은 맵 씬의 칸이 코어 보드와 맞는지 보고(`MapSceneSettings.Validate`) 전투 자원을 준비한 뒤(`GameContent.PrepareBattle`) 경기 화면을 연다(`BattleScreen.Open`: 뷰를 지으며 전투 자원을 넘긴다).
 
 ### 명령 하나
-1. `BattleSelection`(입력은 `SelectionController` 가 넘기고, 칠할 칸도 그것이 보드에 그린다): 클릭 → 후보 → 확정 → `GameSession.TryMove` / `TryAttack` / `TryUseSkill` 등
+1. `BattleSelection`(입력은 `SelectionController` 가 넘기고, 칠할 칸도 그것이 보드에 그린다): 클릭 → 후보 → 확정 → `GameSession.TryMove` / `TryAttack` / `TryUseSkill` / `TryCastSpell` 등. 팀 스펠은 유닛 선택과 무관한 지정 모드다(`BattleSelection.Spell`, `PendingSpell`)
 2. `MatchSession.Submit`(요청 팀과 턴 번호를 채운다) → `IMatchChannel.Submit`. 로컬은 `LocalMatchHost` 가 `CommandExecutor` 로 바로 실행하고, 온라인은 `OnlineMatchClient` 가 서버로 보낸다.
 3. 반영되면 `Updated(시점 경기, 보이는 이벤트)` → `GameSession.OnMatchUpdated` → `BattleScreen.Present` → `BattlePresenter.Present`
 4. 기본 공격과 타격 이벤트가 있는 스킬은 모션을 먼저 시작하고, 타격 시점까지 나머지 연출과 반영을 미룬다. 그동안 온 갱신은 차례를 기다린다.
@@ -94,7 +94,7 @@
 
 `StateChanged` 는 보이는 경기가 바뀔 때(새 경기, 결과 반영, 경기 화면 닫기)만 울린다. 연결과 대기방, 서버 결과 대기, 연출 시작 같은 진행 상태는 `StatusChanged` 로 따로 알리고, 버튼과 접속 화면(HUD, 유닛 정보 패널, 로비, 상단 바)만 받는다. 선택은 행동을 보낼 때 후보를 지우고, 경기 상태가 바뀔 때만 다시 맞춘다(안내나 재접속으로 고르던 스킬 대상이 지워지지 않는다).
 
-거부되면 `Rejected` → `FailReasonText` → 토스트(`GameSession.ActionFailed`). 행동하기 전에 이유를 보일 때는 Core 조회(`GetBasicAttackFailReason`, `GetAttackObstacleFailReason`, `GetSkillFailReason`, `SkillInfo.Usable`, `MovePreview.FailReason`)를 쓴다.
+거부되면 `Rejected` → `FailReasonText` → 토스트(`GameSession.ActionFailed`). 행동하기 전에 이유를 보일 때는 Core 조회(`GetBasicAttackFailReason`, `GetAttackObstacleFailReason`, `GetSkillFailReason`, `SkillInfo.Usable`, `SpellInfo.Usable`, `MovePreview.FailReason`)를 쓴다.
 
 ### 로컬 경기
 `LocalMatchHost` 가 실제 경기(`Authority`)를 갖는다. 사람 한 팀 vs 봇이면 사람 팀 시점 스냅샷과 걸러진 이벤트를 넘겨 온라인과 같은 숨김 규칙을 쓴다. 한 화면 교대와 봇끼리는 실제 경기를 그대로 넘긴다.
@@ -139,7 +139,7 @@
 6. 그 캐릭터만 쓰는 코드는 `Visuals/Characters/{이름}/`(부품), `Visuals/Effects/Characters/{이름}/`(이펙트)에 둔다. 공용 코드에 그 타입을 적지 않는다(3장 4번)
 
 ### 새 스펠의 화면
-- `SpellVisualCatalog` 에 스펠 Id 로 아이콘(흰색 투명), 색, 설명을 등록한다(빠지면 `VisualCatalogTests` 가 잡는다). 이름, 해금 라운드는 코어 값을 쓴다. 스펠 선택 창은 코어의 스펠 목록을 그대로 보인다.
+- `SpellVisualCatalog` 에 스펠 Id 로 아이콘(흰색 투명), 색, 설명, 전투 안내 문구(고를 칸마다 하나, 지정 없는 스펠은 하나)를 등록한다(빠지면 `VisualCatalogTests` 가 잡는다). 이름, 해금 라운드는 코어 값을 쓴다. 스펠 선택 창은 코어의 스펠 목록을 그대로 보인다. 전투 하단 패널은 아이콘을 카탈로그 색 대신 HUD 보라색으로 칠한다(`UnitInfoPanel.Spell`).
 
 ### 새 이펙트
 - 이펙트 시험 프로젝트(`../MiniChess_EffectTest`)에서 만들고, 완성한 것과 필요한 의존성만 `Assets/Art/Effects/{이름}/` 으로 옮긴다.

@@ -12,12 +12,12 @@ using UnityEngine.UI;
 namespace MiniChess.Client.UI
 {
     /// <summary>
-    /// 화면 위 정보 바(프리팹 Resources/UI/TopBar): 가운데 라운드와 누구 턴인지, 그 아래 남은 턴 시간 게이지, 오른쪽 전투 정보 버튼.
+    /// 화면 위 정보 바(프리팹 Resources/UI/TopBar): 왼쪽에 라운드와 누구 턴인지, 그 아래 남은 턴 시간 게이지, 오른쪽에 전투 정보 버튼과 턴 종료 버튼.
     /// 모양은 프리팹에서 자유롭게 바꾸고, 아래 참조만 유지하면 된다.
     /// 팀 AP 는 여기 두지 않는다(내 팀 AP 는 하단 AP 게이지, 상대 AP 는 전투 정보 창).
     /// 시간 게이지는 제한 시간이 있을 때(온라인)만 보이고, 초 숫자는 마지막 lastSeconds 초에만 보인다.
     /// 서버는 남은 시간만 보내므로 턴이 바뀐 뒤 처음 받은 남은 시간을 그 턴의 전체 시간으로 삼는다(턴 도중 재접속하면 그때부터 가득 찬 게이지).
-    /// 온라인이면 왼쪽 위에 상대 닉네임을 보이고(코드로 만든다), 누르면 PlayerId 태그(닉네임#K7M2)를 보였다 숨긴다.
+    /// 온라인이면 오른쪽 버튼 아래에 상대 닉네임을 보이고(코드로 만든다), 누르면 PlayerId 태그(닉네임#K7M2)를 보였다 숨긴다.
     /// 닉네임은 겹칠 수 있어, 보는 사람이 원할 때 태그로 같은 사람인지 알아보게 한다. 턴 표시도 상대를 닉네임으로 부른다("홍길동 턴").
     /// </summary>
     public class TopBarView : MonoBehaviour
@@ -41,10 +41,13 @@ namespace MiniChess.Client.UI
 
         [Tooltip("전투 정보 창(상대 AP, 점령, 상태이상 설명)을 여닫는 버튼.")]
         [SerializeField] private Button infoButton;
+        [SerializeField] private Button endTurnButton;
+        [Tooltip("누를 수 없으면 턴 종료 버튼 전체를 흐리게 한다.")]
+        [SerializeField] private CanvasGroup endTurnGroup;
 
         private GameSession _session;
 
-        /// <summary>상대 닉네임(온라인, 왼쪽 위). 누르면 태그를 보였다 숨긴다.</summary>
+        /// <summary>상대 닉네임(온라인, 오른쪽 위). 누르면 태그를 보였다 숨긴다.</summary>
         private TextMeshProUGUI _opponentText;
 
         /// <summary>상대 태그를 보이는지와 그 기준 경기(새 경기면 다시 숨긴다).</summary>
@@ -67,13 +70,12 @@ namespace MiniChess.Client.UI
 
             KoreanFont.ApplyToDefaultTexts(gameObject);
             infoButton.onClick.AddListener(() => InfoClicked?.Invoke());
+            endTurnButton.onClick.AddListener(() => _session.TryEndTurn());
             BuildOpponentName();
             _session.StateChanged += Refresh;
             _session.StatusChanged += Refresh;
-            if (_session.State != null)
-                Refresh();
-            else
-                RefreshTimer();
+            Refresh();
+            RefreshTimer();
         }
 
         private void OnDestroy()
@@ -90,15 +92,15 @@ namespace MiniChess.Client.UI
             RefreshTimer();
         }
 
-        /// <summary>왼쪽 위(전투 정보 버튼의 맞은편)에 상대 닉네임 칸을 만든다. 누르면 태그를 보였다 숨긴다.</summary>
+        /// <summary>오른쪽 위(턴 종료 버튼 아래)에 상대 닉네임 칸을 만든다. 누르면 태그를 보였다 숨긴다.</summary>
         private void BuildOpponentName()
         {
-            _opponentText = UiFactory.CreateText(turnText.transform.parent, "OpponentName", 30f, TextAlignmentOptions.Left);
+            _opponentText = UiFactory.CreateText(turnText.transform.parent, "OpponentName", 30f, TextAlignmentOptions.Right);
             _opponentText.enableAutoSizing = true;
             _opponentText.fontSizeMin = 18f;
             _opponentText.fontSizeMax = 30f;
             _opponentText.raycastTarget = true;
-            UiFactory.Place(_opponentText.rectTransform, new Vector2(0f, 1f), new Vector2(24f, -24f), new Vector2(236f, 76f));
+            UiFactory.Place(_opponentText.rectTransform, new Vector2(1f, 1f), new Vector2(-30f, -104f), new Vector2(360f, 44f));
 
             var button = _opponentText.gameObject.AddComponent<Button>();
             button.targetGraphic = _opponentText;
@@ -144,6 +146,10 @@ namespace MiniChess.Client.UI
         {
             RefreshOpponent();
             GameState state = _session.State;
+            // 이 화면에서 조작하지 않는 팀(봇, 온라인 상대)의 턴이거나 서버 결과 대기/행동 연출 중에는 턴을 끝낼 수 없다.
+            bool canEndTurn = state != null && state.Phase == GamePhase.Battle && _session.IsLocallyControlled(state.CurrentTeam) && !_session.IsBusy;
+            endTurnButton.interactable = canEndTurn;
+            endTurnGroup.alpha = canEndTurn ? 1f : 0.45f;
             if (state == null)
                 return;
 
