@@ -44,6 +44,8 @@ namespace MiniChess.Client.Board
         [SerializeField] private Color pushDestinationColor = new Color(1f, 0.47f, 0.66f);
         [SerializeField] private Color pathColor = new Color(0.45f, 1f, 0.92f);
         [SerializeField] private Color candidateColor = new Color(1f, 0.81f, 0.48f);
+        [Tooltip("팀 스펠의 대상 칸. 평타 대상과 같은 모양에 이 색만 쓴다.")]
+        [SerializeField] private Color spellColor = new Color(0.69f, 0.36f, 1f);
 
         [Header("Cell Effects")]
         [SerializeField] private Color healFieldColor = new Color(0.35f, 0.9f, 0.45f);
@@ -314,6 +316,8 @@ namespace MiniChess.Client.Board
                 case CellHighlight.AttackRange: return new Style(kind, attackColor, Marker.None, 0.45f, 0.045f);
                 case CellHighlight.Path: return new Style(kind, pathColor, Marker.Path, 0.7f, 0.12f, Direction(_selectedCell, position));
                 case CellHighlight.Candidate: return new Style(kind, candidateColor, occupied && position != _selectedCell ? Marker.Target : Marker.Destination, 0.94f, 0.18f);
+                case CellHighlight.SpellTarget: return new Style(kind, spellColor, occupied ? Marker.Target : Marker.None, 0.68f, 0.14f);
+                case CellHighlight.SpellChosen: return new Style(kind, spellColor, occupied ? Marker.Target : Marker.Destination, 0.94f, 0.3f);
                 case CellHighlight.Landing: return new Style(kind, moveColor, Marker.Footprints, 0.64f, 0.08f);
                 default: return default;
             }

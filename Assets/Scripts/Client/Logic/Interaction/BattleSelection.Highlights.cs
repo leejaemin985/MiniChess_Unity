@@ -37,6 +37,12 @@ namespace MiniChess.Client.Interaction
         {
             _highlights.Clear();
 
+            if (_spell != null)
+            {
+                MarkSpellTargeting();
+                return;
+            }
+
             // 후보나 지정 모드가 있으면 버튼 사거리 미리보기보다 그것을 먼저 보여준다.
             bool idle = _skill == null && !_attackPending && _actionCandidate == CandidateKind.None;
             if (idle && _previewSkillId != null && MarkSkillPreview())

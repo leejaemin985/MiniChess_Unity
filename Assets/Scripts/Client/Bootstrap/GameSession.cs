@@ -314,6 +314,8 @@ namespace MiniChess.Client.Bootstrap
         public bool TryUseSkill(Unit caster, string skillId, IReadOnlyList<Position> targets, AreaRotation rotation = AreaRotation.R0) =>
             _match.TryUseSkill(caster, skillId, targets, rotation);
 
+        public bool TryCastSpell(IReadOnlyList<Position> targets) => _match.TryCastSpell(targets);
+
         public bool TryEndTurn() => _match.TryEndTurn();
 
         /// <summary>봇이 고른 행동을 사람 입력과 같은 경로(뷰 동기화 포함)로 요청한다. 요청 팀은 행동의 팀이다.</summary>

@@ -19,11 +19,12 @@ namespace MiniChess.Client.Interaction
     ///     - 회전하는 범위의 스킬(기준 칸을 고정해도 회전으로 적용 칸이 달라지는 스킬): 후보의 기준 칸을 다시 누르거나, 하단 회전 버튼, PC 우클릭으로
     ///       범위를 시계 방향 90도씩 돌린다(이때 우클릭은 취소가 아니다. 취소는 다른 칸 좌클릭, 스킬 버튼, 취소 버튼). 지금 방향으로 쓸 수 없으면 확정만 막는다.
     ///   평타 모드: 평타 버튼 → 이동 칸 대신 기본 공격 사거리와 대상만 보임 → 대상(적, 장애물)을 누르면 공격 후보. 다른 칸을 누르면 평타 지정을 끝낸다.
+    ///   스펠 모드: 스펠 버튼 → 대상 칸(보라) → 다 고르면 후보. 유닛이 아니라 팀이 쓰므로 고른 유닛과 무관하고, 다른 칸을 누르면 스펠 지정을 끝낸다.
     ///   후보가 있으면 하단에 취소/확정 버튼이 뜬다(UnitInfoPanel). 실제 AP 는 확정한 행동이 성공한 뒤에 차감된다.
     /// 실행 가능 여부 판정은 경기 쪽(ISelectionHost → 코어)에 맡기고, 거부 이유 표시도 그쪽이 한다.
     /// 어떤 칸을 어떤 색으로 칠할지(Highlights)까지 정하고, 입력을 받아 넘기고 보드에 그리는 일은 Unity 쪽(SelectionController)이 한다.
     /// 부분 파일: 하단 버튼(스킬, 평타, 회전, 확정, 취소)이 부르는 것은 BattleSelection.Buttons, 보드 입력과 상태 변경은 BattleSelection.Input,
-    /// 칠할 칸은 BattleSelection.Highlights.
+    /// 팀 스펠 지정은 BattleSelection.Spell, 칠할 칸은 BattleSelection.Highlights.
     /// </summary>
     public partial class BattleSelection
     {
@@ -82,6 +83,8 @@ namespace MiniChess.Client.Interaction
         {
             get
             {
+                if (_spell != null)
+                    return _spell.IsComplete ? CandidateKind.Spell : CandidateKind.None;
                 if (_selected == null)
                     return CandidateKind.None;
                 if (_skill != null)
@@ -101,6 +104,7 @@ namespace MiniChess.Client.Interaction
                     case CandidateKind.Attack:
                     case CandidateKind.AttackObstacle: return BasicAttackCost;
                     case CandidateKind.Skill: return GetSkillCost(_skill.Id);
+                    case CandidateKind.Spell: return _spell.ApCost;
                     default: return 0;
                 }
             }
@@ -116,6 +120,8 @@ namespace MiniChess.Client.Interaction
             {
                 if (Candidate != CandidateKind.None)
                     return CandidateCost;
+                if (_spell != null)
+                    return _spell.ApCost;
                 if (_attackPending)
                     return BasicAttackCost;
                 if (_skill != null || _previewSkillId != null)
@@ -124,8 +130,8 @@ namespace MiniChess.Client.Interaction
             }
         }
 
-        /// <summary>PreviewApCost 를 쓸 팀(미리보는 행동의 유닛 팀). 미리보기가 없으면 null.</summary>
-        public Team? PreviewApTeam => PreviewApCost > 0 ? CostUnit?.Team : null;
+        /// <summary>PreviewApCost 를 쓸 팀(미리보는 행동의 유닛이나 스펠의 팀). 미리보기가 없으면 null.</summary>
+        public Team? PreviewApTeam => PreviewApCost > 0 ? _spell?.Team ?? CostUnit?.Team : null;
 
         /// <summary>미리보는 행동의 유닛(PreviewApTeam 과 같은 기준). 테스트 규칙의 AP 무료 판정에 쓴다.</summary>
         private Unit CostUnit => Candidate != CandidateKind.None || _skill != null || _attackPending ? _selected : Displayed;
@@ -168,7 +174,7 @@ namespace MiniChess.Client.Interaction
             _attackTargets.Clear();
             _attackObstacles.Clear();
             ClearActionCandidate();
-            ClearSkillMode();
+            ClearPendingModes();
             Redraw();
             SelectionChanged?.Invoke();
         }
@@ -182,7 +188,7 @@ namespace MiniChess.Client.Interaction
             _attackTargets.Clear();
             _attackObstacles.Clear();
             ClearActionCandidate();
-            ClearSkillMode();
+            ClearPendingModes();
 
             Redraw();
             SelectionChanged?.Invoke();
@@ -193,7 +199,7 @@ namespace MiniChess.Client.Interaction
             _selected = unit;
             _inspected = null;
             ClearActionCandidate();
-            ClearSkillMode();
+            ClearPendingModes();
 
             GameController game = Game;
             _moveDestinations.Clear();
@@ -225,11 +231,12 @@ namespace MiniChess.Client.Interaction
             _movePreview = null;
         }
 
-        /// <summary>지정 모드(스킬, 평타)를 끝낸다.</summary>
-        private void ClearSkillMode()
+        /// <summary>지정 모드(스킬, 평타, 스펠)를 끝낸다.</summary>
+        private void ClearPendingModes()
         {
             _attackPending = false;
             _skill = null;
+            _spell = null;
         }
 
         private int GetSkillCost(string skillId)

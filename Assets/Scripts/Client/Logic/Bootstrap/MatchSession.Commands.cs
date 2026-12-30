@@ -46,6 +46,12 @@ namespace MiniChess.Client.Bootstrap
             return SubmitAsActor(new UseSkillMessage { UnitId = caster.Id, SkillId = skillId, Targets = targets.ToList(), Rotation = rotation });
         }
 
+        /// <summary>배치 때 고른 팀 스펠을 쓴다. 지정 칸은 지정 순(지정 없는 스펠이면 빈 목록).</summary>
+        public bool TryCastSpell(IReadOnlyList<Position> targets)
+        {
+            return SubmitAsActor(new CastSpellMessage { Targets = targets.ToList() });
+        }
+
         public bool TryEndTurn()
         {
             return SubmitAsActor(new EndTurnMessage());

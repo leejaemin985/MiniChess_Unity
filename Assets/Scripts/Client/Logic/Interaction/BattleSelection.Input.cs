@@ -36,6 +36,12 @@ namespace MiniChess.Client.Interaction
                 return;
             }
 
+            if (_spell != null)
+            {
+                OnSpellTargetClicked(clicked.Value);
+                return;
+            }
+
             if (_skill != null)
             {
                 OnSkillTargetClicked(clicked.Value);
@@ -121,6 +127,12 @@ namespace MiniChess.Client.Interaction
             if (!AcceptsInput(State))
                 return;
 
+            if (_spell != null)
+            {
+                UndoSpell();
+                return;
+            }
+
             // 회전하는 범위의 스킬을 지정 중이면 우클릭은 회전이다.
             if (CanRotatePending)
             {
@@ -170,7 +182,7 @@ namespace MiniChess.Client.Interaction
             return unitCell;
         }
 
-        /// <summary>행동 성공/턴 종료/새 경기 후(경기 쪽의 StateChanged) 선택을 현재 상태에 맞춘다. 스킬 지정 모드와 후보는 끝낸다.</summary>
+        /// <summary>행동 성공/턴 종료/새 경기 후(경기 쪽의 StateChanged) 선택을 현재 상태에 맞춘다. 스킬·스펠 지정 모드와 후보는 끝낸다.</summary>
         public void OnStateChanged()
         {
             GameState state = State;
@@ -181,7 +193,7 @@ namespace MiniChess.Client.Interaction
 
             Unit unit = _selected;
             ClearActionCandidate();
-            ClearSkillMode();
+            ClearPendingModes();
 
             if (unit == null || !unit.IsPlaced || state.IsGameOver || unit.Team != state.CurrentTeam)
             {
@@ -295,7 +307,11 @@ namespace MiniChess.Client.Interaction
         private bool IsActionable(Position cell, bool isUnit)
         {
             GameState state = State;
-            if (!AcceptsInput(state) || state.IsGameOver || _selected == null || !_selected.IsPlaced)
+            if (!AcceptsInput(state) || state.IsGameOver)
+                return false;
+            if (_spell != null)
+                return IsSpellCell(cell);
+            if (_selected == null || !_selected.IsPlaced)
                 return false;
 
             if (_skill != null)

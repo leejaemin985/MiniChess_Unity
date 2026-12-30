@@ -35,7 +35,7 @@ namespace MiniChess.Client.Interaction
             }
 
             ClearActionCandidate();
-            _attackPending = false;
+            ClearPendingModes();
             _skill = new PendingSkill(skill, targets);
             Redraw();
             SelectionChanged?.Invoke();
@@ -59,7 +59,7 @@ namespace MiniChess.Client.Interaction
             }
 
             ClearActionCandidate();
-            ClearSkillMode();
+            ClearPendingModes();
             _attackPending = true;
             Redraw();
             SelectionChanged?.Invoke();
@@ -125,14 +125,14 @@ namespace MiniChess.Client.Interaction
             if (_skill == null)
                 return;
 
-            ClearSkillMode();
+            ClearPendingModes();
             Redraw();
             SelectionChanged?.Invoke();
         }
 
         /// <summary>
         /// 후보 행동을 실행한다. 보내면 후보와 지정 모드를 끝낸다(유닛 선택은 결과가 반영될 때 OnStateChanged 에서 새 상태로 다시 맞춘다).
-        /// 실패하면(거부 이유는 경기 쪽이 알린다) 이동/공격 후보는 지우고, 스킬은 처음부터 다시 고르게 한다.
+        /// 실패하면(거부 이유는 경기 쪽이 알린다) 이동/공격/스펠 후보는 지우고, 스킬은 처음부터 다시 고르게 한다.
         /// </summary>
         public void ConfirmCandidate()
         {
@@ -156,6 +156,9 @@ namespace MiniChess.Client.Interaction
                 case CandidateKind.Skill:
                     sent = _host.TryUseSkill(_selected, _skill.Id, _skill.CommandTargets(_selected), _skill.Rotation);
                     break;
+                case CandidateKind.Spell:
+                    sent = _host.TryCastSpell(_spell.Chosen.ToArray());
+                    break;
                 default:
                     return;
             }
@@ -163,7 +166,7 @@ namespace MiniChess.Client.Interaction
             if (sent)
             {
                 ClearActionCandidate();
-                ClearSkillMode();
+                ClearPendingModes();
                 Redraw();
                 SelectionChanged?.Invoke();
             }
@@ -180,9 +183,15 @@ namespace MiniChess.Client.Interaction
                 RotateSkill(1);
         }
 
-        /// <summary>후보 행동을 취소한다(취소 버튼). 유닛 선택은 그대로 두고, 스킬/평타 지정 중이었으면 그것도 끝낸다.</summary>
+        /// <summary>후보 행동을 취소한다(취소 버튼). 유닛 선택은 그대로 두고, 스킬/평타/스펠 지정 중이었으면 그것도 끝낸다.</summary>
         public void CancelCandidate()
         {
+            if (_spell != null)
+            {
+                CancelSpell();
+                return;
+            }
+
             if (_skill != null)
             {
                 CancelSkill();

@@ -35,5 +35,11 @@ namespace MiniChess.Client.Board
 
         /// <summary>범위 안에서 실제 피해 대상이 되는 적 또는 장애물.</summary>
         SkillHit,
+
+        /// <summary>팀 스펠로 지정할 수 있는 칸. 평타 대상과 같은 모양을 보라색으로 그린다.</summary>
+        SpellTarget,
+
+        /// <summary>팀 스펠로 고른 칸(지정 없는 스펠이면 적용될 아군).</summary>
+        SpellChosen,
     }
 }

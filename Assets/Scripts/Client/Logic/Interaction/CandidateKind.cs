@@ -8,5 +8,6 @@ namespace MiniChess.Client.Interaction
         Attack,
         AttackObstacle,
         Skill,
+        Spell,
     }
 }

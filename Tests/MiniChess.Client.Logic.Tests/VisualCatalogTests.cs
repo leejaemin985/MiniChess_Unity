@@ -1,6 +1,8 @@
 using System.Text.RegularExpressions;
 using MiniChess.Client.Common;
 using MiniChess.Client.Tests.Support;
+using MiniChess.Core.Presets;
+using MiniChess.Core.Spells;
 using Xunit;
 
 namespace MiniChess.Client.Tests
@@ -52,6 +54,25 @@ namespace MiniChess.Client.Tests
             IEnumerable<string> ids = ReadIds("Assets/Resources/SpellVisualCatalog.asset", "spellId").Select(entry => entry.Id);
 
             Assert.Equal(CoreIds.Get(CoreIdKind.Spell).OrderBy(id => id), ids.OrderBy(id => id));
+        }
+
+        /// <summary>전투 안내 문구는 고를 칸마다 하나, 지정 없는 스펠은 하나다.</summary>
+        [Fact]
+        public void EverySpell_HasAPromptPerTarget()
+        {
+            var counts = new Dictionary<string, int>();
+            string id = null;
+            foreach (string line in File.ReadLines(Path.Combine(RepositoryPaths.Root, "Assets/Resources/SpellVisualCatalog.asset")))
+            {
+                Match entry = Regex.Match(line, @"^  - spellId:\s*(\S+)");
+                if (entry.Success)
+                    counts[id = entry.Groups[1].Value] = 0;
+                else if (id != null && Regex.IsMatch(line, @"^    - \S"))
+                    counts[id]++;
+            }
+
+            foreach (SpellDefinition spell in SpellCatalog.Create(PrototypeTestPreset.CreateSpellRules()).All)
+                Assert.Equal(Math.Max(1, spell.TargetCount), counts[spell.Id]);
         }
 
         /// <summary>path(.asset 파일 하나, 또는 폴더 안의 .asset 전부)에서 "field: 값" 줄의 값들.</summary>

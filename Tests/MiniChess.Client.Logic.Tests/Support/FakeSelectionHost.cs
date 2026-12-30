@@ -49,6 +49,9 @@ namespace MiniChess.Client.Tests.Support
             Send($"Skill {caster.Id} {skillId} [{string.Join(" ", targets)}] {rotation}",
                 () => Game.UseSkill(new UseSkillRequest(caster.Team, caster.Id, skillId, targets, rotation)).Success);
 
+        public bool TryCastSpell(IReadOnlyList<Position> targets) =>
+            Send($"Spell [{string.Join(" ", targets)}]", () => Game.CastSpell(new CastSpellRequest(Game.State.CurrentTeam, targets)).Success);
+
         private bool Send(string command, Func<bool> execute)
         {
             Sent.Add(command);

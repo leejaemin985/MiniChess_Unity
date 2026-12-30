@@ -31,5 +31,8 @@ namespace MiniChess.Client.Interaction
         bool TryAttackObstacle(Unit attacker, Position target);
 
         bool TryUseSkill(Unit caster, string skillId, IReadOnlyList<Position> targets, AreaRotation rotation);
+
+        /// <summary>지금 턴인 팀의 스펠을 쓴다. 지정 칸은 지정 순.</summary>
+        bool TryCastSpell(IReadOnlyList<Position> targets);
     }
 }
