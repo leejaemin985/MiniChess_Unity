@@ -24,8 +24,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1392245248446019331}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.04597841, y: 0.043919183, z: 0.6357735, w: 0.7692524}
-  m_LocalPosition: {x: -0.002250307, y: 0.050683673, z: 0.0010468959}
+  m_LocalRotation: {x: 0.01935827, y: 0.014699384, z: 0.6546919, w: 0.75550497}
+  m_LocalPosition: {x: -0.0029856144, y: 0.038003318, z: 0.00052277115}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -87,8 +87,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3795793093590025612}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.6909666, y: 0.70690084, z: -0.10286739, w: -0.11079166}
-  m_LocalPosition: {x: 0.0023200754, y: 0.045298673, z: -0.00036222336}
+  m_LocalRotation: {x: 0.28978708, y: 0.33704293, z: 0.58949107, w: 0.6744819}
+  m_LocalPosition: {x: -0.0022304782, y: 0.040456306, z: 0.0025047485}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -142,22 +142,6 @@ PrefabInstance:
     - target: {fileID: -8679921383154817045, guid: 7e08ed6c06e434c4695498c7cf6b474c, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -6296338333183606036, guid: 7e08ed6c06e434c4695498c7cf6b474c, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: -0.009891513
-      objectReference: {fileID: 0}
-    - target: {fileID: -6296338333183606036, guid: 7e08ed6c06e434c4695498c7cf6b474c, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: -0.040567197
-      objectReference: {fileID: 0}
-    - target: {fileID: -5876720902585580893, guid: 7e08ed6c06e434c4695498c7cf6b474c, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0.012798062
-      objectReference: {fileID: 0}
-    - target: {fileID: -5876720902585580893, guid: 7e08ed6c06e434c4695498c7cf6b474c, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0.22082508
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 7e08ed6c06e434c4695498c7cf6b474c, type: 3}
       propertyPath: m_Name
