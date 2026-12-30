@@ -24,8 +24,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2091695690908485569}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.0060407235, y: -0.0039795935, z: 0.67635256, w: 0.7365426}
-  m_LocalPosition: {x: -0.003080681, y: 0.045156207, z: 0.00065208966}
+  m_LocalRotation: {x: 0.08555809, y: 0.08664561, z: 0.59337586, w: 0.7956616}
+  m_LocalPosition: {x: -0.0023906163, y: 0.04172353, z: 0.002022723}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -87,8 +87,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7515207459085569370}
   serializedVersion: 2
-  m_LocalRotation: {x: -0.105265595, y: -0.11116662, z: 0.6482862, w: 0.7458459}
-  m_LocalPosition: {x: -0.0029354608, y: 0.04852467, z: -0.0015872257}
+  m_LocalRotation: {x: 0.41816783, y: 0.5555786, z: 0.449284, w: 0.5609028}
+  m_LocalPosition: {x: -0.0013299662, y: 0.04084241, z: 0.002986979}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -143,17 +143,25 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: -6006786538850741168, guid: edb811abc63700b4f9405125b82c16c4, type: 3}
+    - target: {fileID: 373174365301673982, guid: edb811abc63700b4f9405125b82c16c4, type: 3}
       propertyPath: m_LocalRotation.x
-      value: 0.06818513
+      value: -0.06300058
       objectReference: {fileID: 0}
-    - target: {fileID: -6006786538850741168, guid: edb811abc63700b4f9405125b82c16c4, type: 3}
+    - target: {fileID: 373174365301673982, guid: edb811abc63700b4f9405125b82c16c4, type: 3}
       propertyPath: m_LocalRotation.z
-      value: 0.04682187
+      value: 0.0091293035
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: edb811abc63700b4f9405125b82c16c4, type: 3}
       propertyPath: m_Name
       value: Inquisitor
+      objectReference: {fileID: 0}
+    - target: {fileID: 4164213433230802979, guid: edb811abc63700b4f9405125b82c16c4, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0.0016511902
+      objectReference: {fileID: 0}
+    - target: {fileID: 4164213433230802979, guid: edb811abc63700b4f9405125b82c16c4, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0.013657563
       objectReference: {fileID: 0}
     - target: {fileID: 5866666021909216657, guid: edb811abc63700b4f9405125b82c16c4, type: 3}
       propertyPath: m_Controller
