@@ -13,7 +13,6 @@ MonoBehaviour:
   m_Name: SCULPTOR
   m_EditorClassIdentifier: 
   characterId: SCULPTOR
-  displayName: "\uC870\uAC01\uAC00"
   tagline: "\uBD09\uC778\uACFC \uC790\uB9AC \uAD50\uC815\uC73C\uB85C \uD310\uC744
     \uC9DC\uC694"
   illustration: {fileID: 21300000, guid: 09210216195494a46906ff71360d0970, type: 3}

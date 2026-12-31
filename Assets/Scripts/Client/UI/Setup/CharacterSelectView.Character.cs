@@ -21,7 +21,7 @@ namespace MiniChess.Client.UI
             if (art != null)
                 illustration.SetAnchored(art, visual.FaceCenter.y, illustrationFaceFromTop, Color.white);
 
-            nameText.text = character != null ? ShortName(character) : string.Empty;
+            nameText.text = character != null ? character.Name : string.Empty;
             taglineText.text = visual != null ? visual.Tagline : string.Empty;
 
             RefreshSkills(character);

@@ -49,8 +49,6 @@ namespace MiniChess.Client.Visuals
     {
         [SerializeField, CoreId(CoreIdKind.Character)] private string characterId;
 
-        [Tooltip("캐릭터 선택 화면에 보일 짧은 이름(예: 화학자). 비우면 코어 캐릭터 이름.")]
-        [SerializeField] private string displayName;
         [Tooltip("캐릭터 선택 화면에서 이름 아래 보일 한 줄 소개.")]
         [SerializeField] private string tagline;
 
@@ -99,9 +97,6 @@ namespace MiniChess.Client.Visuals
         [NonSerialized] private Sprite _faceSprite;
 
         public string CharacterId => characterId;
-
-        /// <summary>짧은 이름. 비어 있으면 null(코어 이름을 쓴다).</summary>
-        public string DisplayName => string.IsNullOrWhiteSpace(displayName) ? null : displayName;
 
         public string Tagline => tagline;
         public Sprite Illustration => illustration;

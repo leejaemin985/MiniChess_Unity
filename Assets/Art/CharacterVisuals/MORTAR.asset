@@ -13,7 +13,6 @@ MonoBehaviour:
   m_Name: MORTAR
   m_EditorClassIdentifier: 
   characterId: MORTAR
-  displayName: "\uBC15\uACA9\uD3EC"
   tagline: "\uBA40\uB9AC\uC11C \uD3EC\uACA9\uD574 \uC801\uC744 \uBC00\uC5B4\uB0B4\uC694"
   illustration: {fileID: 21300000, guid: 806a45ba4d8097842aa88886622e13ba, type: 3}
   faceCenter: {x: 0.58125, y: 0.5125}

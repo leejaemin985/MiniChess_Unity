@@ -157,11 +157,7 @@ namespace MiniChess.Client.UI
             }
         }
 
-        /// <summary>선택 화면과 같은 짧은 이름. 없으면 코어 캐릭터 이름.</summary>
-        private string CharacterName(IReadOnlyList<CharacterDefinition> characters, string characterId)
-        {
-            string coreName = characters.FirstOrDefault(c => c.Id == characterId)?.Name ?? characterId;
-            return Characters != null ? Characters.FindShortName(characterId, coreName) : coreName;
-        }
+        private static string CharacterName(IReadOnlyList<CharacterDefinition> characters, string characterId) =>
+            characters.FirstOrDefault(c => c.Id == characterId)?.Name ?? characterId;
     }
 }

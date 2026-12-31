@@ -47,6 +47,16 @@ namespace MiniChess.Client.Tests
             Assert.DoesNotContain(ids, string.IsNullOrEmpty);
         }
 
+        /// <summary>화면의 캐릭터 이름은 코어 이름 하나를 쓴다. 비거나 겹치면 화면에서 구분되지 않는다.</summary>
+        [Fact]
+        public void CharacterNames_AreFilledAndUnique()
+        {
+            string[] names = PrototypeTestPreset.CreateCharacters().Select(character => character.Name).ToArray();
+
+            Assert.DoesNotContain(names, string.IsNullOrWhiteSpace);
+            Assert.Equal(names.Length, names.Distinct().Count());
+        }
+
         /// <summary>스펠 선택 창은 코어의 스펠을 모두 보이므로 표시 데이터도 모두 있어야 한다.</summary>
         [Fact]
         public void EverySpell_HasAVisual()

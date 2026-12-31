@@ -244,9 +244,7 @@ namespace MiniChess.Client.UI
                 portraitPlaceholder.SetActive(face == null);
             portraitFrame.color = unit == _selection.Selected ? portraitColor : _teamColor(unit.Team);
 
-            CharacterVisualCatalog visuals = _session.Content.Lobby.Characters;
-            string fullName = unit.Stats.Base.Name;
-            nameText.text = visuals != null ? visuals.FindShortName(unit.Stats.Base.Id, fullName) : fullName;
+            nameText.text = unit.Stats.Base.Name;
             hpText.text = $"{unit.Stats.CurrentHp} / {unit.Stats.MaxHp} HP";
 
             SetFill(hpFill, Ratio(unit.Stats.CurrentHp, unit.Stats.MaxHp));

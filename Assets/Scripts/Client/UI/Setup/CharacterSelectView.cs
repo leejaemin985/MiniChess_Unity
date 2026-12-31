@@ -247,7 +247,7 @@ namespace MiniChess.Client.UI
                 card.gameObject.SetActive(show);
                 if (show)
                 {
-                    card.Set(FindFace(character.Id), ShortName(character), character.Id == _focusedId, _placement.LineupDraft.Contains(character.Id),
+                    card.Set(FindFace(character.Id), character.Name, character.Id == _focusedId, _placement.LineupDraft.Contains(character.Id),
                         PlacementDraft.IsConfigured(character));
                 }
             }
@@ -354,9 +354,5 @@ namespace MiniChess.Client.UI
             characterId == null ? null : _cards.Select(c => c.Character).FirstOrDefault(c => c.Id == characterId);
 
         private Sprite FindFace(string characterId) => _visuals != null ? _visuals.FindFace(characterId) : null;
-
-        /// <summary>짧은 이름(CharacterVisual). 없으면 코어 캐릭터 이름.</summary>
-        private string ShortName(CharacterDefinition character) =>
-            _visuals != null ? _visuals.FindShortName(character.Id, character.Name) : character.Name;
     }
 }
