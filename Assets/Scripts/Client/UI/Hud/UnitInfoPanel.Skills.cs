@@ -4,6 +4,7 @@ using MiniChess.Core.Actions;
 using MiniChess.Core.Controller;
 using MiniChess.Core.State;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace MiniChess.Client.UI
 {
@@ -48,12 +49,42 @@ namespace MiniChess.Client.UI
 
                 SetButton(_skillButtons[i], SkillText.Name(unit.Stats.Base.Id, skill.Id, skill.Definition), cost, usable, active);
 
-                float artFocus = 0.5f;
-                Sprite art = _skillDescriptions != null ? _skillDescriptions.FindIcon(skill.Id, out artFocus) : null;
-                _skillButtons[i].SetArt(art, artFocus);
+                SetSkillIcon(_skillButtons[i], skill.Id);
             }
 
+            FitButtonNames();
             RefreshTooltip();
+        }
+
+        /// <summary>전투 아이콘. 아직 없는 스킬은 스킬 그림을 작게 넣는다.</summary>
+        private void SetSkillIcon(ActionButtonView view, string skillId)
+        {
+            Sprite icon = _skillDescriptions != null ? _skillDescriptions.FindBattleIcon(skillId) : null;
+            if (icon != null)
+            {
+                view.SetIcon(icon);
+                return;
+            }
+
+            float focus = 0.5f;
+            Sprite art = _skillDescriptions != null ? _skillDescriptions.FindIcon(skillId, out focus) : null;
+            view.SetArt(art, focus);
+        }
+
+        /// <summary>보이는 버튼의 이름 글자 크기를 가장 긴 이름이 들어가는 크기로 통일한다(버튼마다 글자 크기가 달라 보이지 않게).</summary>
+        private void FitButtonNames()
+        {
+            LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)skillContainer);
+            float size = _attackButton.FittingNameSize();
+            foreach (ActionButtonView view in _skillButtons)
+            {
+                if (view.gameObject.activeSelf)
+                    size = Mathf.Min(size, view.FittingNameSize());
+            }
+
+            _attackButton.SetNameSize(size);
+            foreach (ActionButtonView view in _skillButtons)
+                view.SetNameSize(size);
         }
 
         /// <summary>공격·스킬 버튼을 누를 수 있는 유닛인지: 고른 내 유닛이고 스펠 지정 중이 아니다.</summary>
