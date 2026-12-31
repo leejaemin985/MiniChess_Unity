@@ -18,13 +18,13 @@ MonoBehaviour:
       \uD53C\uD574\uB97C \uC785\uD78C\uB2E4"
     icon: {fileID: 21300000, guid: f99a17e795f39eb4693c573a98bbf166, type: 3}
     iconFocus: 0.5
-    battleIcon: {fileID: 0}
+    battleIcon: {fileID: 8343520724223463638, guid: ff6e32ad29bd2d8418a854ea104217a3, type: 3}
   - skillId: WARRIOR_DASH
     description: "\uC9C1\uC120\uC73C\uB85C \uB3CC\uC9C4\uD55C \uB4A4 \uC55E\uC758
       \uC801\uC5D0\uAC8C {Warrior.Dash.Damage}\uC758 \uD53C\uD574\uB97C \uC785\uD78C\uB2E4"
     icon: {fileID: 21300000, guid: d4f4a50f507ea954c91f586a4d6bda05, type: 3}
     iconFocus: 0.5
-    battleIcon: {fileID: 0}
+    battleIcon: {fileID: -5091928772205571638, guid: cb51c83d3bf188042afb498174a7bb57, type: 3}
   - skillId: ARCHER_AIMED_SHOT
     description: "\uBA3C \uAC70\uB9AC\uC758 \uC801\uC5D0\uAC8C {Archer.AimedShot.Damage}\uC758
       \uD53C\uD574\uB97C \uC785\uD78C\uB2E4"
