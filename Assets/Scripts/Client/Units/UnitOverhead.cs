@@ -14,8 +14,8 @@ namespace MiniChess.Client.Units
     public partial class UnitOverhead : MonoBehaviour
     {
         /// <summary>얼굴 한 변 길이와 테두리 두께(월드 단위).</summary>
-        private const float FaceSize = 0.2f;
-        private const float FaceFrame = 0.05f;
+        private const float FaceSize = 0.4f;
+        private const float FaceFrame = 0.02f;
         /// <summary>몸 꼭대기와 얼굴 사이, 얼굴과 HP 바 사이 간격.</summary>
         private const float FaceGap = 0.08f;
         /// <summary>머리 위 HP 바 크기(월드 단위).</summary>
