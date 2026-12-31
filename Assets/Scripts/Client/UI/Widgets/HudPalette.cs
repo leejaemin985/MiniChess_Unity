@@ -11,8 +11,11 @@ namespace MiniChess.Client.UI
         /// <summary>빈 AP 칸(짙은 회보라 #453C50).</summary>
         public static readonly Color ApEmpty = new Color32(0x45, 0x3C, 0x50, 0xFF);
 
-        /// <summary>쓸 AP 미리보기의 사선(옅은 보라 #DDBEFF).</summary>
-        public static readonly Color ApPreview = new Color32(0xDD, 0xBE, 0xFF, 0xFF);
+        /// <summary>쓸 AP 미리보기 칸의 바탕(주황 #FF7A1A).</summary>
+        public static readonly Color ApPreview = new Color32(0xFF, 0x7A, 0x1A, 0xFF);
+
+        /// <summary>쓸 AP 미리보기 칸의 사선(노랑 #FFE14D).</summary>
+        public static readonly Color ApPreviewHatch = new Color32(0xFF, 0xE1, 0x4D, 0xFF);
 
         /// <summary>HUD 바/버튼 바탕과 테두리.</summary>
         public static readonly Color Panel = new Color32(0x1C, 0x1B, 0x22, 0xF2);

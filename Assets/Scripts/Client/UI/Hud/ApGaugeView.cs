@@ -8,7 +8,7 @@ namespace MiniChess.Client.UI
     /// <summary>
     /// 팀 공용 AP 게이지(하단 패널 맨 위 한 줄). 왼쪽 글자는 "◆ AP 11 / 14", 오른쪽은 1 AP = 1칸, 칸 수는 최대 AP.
     ///   채워진 칸 = 보라, 빈 칸 = 짙은 회보라.
-    ///   미리보기(쓸 AP): 채워진 칸의 오른쪽 끝부터 비용만큼 사선으로 바꾼다. 남은 AP 보다 비싸면 남은 칸만 사선으로 칠하고 글자를 경고색으로 바꾼다.
+    ///   미리보기(쓸 AP): 채워진 칸의 오른쪽 끝부터 비용만큼 주황 바탕에 노란 사선으로 바꾼다. 남은 AP 보다 비싸면 남은 칸만 사선으로 칠하고 글자를 경고색으로 바꾼다.
     /// 칸은 템플릿(비활성 자식)을 복제해 만든다. 모양은 프리팹(UnitInfoPanel 의 ApGauge)에서 바꾸고 참조만 유지하면 된다.
     /// </summary>
     public class ApGaugeView : MonoBehaviour
@@ -51,10 +51,8 @@ namespace MiniChess.Client.UI
                 cell.gameObject.SetActive(i < max);
                 bool filled = i < current;
                 bool spending = filled && i >= spendFrom;
-                Color color = filled ? HudPalette.ApFilled : HudPalette.ApEmpty;
-                color.a = spending ? 0.55f : 1f;
-                cell.color = color;
-                hatch.color = HudPalette.ApPreview;
+                cell.color = spending ? HudPalette.ApPreview : filled ? HudPalette.ApFilled : HudPalette.ApEmpty;
+                hatch.color = HudPalette.ApPreviewHatch;
                 hatch.enabled = spending;
             }
         }
