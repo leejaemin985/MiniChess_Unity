@@ -87,8 +87,7 @@ namespace MiniChess.Bot.Tests
         public void Cancelled_search_returns_early_with_a_legal_action()
         {
             GameController game = BotMatchTests.CreatePresetGame(3);
-            BotMatch.Place(game, Team.Player1, new RandomBot(1));
-            BotMatch.Place(game, Team.Player2, new RandomBot(2));
+            BotMatch.Prepare(game, new RandomBot(1), new RandomBot(2));
             BotMatch.PlayTurn(game, BotFactory.Create(BotDifficulty.Normal, 1));
             var full = new SearchBot(1, new SearchSettings { Depth = 3 });
             var cancelled = new SearchBot(1, new SearchSettings { Depth = 3 });

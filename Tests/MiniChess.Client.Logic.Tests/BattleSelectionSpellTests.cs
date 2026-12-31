@@ -39,8 +39,10 @@ namespace MiniChess.Client.Tests
                 Characters = PrototypeTestPreset.CreateCharacters(),
                 Skills = PrototypeTestPreset.CreateSkills(),
             });
-            Place(Team.Player1, 1, spellId);
-            Place(Team.Player2, 5, spellId);
+            foreach (Team team in new[] { Team.Player1, Team.Player2 })
+                Assert.True(_game.SelectLineup(new SelectLineupRequest(team, Lineup, spellId)).Success);
+            Place(Team.Player1, 1);
+            Place(Team.Player2, 5);
             while (unlocked && _game.GetSpell(Team.Player1).Usable != SpellFailReason.None)
                 Assert.True(_game.EndTurn(new EndTurnRequest(_game.State.CurrentTeam)).Success);
 
@@ -48,11 +50,12 @@ namespace MiniChess.Client.Tests
             _selection = new BattleSelection(_host, () => null);
         }
 
-        private void Place(Team team, int y, string spellId)
+        private static readonly string[] Lineup = { WarriorPiece.PieceId, ArcherPiece.PieceId, SeamstressPiece.PieceId, ScythePiece.PieceId };
+
+        private void Place(Team team, int y)
         {
-            string[] lineup = { WarriorPiece.PieceId, ArcherPiece.PieceId, SeamstressPiece.PieceId, ScythePiece.PieceId };
-            var placements = lineup.Select((id, x) => new UnitPlacement(id, new Position(x, y))).ToList();
-            Assert.True(_game.PlaceUnits(new PlaceUnitsRequest(team, placements, spellId)).Success);
+            var placements = Lineup.Select((id, x) => new UnitPlacement(id, new Position(x, y))).ToList();
+            Assert.True(_game.PlaceUnits(new PlaceUnitsRequest(team, placements)).Success);
         }
 
         private HashSet<Position> Marked(CellHighlight kind) =>

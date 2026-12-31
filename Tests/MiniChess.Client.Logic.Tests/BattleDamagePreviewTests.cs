@@ -30,6 +30,8 @@ namespace MiniChess.Client.Tests
             });
             var pieces = new[] { WarriorPiece.PieceId, AssassinPiece.PieceId, SeamstressPiece.PieceId, ScythePiece.PieceId };
             foreach (var team in new[] { Team.Player1, Team.Player2 })
+                Assert.True(game.SelectLineup(new SelectLineupRequest(team, pieces)).Success);
+            foreach (var team in new[] { Team.Player1, Team.Player2 })
             {
                 int row = team == Team.Player1 ? 1 : 5;
                 var units = pieces.Select((id, x) => new UnitPlacement(id, new Position(x, row))).ToList();

@@ -15,8 +15,8 @@ namespace MiniChess.Client.Interaction
         {
             GameState state = State;
 
-            // 배치 단계 입력은 PlacementDraft 가 처리한다. 경기 전(온라인 상대 대기)과 서버 결과 대기/행동 연출 중에는 무시한다.
-            if (state == null || state.Phase == GamePhase.Setup || _host.IsBusy)
+            // 편성과 배치 단계 입력은 PlacementDraft 가 처리한다. 경기 전(온라인 상대 대기)과 서버 결과 대기/행동 연출 중에는 무시한다.
+            if (state == null || state.Phase == GamePhase.Lineup || state.Phase == GamePhase.Setup || _host.IsBusy)
                 return;
 
             // 이 화면에서 조작하지 않는 팀(봇, 온라인 상대)의 턴에는 유닛 정보 보기만 된다.
@@ -337,12 +337,12 @@ namespace MiniChess.Client.Interaction
         }
 
         /// <summary>
-        /// 사람이 조작할 차례인지. 배치 단계, 이 화면에서 조작하지 않는 팀(봇, 온라인 상대)의 턴,
+        /// 사람이 조작할 차례인지. 편성과 배치 단계, 이 화면에서 조작하지 않는 팀(봇, 온라인 상대)의 턴,
         /// 서버 결과를 기다리거나 행동을 연출하는 중에는 입력을 받지 않는다.
         /// </summary>
         private bool AcceptsInput(GameState state)
         {
-            if (state == null || state.Phase == GamePhase.Setup || _host.IsBusy)
+            if (state == null || state.Phase == GamePhase.Lineup || state.Phase == GamePhase.Setup || _host.IsBusy)
                 return false;
             return !(state.Phase == GamePhase.Battle && !_host.IsLocallyControlled(state.CurrentTeam));
         }

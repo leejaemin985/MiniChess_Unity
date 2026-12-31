@@ -53,13 +53,13 @@ namespace MiniChess.Bot.Tests
         [InlineData(BotDifficulty.Easy)]
         [InlineData(BotDifficulty.Normal)]
         [InlineData(BotDifficulty.Hard)]
-        public void Every_difficulty_places_with_a_spell(BotDifficulty difficulty)
+        public void Every_difficulty_picks_a_spell(BotDifficulty difficulty)
         {
             var picked = new HashSet<string>();
             for (int seed = 1; seed <= 20; seed++)
             {
                 GameController game = BotMatchTests.CreatePresetGame(seed);
-                BotMatch.Place(game, Team.Player1, BotFactory.Create(difficulty, seed));
+                BotMatch.SelectLineup(game, Team.Player1, BotFactory.Create(difficulty, seed));
                 picked.Add(game.State.GetPlayer(Team.Player1).SpellId);
             }
 

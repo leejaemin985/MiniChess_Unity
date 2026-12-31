@@ -160,6 +160,13 @@ namespace MiniChess.Client.UI
                 return;
             }
 
+            if (state.Phase == GamePhase.Lineup)
+            {
+                roundText.text = "편성";
+                turnText.text = "편성";
+                return;
+            }
+
             if (state.Phase == GamePhase.Setup)
             {
                 // 온라인은 각자 동시에 배치하므로, 내 배치를 마치면 상대를 기다린다.

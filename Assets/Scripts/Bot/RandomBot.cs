@@ -21,9 +21,14 @@ namespace MiniChess.Bot
             _random = new Random(seed);
         }
 
+        public override IReadOnlyList<string> DecideLineup(GameController game, Team team)
+        {
+            return BotPlacement.PickRandom(game, _random);
+        }
+
         public override IReadOnlyList<UnitPlacement> DecidePlacement(GameController game, Team team)
         {
-            return BotPlacement.Random(game, team, _random);
+            return BotPlacement.PlaceRandom(game, team, _random);
         }
 
         public override string DecideSpell(GameController game, Team team)

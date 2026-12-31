@@ -48,6 +48,9 @@ namespace MiniChess.Client.Tests
         private static IReadOnlyList<UnitPlacement> RandomPlacement(GameController game, Team team) =>
             OnlineMatch.RandomPlacement(game, team, new SeededRandomSource(5)).Placements;
 
+        private static bool SelectRandomLineup(MatchSession match, GameController game, Team team, string spellId = null) =>
+            match.TrySelectLineup(team, OnlineMatch.RandomLineup(game, team, new SeededRandomSource(5)).CharacterIds, spellId);
+
         [Fact]
         public void HotSeat_SendsForTheTeamWhoseTurnItIs_WithTheVisibleTurnNumber()
         {
@@ -111,11 +114,18 @@ namespace MiniChess.Client.Tests
         }
 
         [Fact]
-        public void LocalPlacement_GoesFirstTeamThenTheOther()
+        public void LocalLineupAndPlacement_GoFirstTeamThenTheOther()
         {
             MatchSession match = StartLocal(new LocalMatchSettings());
             Team first = match.Game.State.Rules.Match.FirstTeam;
             Team second = TurnSystem.GetOpponent(first);
+
+            Assert.Equal(first, match.GetPickingTeam(match.Game.State));
+            Assert.Null(match.GetPlacingTeam(match.Game.State));
+            Assert.True(SelectRandomLineup(match, match.Authority, first));
+            Assert.Equal(second, match.GetPickingTeam(match.Game.State));
+            Assert.True(SelectRandomLineup(match, match.Authority, second));
+            Assert.Null(match.GetPickingTeam(match.Game.State));
 
             Assert.Equal(first, match.GetPlacingTeam(match.Game.State));
             Assert.True(match.TryPlaceUnits(first, RandomPlacement(match.Authority, first)));
@@ -150,9 +160,16 @@ namespace MiniChess.Client.Tests
             _player1 = PlayerControl.Bot;
             _player2 = PlayerControl.Bot;
             MatchSession match = StartLocal(new LocalMatchSettings { Player1IsBot = true, Player2IsBot = true });
+            Assert.Null(match.GetPickingTeam(match.Game.State)); // 봇 팀은 이 화면에서 고르지 않는다
+            foreach (Team team in new[] { Team.Player1, Team.Player2 })
+            {
+                Assert.True(SelectRandomLineup(match, match.Authority, team, SpellIds.Phalanx));
+                match.ApplyView(_updated.Last());
+            }
+
             foreach (Team team in new[] { match.Authority.State.Rules.Match.FirstTeam, TurnSystem.GetOpponent(match.Authority.State.Rules.Match.FirstTeam) })
             {
-                Assert.True(match.TryPlaceUnits(team, RandomPlacement(match.Authority, team), SpellIds.Phalanx));
+                Assert.True(match.TryPlaceUnits(team, RandomPlacement(match.Authority, team)));
                 match.ApplyView(_updated.Last());
                 Assert.Equal(SpellIds.Phalanx, match.Authority.State.GetPlayer(team).SpellId);
             }
@@ -230,7 +247,16 @@ namespace MiniChess.Client.Tests
             Assert.Equal(Team.Player1, match.ViewTeam);
             Assert.Equal("상대", match.PlayerOf(Team.Player2).Nickname);
 
-            // 온라인은 두 팀이 동시에 배치한다: 배치할 팀은 아직 배치하지 않은 내 팀뿐
+            // 온라인은 두 팀이 동시에 고르고 배치한다: 할 팀은 아직 하지 않은 내 팀뿐
+            Assert.Equal(Team.Player1, match.GetPickingTeam(match.Game.State));
+            foreach (Team team in new[] { Team.Player1, Team.Player2 })
+                Assert.True(h.Server.SelectLineup(OnlineMatch.RandomLineup(h.Server, team, new SeededRandomSource(5))).Success);
+            h.Last.Receive(h.Update());
+            h.Tick();
+            match.ApplyView(Assert.Single(_updated));
+            _updated.Clear();
+            Assert.Null(match.GetPickingTeam(match.Game.State));
+
             Assert.Equal(Team.Player1, match.GetPlacingTeam(match.Game.State));
             Assert.True(match.TryPlaceUnits(Team.Player1, RandomPlacement(h.Server, Team.Player1)));
             var sent = Assert.IsType<PlaceUnitsMessage>(h.Last.Sent.Last());

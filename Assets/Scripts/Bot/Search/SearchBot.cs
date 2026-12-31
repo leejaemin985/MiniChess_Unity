@@ -30,7 +30,7 @@ namespace MiniChess.Bot.Search
         public SearchSettings Settings { get; }
         public BotWeights Weights { get; }
 
-        /// <summary>배치할 캐릭터 Id. 비우면 역할(전투 2, 수호 1, 제어 1)에 맞춰 무작위로 고른다.</summary>
+        /// <summary>편성할 캐릭터 Id. 비우면 역할(전투 2, 수호 1, 제어 1)에 맞춰 무작위로 고른다.</summary>
         public IReadOnlyList<string> Lineup { get; set; }
 
         /// <summary>고를 스펠 Id. 비우면 무작위로 고른다.</summary>
@@ -48,9 +48,14 @@ namespace MiniChess.Bot.Search
             Weights = weights ?? new BotWeights();
         }
 
+        public override IReadOnlyList<string> DecideLineup(GameController game, Team team)
+        {
+            return BotPlacement.PickByRole(game, _random, Lineup);
+        }
+
         public override IReadOnlyList<UnitPlacement> DecidePlacement(GameController game, Team team)
         {
-            return BotPlacement.ByRole(game, team, _random, Lineup);
+            return BotPlacement.PlaceByRole(game, team);
         }
 
         public override string DecideSpell(GameController game, Team team)

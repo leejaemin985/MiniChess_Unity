@@ -45,8 +45,12 @@ namespace MiniChess.Client.Tests
                 Characters = PrototypeTestPreset.CreateCharacters(),
                 Skills = PrototypeTestPreset.CreateSkills(),
             });
-            _p1 = Place(Team.Player1, 1, WarriorPiece.PieceId, ArcherPiece.PieceId, SeamstressPiece.PieceId, ScythePiece.PieceId);
-            _p2 = Place(Team.Player2, 5, WarriorPiece.PieceId, ArcherPiece.PieceId, GardenerPiece.PieceId, ScythePiece.PieceId);
+            string[] lineup1 = { WarriorPiece.PieceId, ArcherPiece.PieceId, SeamstressPiece.PieceId, ScythePiece.PieceId };
+            string[] lineup2 = { WarriorPiece.PieceId, ArcherPiece.PieceId, GardenerPiece.PieceId, ScythePiece.PieceId };
+            Assert.True(_game.SelectLineup(new SelectLineupRequest(Team.Player1, lineup1)).Success);
+            Assert.True(_game.SelectLineup(new SelectLineupRequest(Team.Player2, lineup2)).Success);
+            _p1 = Place(Team.Player1, 1, lineup1);
+            _p2 = Place(Team.Player2, 5, lineup2);
             Assert.Equal(GamePhase.Battle, _game.State.Phase);
             Assert.Equal(Team.Player1, _game.State.CurrentTeam);
 

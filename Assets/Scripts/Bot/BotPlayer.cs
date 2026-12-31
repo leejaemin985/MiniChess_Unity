@@ -9,7 +9,8 @@ namespace MiniChess.Bot
 {
     /// <summary>
     /// 봇 플레이어의 공통 진입점. 클라/헤드리스 실행 모두 이 클래스만 쓴다.
-    ///   - 배치: DecidePlacement 와 DecideSpell 결과로 PlaceUnits 를 요청한다.
+    ///   - 편성: DecideLineup 과 DecideSpell 결과로 SelectLineup 을 요청한다.
+    ///   - 배치: DecidePlacement 결과로 PlaceUnits 를 요청한다.
     ///   - 전투: 자기 턴 동안 DecideNext 를 반복해 행동을 하나씩 받아 요청하고, EndTurn 이 나오면 턴이 끝난다.
     /// 봇은 상태를 바꾸지 않는다. 요청은 호출하는 쪽이 한다(클라는 뷰 동기화 경로로, 헤드리스는 BotAction.Execute 로).
     /// </summary>
@@ -21,10 +22,13 @@ namespace MiniChess.Bot
         private int _trackedTurn = -1;
         private int _actionsThisTurn;
 
-        /// <summary>팀의 배치(캐릭터와 시작 칸). 배치 규칙(인원, 중복 금지, 자기 시작 칸)을 지킨다.</summary>
+        /// <summary>팀의 편성(캐릭터 Id). 편성 규칙(인원, 중복 금지)을 지킨다.</summary>
+        public abstract IReadOnlyList<string> DecideLineup(GameController game, Team team);
+
+        /// <summary>확정한 편성을 놓을 시작 칸. 배치 규칙(편성 전원, 자기 시작 칸)을 지킨다.</summary>
         public abstract IReadOnlyList<UnitPlacement> DecidePlacement(GameController game, Team team);
 
-        /// <summary>배치와 함께 낼 스펠 Id. null 이면 스펠 없이 시작한다.</summary>
+        /// <summary>편성과 함께 낼 스펠 Id. null 이면 스펠 없이 시작한다.</summary>
         public virtual string DecideSpell(GameController game, Team team) => null;
 
         /// <summary>

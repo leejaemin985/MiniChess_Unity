@@ -14,13 +14,18 @@ namespace MiniChess.Client.Bootstrap
     // 명령: 사람 입력과 봇 행동을 명령 메시지로 만들어 지금 경기 방식의 진행 쪽으로 보낸다(요청 팀과 턴 번호를 채운다).
     public sealed partial class MatchSession
     {
-        /// <summary>한 팀의 배치와 스펠(null 이면 스펠 없이)을 확정한다. 두 팀이 모두 확정하면 코어가 Battle 을 시작한다.</summary>
-        public bool TryPlaceUnits(Team team, IReadOnlyList<UnitPlacement> placements, string spellId = null)
+        /// <summary>한 팀의 편성과 스펠(null 이면 스펠 없이)을 확정한다. 두 팀이 모두 확정하면 코어가 편성을 공개하고 배치 단계로 넘어간다.</summary>
+        public bool TrySelectLineup(Team team, IReadOnlyList<string> characterIds, string spellId = null)
+        {
+            return Submit(team, new SelectLineupMessage { CharacterIds = characterIds.ToList(), SpellId = spellId });
+        }
+
+        /// <summary>한 팀의 배치를 확정한다. 두 팀이 모두 확정하면 코어가 Battle 을 시작한다.</summary>
+        public bool TryPlaceUnits(Team team, IReadOnlyList<UnitPlacement> placements)
         {
             return Submit(team, new PlaceUnitsMessage
             {
                 Placements = placements.Select(p => new PlacementEntry { CharacterId = p.CharacterId, Position = p.Position }).ToList(),
-                SpellId = spellId,
             });
         }
 
@@ -46,7 +51,7 @@ namespace MiniChess.Client.Bootstrap
             return SubmitAsActor(new UseSkillMessage { UnitId = caster.Id, SkillId = skillId, Targets = targets.ToList(), Rotation = rotation });
         }
 
-        /// <summary>배치 때 고른 팀 스펠을 쓴다. 지정 칸은 지정 순(지정 없는 스펠이면 빈 목록).</summary>
+        /// <summary>편성 때 고른 팀 스펠을 쓴다. 지정 칸은 지정 순(지정 없는 스펠이면 빈 목록).</summary>
         public bool TryCastSpell(IReadOnlyList<Position> targets)
         {
             return SubmitAsActor(new CastSpellMessage { Targets = targets.ToList() });

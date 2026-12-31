@@ -15,18 +15,22 @@ using UnityEngine.UI;
 namespace MiniChess.Client.UI
 {
     /// <summary>
-    /// 캐릭터 선택 화면(프리팹 Resources/UI/CharacterSelect). 배치 단계에서 편성을 확정하기 전까지 화면 전체를 덮는다.
+    /// 캐릭터 선택 화면(프리팹 Resources/UI/CharacterSelect). 편성 단계 동안 화면 전체를 덮는다. 확정한 뒤에는 고른 것을 잠그고 상대를 기다린다.
     ///   - 위: 역할 탭(전체/전투형/수호형/유틸형) + 그 역할의 캐릭터 카드(얼굴 영역, 넘치면 가로 스크롤).
     ///   - 가운데: 보고 있는 캐릭터의 일러스트(얼굴이 카드 줄 바로 아래에 오게 자름)와 짧은 이름, 한 줄 소개.
     ///   - 스킬: 평타 + 스킬 타일. 누른 타일의 이름/비용/설명을 아래에 보이고, 옆 스킬샷 칸은 비워 둔다.
-    ///   - 아래: 편성 칸(팀 인원만큼)과 스펠 칸(누르면 스펠 선택 창 SpellSelectView), 편성에 추가/빼기, 배치 시작(편성이 다 차고 스펠을 고르면).
-    /// 편성과 스펠 고르기, 확정은 배치 모델(PlacementDraft: LineupDraft, ToggleLineup, SelectSpell, ConfirmLineup)이 하고, 확정 뒤에는 배치 패널이 이어받는다.
+    ///   - 아래: 편성 칸(팀 인원만큼)과 스펠 칸(누르면 스펠 선택 창 SpellSelectView), 편성에 추가/빼기, 편성 확정(편성이 다 차고 스펠을 고르면).
+    ///   - 오른쪽 위: 편성 남은 시간(온라인, LineupTimerView).
+    /// 편성과 스펠 고르기, 확정은 배치 모델(PlacementDraft: LineupDraft, ToggleLineup, SelectSpell, ConfirmLineup)이 하고, 두 팀이 모두 확정하면 대진 화면(VersusView)이 이어받는다.
     /// 모양은 프리팹에서 자유롭게 바꾸고, 아래 참조만 유지하면 된다.
     /// 보고 있는 캐릭터(일러스트, 이름, 스킬 타일과 설명)는 부분 파일 CharacterSelectView.Character 에 있다.
     /// </summary>
     public partial class CharacterSelectView : MonoBehaviour
     {
         public const string ResourcePath = "UI/CharacterSelect";
+
+        private const string ConfirmLabel = "편성 확정";
+        private const string WaitingLabel = "상대가 고르는 중";
 
         /// <summary>탭 순서와 표시 이름. 코어의 Control(제어형)은 화면에서 유틸형으로 부른다. null 은 전체.</summary>
         private static readonly (CharacterRole? Role, string Label)[] TabRoles =
@@ -48,6 +52,7 @@ namespace MiniChess.Client.UI
 
         [Tooltip("보이고 숨길 묶음(캔버스 아래 패널).")]
         [SerializeField] private GameObject panel;
+        [SerializeField] private LineupTimerView timer;
 
         [Header("Tabs / Cards")]
         [Tooltip("순서: 전체, 전투형, 수호형, 유틸형.")]
@@ -110,6 +115,8 @@ namespace MiniChess.Client.UI
         private string _focusedId;
         private int _skillIndex;
         private bool _shown;
+        /// <summary>이 화면을 연 팀(편성을 고르던 팀).</summary>
+        private Team? _pickingTeam;
 
         public void Bind(GameSession session)
         {
@@ -130,6 +137,7 @@ namespace MiniChess.Client.UI
                 tabs[i].button.onClick.AddListener(() => SelectTab(index));
             }
 
+            timer.Bind(session);
             spellSelect.Bind(session);
             spellSelect.Confirmed += _placement.SelectSpell;
             spellSlot.Button.onClick.AddListener(OnSpellSlotClicked);
@@ -148,8 +156,7 @@ namespace MiniChess.Client.UI
 
         private void Refresh()
         {
-            Team? team = _placement.PlacingTeam;
-            bool visible = team.HasValue && !_placement.IsLineupConfirmed && _session.Game != null;
+            bool visible = _placement.PickingTeam.HasValue || _placement.IsWaitingForLineup;
             panel.SetActive(visible);
             if (!visible)
             {
@@ -157,20 +164,23 @@ namespace MiniChess.Client.UI
                 return;
             }
 
-            if (!_shown)
+            // 한 화면 교대에서 다음 팀 차례가 되면 처음부터 다시 연다.
+            if (!_shown || (_placement.PickingTeam.HasValue && _placement.PickingTeam != _pickingTeam))
                 Open();
+            if (_placement.IsWaitingForLineup)
+                spellSelect.Close();
 
             RefreshAll();
         }
 
-        /// <summary>화면이 열릴 때: 지난 편성(편성 변경으로 돌아왔으면)을 처음 값으로, 그 첫 캐릭터(없으면 탭의 첫 캐릭터)를 본다.</summary>
+        /// <summary>화면이 열릴 때: 편성의 첫 캐릭터(없으면 탭의 첫 캐릭터)를 본다.</summary>
         private void Open()
         {
             _shown = true;
+            _pickingTeam = _placement.PickingTeam;
             spellSelect.Close();
             EnsureCards();
 
-            _placement.StartLineupEdit(_cards.Select(c => c.Character.Id));
             IReadOnlyList<string> draft = _placement.LineupDraft;
 
             _tab = 0;
@@ -295,7 +305,7 @@ namespace MiniChess.Client.UI
                     _slots[i].SetEmpty();
             }
 
-            string whose = TeamText.Whose(_placement.PlacingTeam ?? Team.Player1, _session.SoleLocalTeam);
+            string whose = TeamText.Whose(LineupTeam, _session.SoleLocalTeam);
             lineupText.text = $"{whose} 편성  <color=#{ColorUtility.ToHtmlStringRGB(HudPalette.ApFilled)}>{draft.Count}</color> / {required}";
 
             bool inLineup = _focusedId != null && draft.Contains(_focusedId);
@@ -304,7 +314,10 @@ namespace MiniChess.Client.UI
             startButton.interactable = _placement.CanConfirmLineup;
             addText.color = addButton.interactable ? buttonTextColor : disabledButtonTextColor;
             if (startText != null)
+            {
+                startText.text = _placement.IsWaitingForLineup ? WaitingLabel : ConfirmLabel;
                 startText.color = startButton.interactable ? buttonTextColor : disabledButtonTextColor;
+            }
         }
 
         private void RefreshSpellSlot()
@@ -325,7 +338,7 @@ namespace MiniChess.Client.UI
 
         private void OnSpellSlotClicked()
         {
-            if (_placement.PlacingTeam.HasValue)
+            if (_placement.PickingTeam.HasValue)
                 spellSelect.Open(_placement.SpellId);
         }
 
@@ -344,11 +357,14 @@ namespace MiniChess.Client.UI
 
         private void OnStartClicked()
         {
-            // 확정하면 Changed → Refresh 에서 이 화면이 닫히고 배치 패널이 열린다.
+            // 확정이 반영되면 Changed → Refresh 에서 다음 팀으로 넘어가거나, 상대를 기다리거나, 이 화면이 닫힌다.
             _placement.ConfirmLineup();
         }
 
         #endregion
+
+        /// <summary>편성을 고르는(확정했으면 기다리는) 팀.</summary>
+        private Team LineupTeam => _placement.PickingTeam ?? _session.SoleLocalTeam ?? Team.Player1;
 
         private CharacterDefinition Find(string characterId) =>
             characterId == null ? null : _cards.Select(c => c.Character).FirstOrDefault(c => c.Id == characterId);

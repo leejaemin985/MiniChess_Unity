@@ -28,7 +28,7 @@ namespace MiniChess.Bot.Rules
         /// <summary>최선 대신 2~3 번째로 좋은 행동(점수가 MinActionScore 초과인 것)을 고를 확률. 0 이면 항상 최선.</summary>
         public double MistakeChance { get; set; }
 
-        /// <summary>배치할 캐릭터 Id. 비우면 역할(전투 2, 수호 1, 제어 1)에 맞춰 무작위로 고른다.</summary>
+        /// <summary>편성할 캐릭터 Id. 비우면 역할(전투 2, 수호 1, 제어 1)에 맞춰 무작위로 고른다.</summary>
         public IReadOnlyList<string> Lineup { get; set; }
 
         /// <summary>고를 스펠 Id. 비우면 무작위로 고른다.</summary>
@@ -43,9 +43,14 @@ namespace MiniChess.Bot.Rules
             Weights = weights ?? new BotWeights();
         }
 
+        public override IReadOnlyList<string> DecideLineup(GameController game, Team team)
+        {
+            return BotPlacement.PickByRole(game, _random, Lineup);
+        }
+
         public override IReadOnlyList<UnitPlacement> DecidePlacement(GameController game, Team team)
         {
-            return BotPlacement.ByRole(game, team, _random, Lineup);
+            return BotPlacement.PlaceByRole(game, team);
         }
 
         public override string DecideSpell(GameController game, Team team)

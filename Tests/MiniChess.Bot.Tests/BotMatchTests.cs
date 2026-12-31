@@ -27,8 +27,7 @@ namespace MiniChess.Bot.Tests
         {
             GameController game = CreatePresetGame(1);
 
-            BotMatch.Place(game, Team.Player1, new RandomBot(1));
-            BotMatch.Place(game, Team.Player2, new RandomBot(2));
+            BotMatch.Prepare(game, new RandomBot(1), new RandomBot(2));
 
             Assert.Equal(GamePhase.Battle, game.State.Phase);
             Assert.Equal(game.State.Rules.Match.UnitsPerTeam, game.State.GetPlayer(Team.Player1).Units.Count);
@@ -41,8 +40,7 @@ namespace MiniChess.Bot.Tests
             GameController game = CreatePresetGame(7);
             var bot1 = new RandomBot(11);
             var bot2 = new RandomBot(12);
-            BotMatch.Place(game, Team.Player1, bot1);
-            BotMatch.Place(game, Team.Player2, bot2);
+            BotMatch.Prepare(game, bot1, bot2);
 
             var candidates = BotActionGenerator.Generate(game, game.State.CurrentTeam);
             Assert.NotEmpty(candidates);
@@ -50,8 +48,7 @@ namespace MiniChess.Bot.Tests
             foreach (BotAction action in candidates)
             {
                 GameController copy = CreatePresetGame(7);
-                BotMatch.Place(copy, Team.Player1, new RandomBot(11));
-                BotMatch.Place(copy, Team.Player2, new RandomBot(12));
+                BotMatch.Prepare(copy, new RandomBot(11), new RandomBot(12));
 
                 Assert.True(action.Execute(copy), $"후보 실행 실패: {action}");
             }

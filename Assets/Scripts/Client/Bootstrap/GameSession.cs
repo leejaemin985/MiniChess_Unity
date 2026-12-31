@@ -162,7 +162,7 @@ namespace MiniChess.Client.Bootstrap
         public int MatchId => _match?.MatchId ?? 0;
 
         /// <summary>
-        /// 현재 턴(배치 단계면 배치)의 남은 시간(초, 온라인 전용). 시간이 다 되면 서버가 턴을 끝낸다(배치 단계면 무작위 배치). 제한이 없으면 null.
+        /// 현재 턴(전투 전이면 편성이나 배치 단계)의 남은 시간(초, 온라인 전용). 시간이 다 되면 서버가 턴을 끝낸다(전투 전이면 무작위 편성이나 배치). 제한이 없으면 null.
         /// </summary>
         public float? TurnTimeLeft => _match?.TurnTimeLeft;
 
@@ -291,6 +291,9 @@ namespace MiniChess.Client.Bootstrap
             ActionFailed?.Invoke(message);
         }
 
+        /// <summary>지금 이 화면에서 편성을 고를 팀. MatchSession.GetPickingTeam 참고.</summary>
+        public Team? GetPickingTeam(GameState state) => _match.GetPickingTeam(state);
+
         /// <summary>지금 배치할 팀(로컬은 선공 팀부터 한 팀씩, 온라인은 내 팀만). 봇 팀일 수 있다. MatchSession.GetPlacingTeam 참고.</summary>
         public Team? GetPlacingTeam(GameState state) => _match.GetPlacingTeam(state);
 
@@ -299,9 +302,12 @@ namespace MiniChess.Client.Bootstrap
         // 명령은 MatchSession 이 만들어 지금 경기 방식의 진행 쪽으로 보낸다. 로컬은 성공 여부, 온라인은 보냈는지를 돌려준다
         // (결과는 나중에 온다: 실패는 토스트, 성공은 OnMatchUpdated 로 반영).
 
+        /// <summary>한 팀의 편성과 스펠을 확정한다. 두 팀이 모두 확정하면 코어가 편성을 공개하고 배치 단계로 넘어간다.</summary>
+        public bool TrySelectLineup(Team team, IReadOnlyList<string> characterIds, string spellId) =>
+            _match.TrySelectLineup(team, characterIds, spellId);
+
         /// <summary>한 팀의 배치를 확정한다. 두 팀이 모두 확정하면 코어가 Battle 을 시작한다.</summary>
-        public bool TryPlaceUnits(Team team, IReadOnlyList<UnitPlacement> placements, string spellId = null) =>
-            _match.TryPlaceUnits(team, placements, spellId);
+        public bool TryPlaceUnits(Team team, IReadOnlyList<UnitPlacement> placements) => _match.TryPlaceUnits(team, placements);
 
         public bool TryMove(Unit unit, Position destination) => _match.TryMove(unit, destination);
 

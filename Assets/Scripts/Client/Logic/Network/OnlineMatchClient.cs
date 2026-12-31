@@ -130,7 +130,7 @@ namespace MiniChess.Client.Network
         public RoomStateMessage Room { get; private set; }
 
         /// <summary>
-        /// 현재 턴(배치 단계면 배치)의 남은 시간(초). 시간이 다 되면 서버가 턴을 끝낸다(배치 단계면 무작위 배치). 제한이 없으면 null.
+        /// 현재 턴(전투 전이면 편성이나 배치 단계)의 남은 시간(초). 시간이 다 되면 서버가 턴을 끝낸다(전투 전이면 무작위 편성이나 배치). 제한이 없으면 null.
         /// </summary>
         public float? TurnTimeLeft => _turnDeadline.HasValue ? Math.Max(0f, _turnDeadline.Value - _clock()) : (float?)null;
 

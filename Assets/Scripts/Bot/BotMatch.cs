@@ -13,11 +13,19 @@ namespace MiniChess.Bot
     /// </summary>
     public static class BotMatch
     {
+        /// <summary>봇의 편성을 요청한다.</summary>
+        public static void SelectLineup(GameController game, Team team, BotPlayer bot)
+        {
+            var response = game.SelectLineup(new SelectLineupRequest(team, bot.DecideLineup(game, team), bot.DecideSpell(game, team)));
+            if (!response.Success)
+                throw new InvalidOperationException($"{team} 봇 편성 거부: {response.Reason}");
+        }
+
         /// <summary>봇의 배치를 요청한다.</summary>
         public static void Place(GameController game, Team team, BotPlayer bot)
         {
             IReadOnlyList<UnitPlacement> placements = bot.DecidePlacement(game, team);
-            var response = game.PlaceUnits(new PlaceUnitsRequest(team, placements, bot.DecideSpell(game, team)));
+            var response = game.PlaceUnits(new PlaceUnitsRequest(team, placements));
             if (!response.Success)
                 throw new InvalidOperationException($"{team} 봇 배치 거부: {response.Reason}");
         }
@@ -45,14 +53,26 @@ namespace MiniChess.Bot
             return played;
         }
 
-        /// <summary>배치부터 경기 종료까지 두 봇으로 진행한다. maxTurns 를 넘기면 중단한다(규칙에 턴 제한이 없을 때 대비).</summary>
-        public static void Run(GameController game, BotPlayer player1, BotPlayer player2, int maxTurns = 1000)
+        /// <summary>두 봇의 편성과 배치 가운데 아직 하지 않은 것을 마쳐 전투를 시작한다.</summary>
+        public static void Prepare(GameController game, BotPlayer player1, BotPlayer player2)
         {
+            if (game.State.Phase == GamePhase.Lineup)
+            {
+                if (!game.State.GetPlayer(Team.Player1).HasLineup) SelectLineup(game, Team.Player1, player1);
+                if (!game.State.GetPlayer(Team.Player2).HasLineup) SelectLineup(game, Team.Player2, player2);
+            }
+
             if (game.State.Phase == GamePhase.Setup)
             {
                 if (!game.State.GetPlayer(Team.Player1).HasPlaced) Place(game, Team.Player1, player1);
                 if (!game.State.GetPlayer(Team.Player2).HasPlaced) Place(game, Team.Player2, player2);
             }
+        }
+
+        /// <summary>편성부터 경기 종료까지 두 봇으로 진행한다. maxTurns 를 넘기면 중단한다(규칙에 턴 제한이 없을 때 대비).</summary>
+        public static void Run(GameController game, BotPlayer player1, BotPlayer player2, int maxTurns = 1000)
+        {
+            Prepare(game, player1, player2);
 
             while (!game.State.IsGameOver && game.State.TurnNumber <= maxTurns)
                 PlayTurn(game, game.State.CurrentTeam == Team.Player1 ? player1 : player2);

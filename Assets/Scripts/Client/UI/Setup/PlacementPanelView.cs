@@ -13,9 +13,9 @@ using UnityEngine.UI;
 namespace MiniChess.Client.UI
 {
     /// <summary>
-    /// 배치 단계 UI(편성을 확정한 뒤). 아래에서부터 [편성 변경 · 배치 확정] → [편성한 캐릭터 얼굴 버튼 한 줄] → [안내] 순으로 쌓는다.
+    /// 배치 단계 UI. 아래에서부터 [배치 확정] → [편성한 캐릭터 얼굴 버튼 한 줄] → [안내] 순으로 쌓는다.
     /// 캐릭터를 고르는 일은 캐릭터 선택 화면(CharacterSelectView)이 맡고, 여기서는 편성한 캐릭터만 골라 칸에 놓는다.
-    /// 입력은 PlacementDraft 에 넘기고, 배치 단계가 아니거나 편성 전이면 숨는다.
+    /// 입력은 PlacementDraft 에 넘기고, 배치 중인 팀이 없으면 숨는다.
     /// </summary>
     public class PlacementPanelView : MonoBehaviour
     {
@@ -29,7 +29,7 @@ namespace MiniChess.Client.UI
         private const float ButtonSpacing = 210f;
         private const float NameHeight = 50f;
         private const float FaceInset = 6f;
-        // 맨 아래는 편성 변경/배치 확정 버튼 자리.
+        // 맨 아래는 배치 확정 버튼 자리.
         private const float BottomMargin = 140f;
 
         private GameSession _session;
@@ -63,11 +63,8 @@ namespace MiniChess.Client.UI
             _title.enableWordWrapping = true; // 세로 화면에서 안내 문구가 두 줄로 넘어간다
             UiFactory.Place(_title.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, BottomMargin + ButtonHeight + 10f), new Vector2(1000f, 130f));
 
-            Button change = UiFactory.CreateButton(root, "ChangeLineup", "편성 변경", AvailableColor, () => _placement.ReopenLineup());
-            UiFactory.Place((RectTransform)change.transform, new Vector2(0.5f, 0f), new Vector2(-210f, 30f), new Vector2(360f, 90f));
-
             _confirmButton = UiFactory.CreateButton(root, "Confirm", "배치 확정", SelectedColor, () => _placement.Confirm());
-            UiFactory.Place((RectTransform)_confirmButton.transform, new Vector2(0.5f, 0f), new Vector2(210f, 30f), new Vector2(360f, 90f));
+            UiFactory.Place((RectTransform)_confirmButton.transform, new Vector2(0.5f, 0f), new Vector2(0f, 30f), new Vector2(400f, 90f));
         }
 
         private void Bind(GameSession session, PlacementDraft placement)
@@ -87,7 +84,7 @@ namespace MiniChess.Client.UI
         private void Refresh()
         {
             Team? team = _placement.PlacingTeam;
-            bool visible = team.HasValue && _placement.IsLineupConfirmed;
+            bool visible = team.HasValue;
             _root.gameObject.SetActive(visible);
             if (!visible)
                 return;

@@ -112,7 +112,7 @@ namespace MiniChess.Client.Bootstrap
         /// <summary>서버를 기다리는 중인지(보낸 명령의 결과, 또는 끊긴 연결의 재접속). 기다리는 동안은 새 입력을 받지 않는다.</summary>
         public bool IsAwaitingServer => Online.IsAwaitingResult || Online.IsReconnecting;
 
-        /// <summary>현재 턴(배치 단계면 배치)의 남은 시간(초, 온라인 전용). 제한이 없으면 null.</summary>
+        /// <summary>현재 턴(전투 전이면 편성이나 배치 단계)의 남은 시간(초, 온라인 전용). 제한이 없으면 null.</summary>
         public float? TurnTimeLeft => Online.TurnTimeLeft;
 
         /// <summary>
@@ -153,6 +153,25 @@ namespace MiniChess.Client.Bootstrap
         public bool IsLocallyControlled(Team team)
         {
             return IsOnline ? LocalTeam == team : !IsBot(team);
+        }
+
+        /// <summary>
+        /// 지금 이 화면에서 편성을 고를 팀: 이 화면이 조작하고 아직 고르지 않은 팀(둘이면 선공 팀부터). 없으면 null.
+        /// 편성은 상대 것을 모르는 채로 고르므로 봇 팀은 이 순서와 상관없이 BotDriver 가 따로 고른다.
+        /// </summary>
+        public Team? GetPickingTeam(GameState state)
+        {
+            if (state == null || state.Phase != GamePhase.Lineup)
+                return null;
+
+            Team first = state.Rules.Match.FirstTeam;
+            foreach (Team team in new[] { first, TurnSystem.GetOpponent(first) })
+            {
+                if (IsLocallyControlled(team) && !state.GetPlayer(team).HasLineup)
+                    return team;
+            }
+
+            return null;
         }
 
         /// <summary>

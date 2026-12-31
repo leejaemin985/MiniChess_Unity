@@ -14,7 +14,7 @@ namespace MiniChess.Client.Tests
     public class LocalMatchHostTests
     {
         [Fact]
-        public void HumanVsBot_ViewIsRestoredForHumanTeam_AndHidesBotPlacementUntilBattle()
+        public void HumanVsBot_ViewIsRestoredForHumanTeam_AndHidesBotLineupAndPlacementUntilRevealed()
         {
             LocalMatchHost host = LocalMatchHost.Create(new LocalMatchSettings { Player2IsBot = true }, new TestLog());
             GameController view = host.CreateView();
@@ -23,6 +23,12 @@ namespace MiniChess.Client.Tests
 
             GameController updated = null;
             host.Updated += (game, events) => updated = game;
+            Assert.True(host.Submit(Team.Player2, RandomLineup(host, Team.Player2)));
+            Assert.True(updated.State.GetPlayer(Team.Player2).HasLineup);
+            Assert.Empty(updated.State.GetPlayer(Team.Player2).Lineup);
+            Assert.True(host.Submit(Team.Player1, RandomLineup(host, Team.Player1)));
+            Assert.Equal(host.Authority.State.GetPlayer(Team.Player2).Lineup, updated.State.GetPlayer(Team.Player2).Lineup);
+
             Assert.True(host.Submit(Team.Player2, RandomPlacement(host, Team.Player2)));
 
             Assert.Contains(host.Authority.State.AllUnits(), unit => unit.Team == Team.Player2 && unit.IsPlaced);
@@ -82,6 +88,17 @@ namespace MiniChess.Client.Tests
         }
 
         private static LocalMatchHost Host(LocalMatchSettings settings) => LocalMatchHost.Create(settings, new TestLog());
+
+        private static SelectLineupMessage RandomLineup(LocalMatchHost host, Team team)
+        {
+            SelectLineupRequest request = OnlineMatch.RandomLineup(host.Authority, team, new SeededRandomSource(5));
+            return new SelectLineupMessage
+            {
+                TurnNumber = host.Authority.State.TurnNumber,
+                CharacterIds = request.CharacterIds.ToList(),
+                SpellId = request.SpellId,
+            };
+        }
 
         private static PlaceUnitsMessage RandomPlacement(LocalMatchHost host, Team team)
         {

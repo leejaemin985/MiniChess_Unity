@@ -98,8 +98,8 @@ namespace MiniChess.Client.UI
                 return;
             }
 
-            // 배치하는 팀이 실제로 내는 AP(테스트 모드의 AP 무료 포함).
-            Team team = _placement.PlacingTeam ?? Team.Player1;
+            // 고르는 팀이 실제로 내는 AP(테스트 모드의 AP 무료 포함).
+            Team team = LineupTeam;
             if (skillId == null)
             {
                 skillNameText.text = "평타";

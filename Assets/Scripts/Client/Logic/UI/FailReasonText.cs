@@ -26,6 +26,7 @@ namespace MiniChess.Client.UI
 
             switch (command)
             {
+                case SelectLineupMessage _ when Enum.TryParse(reason, out LineupFailReason lineup): return Describe(lineup);
                 case PlaceUnitsMessage _ when Enum.TryParse(reason, out PlaceFailReason place): return Describe(place);
                 case MoveMessage _ when Enum.TryParse(reason, out MoveFailReason move): return Describe(move);
                 case AttackMessage _ when Enum.TryParse(reason, out AttackFailReason attack): return Describe(attack);
@@ -121,19 +122,31 @@ namespace MiniChess.Client.UI
             }
         }
 
+        public static string Describe(LineupFailReason reason)
+        {
+            switch (reason)
+            {
+                case LineupFailReason.NotLineupPhase: return "편성 단계가 아닙니다";
+                case LineupFailReason.AlreadySelected: return "이미 편성을 확정했습니다";
+                case LineupFailReason.WrongUnitCount: return "팀 인원 수를 맞춰야 합니다";
+                case LineupFailReason.UnknownCharacter: return "알 수 없는 캐릭터";
+                case LineupFailReason.CharacterNotConfigured: return "수치가 설정되지 않은 캐릭터";
+                case LineupFailReason.DuplicateCharacter: return "같은 캐릭터는 한 번만 편성할 수 있습니다";
+                case LineupFailReason.UnknownSpell: return "알 수 없는 스펠";
+                case LineupFailReason.InvalidRequest: return InvalidRequestText;
+                default: return reason.ToString();
+            }
+        }
+
         public static string Describe(PlaceFailReason reason)
         {
             switch (reason)
             {
                 case PlaceFailReason.NotSetupPhase: return "배치 단계가 아닙니다";
                 case PlaceFailReason.AlreadyPlaced: return "이미 배치를 확정했습니다";
-                case PlaceFailReason.WrongUnitCount: return "팀 인원 수를 맞춰야 합니다";
-                case PlaceFailReason.UnknownCharacter: return "알 수 없는 캐릭터";
-                case PlaceFailReason.CharacterNotConfigured: return "수치가 설정되지 않은 캐릭터";
-                case PlaceFailReason.DuplicateCharacter: return "같은 캐릭터는 한 번만 배치할 수 있습니다";
+                case PlaceFailReason.LineupMismatch: return "편성한 캐릭터를 모두 배치해야 합니다";
                 case PlaceFailReason.NotSpawnCell: return "자기 영역(시작 칸)에만 배치할 수 있습니다";
                 case PlaceFailReason.DuplicatePosition: return "한 칸에 하나만 배치할 수 있습니다";
-                case PlaceFailReason.UnknownSpell: return "알 수 없는 스펠";
                 case PlaceFailReason.InvalidRequest: return InvalidRequestText;
                 default: return reason.ToString();
             }

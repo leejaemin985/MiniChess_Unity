@@ -12,7 +12,7 @@ using UnityEngine;
 namespace MiniChess.Client.Players
 {
     /// <summary>
-    /// 봇 팀을 대신 조작한다. 배치 단계에서는 봇 팀의 배치를 요청하고, 봇 팀의 턴에는 행동을 하나씩
+    /// 봇 팀을 대신 조작한다. 편성과 배치 단계에서는 봇 팀의 편성과 배치를 요청하고, 봇 팀의 턴에는 행동을 하나씩
     /// (BotActionDelay 간격으로) 받아 GameSession 을 통해 요청한다. 사람 입력과 같은 경로라 뷰도 그대로 갱신된다.
     /// 판단은 로컬 실제 경기(GameSession.Authority)로 한다.
     /// 봇의 결정(무엇을 할지)은 MiniChess.Bot(GameSession 의 팀별 난이도로 BotFactory 가 만든 봇)이 하고, 여기서는 진행 타이밍만 맡는다.
@@ -72,12 +72,25 @@ namespace MiniChess.Client.Players
                 TryStart();
         }
 
-        /// <summary>지금 봇이 할 일이 있으면(봇 팀 배치 또는 봇 팀 턴) 진행을 시작한다.</summary>
+        /// <summary>지금 봇이 할 일이 있으면(봇 팀 편성, 봇 팀 배치, 봇 팀 턴) 진행을 시작한다.</summary>
         private void TryStart()
         {
             GameState state = _game?.State;
             if (state == null || state.IsGameOver)
                 return;
+
+            if (state.Phase == GamePhase.Lineup)
+            {
+                // 편성은 서로 모르는 채로 고르므로 사람 팀을 기다리지 않는다.
+                foreach (Team team in new[] { Team.Player1, Team.Player2 })
+                {
+                    if (!_session.IsBot(team) || state.GetPlayer(team).HasLineup)
+                        continue;
+                    StartCoroutine(LineupRoutine(team));
+                    return;
+                }
+                return;
+            }
 
             if (state.Phase == GamePhase.Setup)
             {
@@ -91,6 +104,28 @@ namespace MiniChess.Client.Players
                 StartCoroutine(TurnRoutine(state.CurrentTeam));
         }
 
+        private IEnumerator LineupRoutine(Team team)
+        {
+            _running = true;
+            GameController game = _game;
+
+            yield return new WaitForSeconds(_session.BotActionDelay);
+
+            if (game == _game)
+            {
+                BotPlayer bot = GetBot(team);
+                if (!_session.TrySelectLineup(team, bot.DecideLineup(game, team), bot.DecideSpell(game, team)))
+                {
+                    // 다시 시도하면 같은 거부가 이어지므로 여기서 멈춘다.
+                    Debug.LogError($"[BotDriver] {team} 봇 편성이 거부됨");
+                    _running = false;
+                    yield break;
+                }
+            }
+
+            Finish(game);
+        }
+
         private IEnumerator PlaceRoutine(Team team)
         {
             _running = true;
@@ -101,7 +136,7 @@ namespace MiniChess.Client.Players
             if (game == _game)
             {
                 BotPlayer bot = GetBot(team);
-                if (!_session.TryPlaceUnits(team, bot.DecidePlacement(game, team), bot.DecideSpell(game, team)))
+                if (!_session.TryPlaceUnits(team, bot.DecidePlacement(game, team)))
                     Debug.LogError($"[BotDriver] {team} 봇 배치가 거부됨");
             }
 

@@ -383,6 +383,8 @@ namespace MiniChess.Client.Tests
             var h = new OnlineHarness();
             h.StartMatch();
 
+            foreach (Team team in new[] { Team.Player1, Team.Player2 })
+                Assert.True(h.Server.SelectLineup(OnlineMatch.RandomLineup(h.Server, team, new SeededRandomSource(3))).Success);
             PlaceRandomly(h, Team.Player1, seed: 3);
             h.Last.Receive(h.Update());
             h.Tick();

@@ -15,8 +15,8 @@ using Xunit;
 namespace MiniChess.Client.Tests
 {
     /// <summary>
-    /// 배치 단계: 편성 고르기와 확정, 시작 칸 클릭(놓기, 빼기, 옮기기, 안내), 칠할 칸, 확정 뒤 다음 팀으로 넘어가기.
-    /// 경기는 실제 로컬 경기(배치 단계부터)이고, 팀 조작은 _player1, _player2 로 정한다.
+    /// 편성과 배치 단계: 편성 고르기와 확정, 상대 기다리기, 시작 칸 클릭(놓기, 빼기, 옮기기, 안내), 칠할 칸, 확정 뒤 다음 팀으로 넘어가기.
+    /// 경기는 실제 로컬 경기(편성 단계부터)이고, 팀 조작은 _player1, _player2 로 정한다.
     /// </summary>
     public class PlacementDraftTests
     {
@@ -44,15 +44,26 @@ namespace MiniChess.Client.Tests
 
         private GameController Game => _match.Game;
 
-        /// <summary>배치에 쓸 수 있는 캐릭터를 앞에서부터 팀 인원만큼 편성하고 스펠(회복)과 함께 확정한다.</summary>
-        private List<CharacterDefinition> ConfirmLineup(PlacementDraft draft)
+        private List<CharacterDefinition> Configured => Game.GetCharacters().Where(PlacementDraft.IsConfigured).ToList();
+
+        /// <summary>지금 고르는 팀으로 쓸 수 있는 캐릭터를 앞에서부터 팀 인원만큼 편성하고 스펠과 함께 확정한다.</summary>
+        private List<CharacterDefinition> ConfirmLineup(PlacementDraft draft, string spellId = SpellIds.Recover)
         {
-            List<CharacterDefinition> picks = Game.GetCharacters().Where(PlacementDraft.IsConfigured).Take(draft.RequiredCount).ToList();
-            draft.StartLineupEdit(Game.GetCharacters().Select(c => c.Id));
+            List<CharacterDefinition> picks = Configured.Take(draft.RequiredCount).ToList();
             foreach (CharacterDefinition character in picks)
                 draft.ToggleLineup(character);
-            draft.SelectSpell(SpellIds.Recover);
+            draft.SelectSpell(spellId);
             draft.ConfirmLineup();
+            draft.OnStateChanged();
+            return picks;
+        }
+
+        /// <summary>두 팀 편성을 마쳐 배치 단계로 넘어간다. 배치할 첫 팀의 편성을 돌려준다.</summary>
+        private List<CharacterDefinition> ConfirmBothLineups(PlacementDraft draft)
+        {
+            List<CharacterDefinition> picks = ConfirmLineup(draft);
+            ConfirmLineup(draft);
+            Assert.Equal(GamePhase.Setup, Game.State.Phase);
             return picks;
         }
 
@@ -60,17 +71,18 @@ namespace MiniChess.Client.Tests
         public void Lineup_CanBeConfirmedOnlyWhenFull_AndNotBeyondTheTeamSize()
         {
             PlacementDraft draft = Start();
+            Team first = Game.State.Rules.Match.FirstTeam;
             draft.SelectSpell(SpellIds.Stun);
-            List<CharacterDefinition> configured = Game.GetCharacters().Where(PlacementDraft.IsConfigured).ToList();
+            List<CharacterDefinition> configured = Configured;
             Assert.True(configured.Count > draft.RequiredCount);
-            Assert.Equal(Game.State.Rules.Match.FirstTeam, draft.PlacingTeam);
+            Assert.Equal(first, draft.PickingTeam);
+            Assert.Null(draft.PlacingTeam);
 
-            draft.StartLineupEdit(Game.GetCharacters().Select(c => c.Id));
             foreach (CharacterDefinition character in configured.Take(draft.RequiredCount - 1))
                 draft.ToggleLineup(character);
             Assert.False(draft.CanConfirmLineup);
             draft.ConfirmLineup();
-            Assert.False(draft.IsLineupConfirmed);
+            Assert.False(Game.State.GetPlayer(first).HasLineup);
 
             draft.ToggleLineup(configured[draft.RequiredCount - 1]);
             Assert.True(draft.CanConfirmLineup);
@@ -82,39 +94,40 @@ namespace MiniChess.Client.Tests
             Assert.True(draft.CanToggleLineup(configured[0]));
 
             draft.ConfirmLineup();
-            Assert.True(draft.IsLineupConfirmed);
-            Assert.Equal(configured.Take(draft.RequiredCount).Select(c => c.Id), draft.Lineup);
+            Assert.Equal(configured.Take(draft.RequiredCount).Select(c => c.Id), Game.State.GetPlayer(first).Lineup);
+            Assert.Equal(SpellIds.Stun, Game.State.GetPlayer(first).SpellId);
         }
 
         [Fact]
-        public void ReopenLineup_StartsTheNextEditFromTheLastLineup()
+        public void Lineups_GoTeamByTeam_ThenPlacementStartsWithTheFirstTeam()
         {
             PlacementDraft draft = Start();
+            Team first = draft.PickingTeam.Value;
+
             List<CharacterDefinition> picks = ConfirmLineup(draft);
+            Assert.Equal(TurnSystem.GetOpponent(first), draft.PickingTeam);
+            Assert.False(draft.IsWaitingForLineup);
+            Assert.Empty(draft.LineupDraft); // 앞 팀이 고른 것이 다음 팀 화면에 남지 않는다
+            Assert.Null(draft.SpellId);
 
-            draft.ReopenLineup();
-            Assert.False(draft.IsLineupConfirmed);
-
-            draft.StartLineupEdit(Game.GetCharacters().Select(c => c.Id));
-            Assert.Equal(picks.Select(c => c.Id), draft.LineupDraft);
-
-            // 이번 경기에 없는 캐릭터는 처음 값에서 빠진다.
-            draft.StartLineupEdit(picks.Skip(1).Select(c => c.Id));
-            Assert.Equal(picks.Skip(1).Select(c => c.Id), draft.LineupDraft);
+            ConfirmLineup(draft);
+            Assert.Null(draft.PickingTeam);
+            Assert.Equal(first, draft.PlacingTeam);
+            Assert.Equal(picks.Select(c => c.Id), draft.Lineup);
         }
 
         [Fact]
-        public void Spell_IsRequiredForTheLineup_AndKeptWhenTheLineupIsReopened()
+        public void Spell_IsRequiredForTheLineup()
         {
             PlacementDraft draft = Start();
-            foreach (CharacterDefinition character in Game.GetCharacters().Where(PlacementDraft.IsConfigured).Take(draft.RequiredCount))
+            foreach (CharacterDefinition character in Configured.Take(draft.RequiredCount))
                 draft.ToggleLineup(character);
 
             Assert.True(draft.IsLineupFull);
             Assert.True(draft.NeedsSpell);
             Assert.False(draft.CanConfirmLineup);
             draft.ConfirmLineup();
-            Assert.False(draft.IsLineupConfirmed);
+            Assert.False(Game.State.GetPlayer(draft.PickingTeam.Value).HasLineup);
 
             draft.SelectSpell("SPELL_UNKNOWN");
             Assert.Null(draft.SpellId);
@@ -123,23 +136,49 @@ namespace MiniChess.Client.Tests
             draft.SelectSpell(SpellIds.Teleport);
             Assert.Equal(SpellIds.Teleport, draft.SpellId);
             Assert.True(draft.CanConfirmLineup);
+        }
 
-            // 확정한 뒤에는 편성 변경으로 돌아와야 바꿀 수 있고, 고른 스펠은 남아 있다.
-            draft.ConfirmLineup();
+        // 상대(봇)가 아직 고르는 중이면 확정한 편성을 보인 채로 잠근다. 상대가 먼저 고른 것만으로는 내가 고르던 것이 지워지지 않는다.
+        [Fact]
+        public void AgainstABot_WaitsAfterConfirming_AndKeepsTheDraftWhenTheBotPicksFirst()
+        {
+            _player2 = PlayerControl.Bot;
+            PlacementDraft draft = Start();
+            List<CharacterDefinition> picks = ConfirmLineup(draft, SpellIds.Endure);
+
+            Assert.True(draft.IsWaitingForLineup);
+            Assert.Null(draft.PickingTeam);
+            Assert.Equal(picks.Select(c => c.Id), draft.LineupDraft);
+            Assert.Equal(SpellIds.Endure, draft.SpellId);
+            Assert.False(draft.CanToggleLineup(picks[0]));
             draft.SelectSpell(SpellIds.Stun);
-            Assert.Equal(SpellIds.Teleport, draft.SpellId);
-            draft.ReopenLineup();
-            Assert.Equal(SpellIds.Teleport, draft.SpellId);
-            draft.SelectSpell(SpellIds.Stun);
-            Assert.Equal(SpellIds.Stun, draft.SpellId);
+            Assert.Equal(SpellIds.Endure, draft.SpellId);
+
+            draft = Start();
+            draft.ToggleLineup(Configured[0]);
+            Assert.True(_match.TrySelectLineup(Team.Player2, Configured.Take(draft.RequiredCount).Select(c => c.Id).ToList()));
+            draft.OnStateChanged();
+            Assert.Equal(new[] { Configured[0].Id }, draft.LineupDraft);
+            Assert.True(Game.State.GetPlayer(Team.Player2).HasLineup);
+            Assert.Empty(Game.State.GetPlayer(Team.Player2).Lineup);
+        }
+
+        // 사람이 후공이어도 봇을 기다리지 않고 바로 고른다.
+        [Fact]
+        public void HumanSecondTeam_PicksWithoutWaitingForTheBot()
+        {
+            _player1 = PlayerControl.Bot;
+            PlacementDraft draft = Start();
+
+            Assert.Equal(Team.Player2, draft.PickingTeam);
         }
 
         [Fact]
         public void CellClicks_PlaceRemoveAndMove_AndExplainWhatCannotBeDone()
         {
             PlacementDraft draft = Start();
+            List<CharacterDefinition> picks = ConfirmBothLineups(draft);
             Team team = draft.PlacingTeam.Value;
-            List<CharacterDefinition> picks = ConfirmLineup(draft);
             IReadOnlyList<Position> cells = Game.GetPlacementCells(team);
 
             draft.OnCellClicked(Game.GetPlacementCells(TurnSystem.GetOpponent(team))[0]);
@@ -167,13 +206,13 @@ namespace MiniChess.Client.Tests
         }
 
         [Fact]
-        public void Highlights_ShowStartCells_AndPlacedCellsAsSelected_OnlyAfterTheLineupIsConfirmed()
+        public void Highlights_ShowStartCells_AndPlacedCellsAsSelected_OnlyWhilePlacing()
         {
             PlacementDraft draft = Start();
-            Team team = draft.PlacingTeam.Value;
             Assert.Empty(draft.Highlights);
 
-            List<CharacterDefinition> picks = ConfirmLineup(draft);
+            List<CharacterDefinition> picks = ConfirmBothLineups(draft);
+            Team team = draft.PlacingTeam.Value;
             Position first = Game.GetPlacementCells(team)[0];
             draft.SelectCharacter(picks[0].Id);
             draft.OnCellClicked(first);
@@ -188,8 +227,8 @@ namespace MiniChess.Client.Tests
         public void Confirm_PlacesTheTeam_AndTheNextTeamStartsWithAnEmptyDraft()
         {
             PlacementDraft draft = Start();
+            List<CharacterDefinition> picks = ConfirmBothLineups(draft);
             Team first = draft.PlacingTeam.Value;
-            List<CharacterDefinition> picks = ConfirmLineup(draft);
             IReadOnlyList<Position> cells = Game.GetPlacementCells(first);
             for (int i = 0; i < picks.Count; i++)
             {
@@ -202,12 +241,8 @@ namespace MiniChess.Client.Tests
             draft.OnStateChanged();
 
             Assert.True(Game.State.GetPlayer(first).HasPlaced);
-            Assert.Equal(SpellIds.Recover, _match.Authority.State.GetPlayer(first).SpellId);
-            Assert.Null(draft.SpellId);
             Assert.Equal(TurnSystem.GetOpponent(first), draft.PlacingTeam);
-            Assert.False(draft.IsLineupConfirmed);
             Assert.Empty(draft.Pending);
-            Assert.Empty(draft.Lineup);
             Assert.Empty(_host.Failures);
         }
 
@@ -216,6 +251,8 @@ namespace MiniChess.Client.Tests
         {
             _player1 = PlayerControl.Bot;
             PlacementDraft draft = Start();
+            Assert.True(_match.TrySelectLineup(Team.Player1, Configured.Take(draft.RequiredCount).Select(c => c.Id).ToList()));
+            ConfirmLineup(draft);
 
             Assert.Equal(Team.Player1, _match.GetPlacingTeam(Game.State));
             Assert.Null(draft.PlacingTeam);

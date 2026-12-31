@@ -192,6 +192,7 @@ namespace MiniChess.Client.UI
             CreatePrefabPanel<UnitInfoPanel>(UnitInfoPanel.ResourcePath)?.Bind(_session, _teamColor);
             PlacementPanelView.Create(root, _session, _session.Placement);
             CreatePrefabPanel<CharacterSelectView>(CharacterSelectView.ResourcePath)?.Bind(_session);
+            CreatePrefabPanel<VersusView>(VersusView.ResourcePath)?.Bind(_session);
             BuildToast(root);
             _localSettings = LocalSettingsPanelView.Create(transform, _session);
             BuildGameOverPanel(root);
