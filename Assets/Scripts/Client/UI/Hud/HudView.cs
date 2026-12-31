@@ -12,7 +12,7 @@ using UnityEngine.UI;
 namespace MiniChess.Client.UI
 {
     /// <summary>
-    /// 전투 정보 창, 실패 이유/점령 알림 토스트, 경기 종료 패널, 로컬 경기 설정 창(LocalSettingsPanelView). 위 정보 바와 턴 종료 버튼(TopBar)와 아래 유닛 패널(UnitInfoPanel), 배치 전 캐릭터 선택 화면(CharacterSelect), 시작 화면 로비(LobbyScreen: 방 목록, 대기방)는 프리팹으로 띄운다.
+    /// 전투 정보 창, 실패 이유/점령 알림 토스트, 경기 종료 패널, 로컬 경기 설정 창(LocalSettingsPanelView). 위 정보 바와 턴 종료 버튼(TopBar), 전투 메뉴와 기권 확인 창(BattleMenu), 아래 유닛 패널(UnitInfoPanel), 배치 전 캐릭터 선택 화면(CharacterSelect), 시작 화면 로비(LobbyScreen: 방 목록, 대기방)는 프리팹으로 띄운다.
     /// GameSession 이벤트를 받아 상태를 다시 그리고, 버튼 입력은 GameSession 에 요청한다.
     /// </summary>
     public class HudView : MonoBehaviour
@@ -179,16 +179,13 @@ namespace MiniChess.Client.UI
             _canvas = canvas;
             Transform root = canvas.transform;
 
-            // 전투 정보 창은 정보 바의 버튼으로 여닫는다. 상태 설명은 로비 자원에서 읽는다.
+            // 전투 정보 창은 전투 메뉴에서 연다. 상태 설명은 로비 자원에서 읽는다.
             BattleInfoView battleInfo = BattleInfoView.Create(root, _session, _teamColor,
                 _session.Content.Lobby.Statuses, new Vector2(-24f, -BattleInfoTop));
 
             TopBarView topBar = CreatePrefabPanel<TopBarView>(TopBarView.ResourcePath);
-            if (topBar != null)
-            {
-                topBar.Bind(_session);
-                topBar.InfoClicked += battleInfo.Toggle;
-            }
+            topBar?.Bind(_session);
+            BindBattleMenu(topBar, battleInfo);
             CreatePrefabPanel<UnitInfoPanel>(UnitInfoPanel.ResourcePath)?.Bind(_session, _teamColor);
             PlacementPanelView.Create(root, _session, _session.Placement);
             CreatePrefabPanel<CharacterSelectView>(CharacterSelectView.ResourcePath)?.Bind(_session);
@@ -197,6 +194,21 @@ namespace MiniChess.Client.UI
             _localSettings = LocalSettingsPanelView.Create(transform, _session);
             BuildGameOverPanel(root);
             CreatePrefabPanel<LobbyScreenView>(LobbyScreenView.ResourcePath)?.Bind(_session, _localSettings.Open);
+        }
+
+        /// <summary>상단 바의 메뉴 버튼으로 전투 메뉴를 열고, 고른 항목을 잇는다. 설정의 실제 기능은 아직 없어 안내만 띄운다.</summary>
+        private void BindBattleMenu(TopBarView topBar, BattleInfoView battleInfo)
+        {
+            BattleMenuView menu = CreatePrefabPanel<BattleMenuView>(BattleMenuView.ResourcePath);
+            if (menu == null || topBar == null)
+                return;
+
+            menu.Bind(_session);
+            topBar.MenuClicked += menu.Open;
+            menu.OpenChanged += topBar.SetMenuOpen;
+            menu.InfoSelected += battleInfo.Open;
+            menu.SettingsSelected += () => ShowToast(BattleMenuText.SettingsNotReady);
+            menu.SurrenderConfirmed += () => _session.TrySurrender();
         }
 
         /// <summary>어두운 바탕 + 옅은 둥근 테두리 버튼(경기 종료 화면의 설정 버튼).</summary>

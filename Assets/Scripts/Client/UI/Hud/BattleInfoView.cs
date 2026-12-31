@@ -13,7 +13,7 @@ using UnityEngine.UI;
 namespace MiniChess.Client.UI
 {
     /// <summary>
-    /// 전투 정보 창. 위 정보 바의 전투 정보 버튼(TopBarView.InfoClicked)으로 여닫는다.
+    /// 전투 정보 창. 전투 메뉴(BattleMenuView)의 전투 정보로 열고, 창의 X 나 창 바깥을 누르면 닫는다.
     ///   - 팀: 양 팀 이름(팀 색), AP(◆ 현재/최대), 점령 진행도. 상대 AP 는 이 창에서만 보인다(내 팀 AP 는 하단 AP 게이지).
     ///   - 상태이상: 모든 상태(StatusVisualCatalog 순서)의 아이콘, 이름, 설명. 설명이 없는 상태는 뺀다.
     /// 열려 있는 동안 상태가 바뀌면 팀 줄을 다시 쓴다. HUD 캔버스에 코드로 만든다.
@@ -22,6 +22,8 @@ namespace MiniChess.Client.UI
     {
         private static readonly Color PanelColor = new Color(0.07f, 0.07f, 0.1f, 0.96f);
         private static readonly Color BorderColor = new Color(0.55f, 0.53f, 0.6f, 0.9f);
+        /// <summary>캔버스 정렬 순서. 상단 바와 하단 패널(1)보다 위라 어디를 눌러도 닫히고, 전투 메뉴(3)보다는 아래.</summary>
+        private const int SortingOrder = 2;
         private const float PanelWidth = 660f;
         private const float RowHeight = 56f;
         private const float NameWidth = 130f;
@@ -34,6 +36,8 @@ namespace MiniChess.Client.UI
         private GameSession _session;
         private Func<Team, Color> _teamColor;
         private GameObject _panel;
+        /// <summary>창 바깥 전체를 덮는 투명한 바탕. 창이 열려 있을 때만 켠다.</summary>
+        private GameObject _backdrop;
         private readonly List<(Team Team, TextMeshProUGUI Name, TextMeshProUGUI Ap, TextMeshProUGUI Capture)> _teamRows =
             new List<(Team, TextMeshProUGUI, TextMeshProUGUI, TextMeshProUGUI)>();
 
@@ -56,11 +60,18 @@ namespace MiniChess.Client.UI
                 _session.StateChanged -= OnStateChanged;
         }
 
-        public void Toggle()
+        public void Open()
         {
-            _panel.SetActive(!_panel.activeSelf);
-            if (_panel.activeSelf)
-                RefreshTeams();
+            SetOpen(true);
+            RefreshTeams();
+        }
+
+        private void Close() => SetOpen(false);
+
+        private void SetOpen(bool open)
+        {
+            _backdrop.SetActive(open);
+            _panel.SetActive(open);
         }
 
         private void OnStateChanged()
@@ -98,6 +109,15 @@ namespace MiniChess.Client.UI
 
         private void Build(StatusVisualCatalog catalog, Vector2 panelPosition)
         {
+            var canvas = gameObject.AddComponent<Canvas>();
+            canvas.overrideSorting = true;
+            canvas.sortingOrder = SortingOrder;
+            gameObject.AddComponent<GraphicRaycaster>();
+
+            Button backdrop = UiFactory.CreateButton(transform, "Backdrop", string.Empty, Color.clear, Close);
+            UiFactory.Stretch((RectTransform)backdrop.transform);
+            _backdrop = backdrop.gameObject;
+
             // 창: 테두리 + 안쪽 목록(위에서 아래로). 오른쪽 위에 붙인다.
             Image border = UiFactory.CreatePanel(transform, "Panel", BorderColor);
             _panel = border.gameObject;
@@ -136,7 +156,7 @@ namespace MiniChess.Client.UI
                 }
             }
 
-            _panel.SetActive(false);
+            SetOpen(false);
         }
 
         private void AddHeader(Transform parent, string text, bool closable)
@@ -151,7 +171,7 @@ namespace MiniChess.Client.UI
             if (!closable)
                 return;
 
-            Button close = UiFactory.CreateButton(header, "Close", "X", new Color(1f, 1f, 1f, 0.08f), Toggle);
+            Button close = UiFactory.CreateButton(header, "Close", "X", new Color(1f, 1f, 1f, 0.08f), Close);
             close.GetComponentInChildren<TextMeshProUGUI>().fontSize = 26f;
             UiFactory.Place((RectTransform)close.transform, new Vector2(1f, 0.5f), Vector2.zero, new Vector2(40f, 40f));
         }

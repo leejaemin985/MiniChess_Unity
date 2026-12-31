@@ -12,7 +12,7 @@ using UnityEngine.UI;
 namespace MiniChess.Client.UI
 {
     /// <summary>
-    /// 화면 위 정보 바(프리팹 Resources/UI/TopBar): 왼쪽에 라운드와 누구 턴인지, 그 아래 남은 턴 시간 게이지, 오른쪽에 전투 정보 버튼과 턴 종료 버튼.
+    /// 화면 위 정보 바(프리팹 Resources/UI/TopBar): 왼쪽에 라운드와 누구 턴인지, 그 아래 남은 턴 시간 게이지, 오른쪽에 메뉴 버튼과 턴 종료 버튼.
     /// 모양은 프리팹에서 자유롭게 바꾸고, 아래 참조만 유지하면 된다.
     /// 팀 AP 는 여기 두지 않는다(내 팀 AP 는 하단 AP 게이지, 상대 AP 는 전투 정보 창).
     /// 시간 게이지는 제한 시간이 있을 때(온라인)만 보이고, 초 숫자는 마지막 lastSeconds 초에만 보인다.
@@ -39,8 +39,12 @@ namespace MiniChess.Client.UI
         [Tooltip("마지막 lastSeconds 초의 게이지/숫자 색.")]
         [SerializeField] private Color urgentColor = new Color(1f, 0.42f, 0.36f);
 
-        [Tooltip("전투 정보 창(상대 AP, 점령, 상태이상 설명)을 여닫는 버튼.")]
-        [SerializeField] private Button infoButton;
+        [Tooltip("전투 메뉴(BattleMenuView: 전투 정보, 설정, 기권)를 여는 버튼.")]
+        [SerializeField] private Button menuButton;
+        [SerializeField] private Image menuBorder;
+        [SerializeField] private Color menuBorderColor = new Color32(0x8E, 0x7F, 0x88, 0xFF);
+        [Tooltip("메뉴가 열려 있는 동안의 메뉴 버튼 테두리 색.")]
+        [SerializeField] private Color menuOpenBorderColor = new Color32(0xF0, 0xD0, 0x9A, 0xFF);
         [SerializeField] private Button endTurnButton;
         [Tooltip("누를 수 없으면 턴 종료 버튼 전체를 흐리게 한다.")]
         [SerializeField] private CanvasGroup endTurnGroup;
@@ -61,21 +65,28 @@ namespace MiniChess.Client.UI
         /// <summary>지금 보이는 초 숫자(-1 = 숨김). 첫 SetSeconds 가 꼭 적용되도록(프리팹의 기본 글자를 숨긴다) 처음에는 어느 값과도 다르게 둔다.</summary>
         private int _shownSeconds = int.MinValue;
 
-        /// <summary>전투 정보 버튼을 눌렀다.</summary>
-        public event Action InfoClicked;
+        /// <summary>메뉴 버튼을 눌렀다.</summary>
+        public event Action MenuClicked;
 
         public void Bind(GameSession session)
         {
             _session = session;
 
             KoreanFont.ApplyToDefaultTexts(gameObject);
-            infoButton.onClick.AddListener(() => InfoClicked?.Invoke());
+            menuButton.onClick.AddListener(() => MenuClicked?.Invoke());
+            SetMenuOpen(false);
             endTurnButton.onClick.AddListener(() => _session.TryEndTurn());
             BuildOpponentName();
             _session.StateChanged += Refresh;
             _session.StatusChanged += Refresh;
             Refresh();
             RefreshTimer();
+        }
+
+        /// <summary>메뉴가 열려 있는 동안 메뉴 버튼의 테두리를 밝힌다.</summary>
+        public void SetMenuOpen(bool open)
+        {
+            menuBorder.color = open ? menuOpenBorderColor : menuBorderColor;
         }
 
         private void OnDestroy()
