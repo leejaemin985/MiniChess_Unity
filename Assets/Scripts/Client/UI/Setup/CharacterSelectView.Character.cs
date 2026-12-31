@@ -72,10 +72,9 @@ namespace MiniChess.Client.UI
                     continue;
                 }
 
-                _skillTiles[i].Set(SkillName(character, ids[i]), string.Empty, null, skillColor, border);
-                float focus = 0.5f;
-                Sprite art = _skillDescriptions != null ? _skillDescriptions.FindIcon(ids[i], out focus) : null;
-                _skillTiles[i].SetArt(art, focus, Color.white);
+                Sprite icon = _skillDescriptions != null ? _skillDescriptions.FindBattleIcon(ids[i]) : null;
+                _skillTiles[i].Set(SkillName(character, ids[i]), string.Empty, icon, skillColor, border);
+                _skillTiles[i].SetArt(null, 0.5f, Color.white);
             }
 
             RefreshSkillDetail(character, ids[_skillIndex]);
