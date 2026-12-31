@@ -33,7 +33,7 @@ namespace MiniChess.Client.Network
             _staleConnection?.Dispose();
             _staleConnection = _connection;
             _connection = null;
-            _pendingCommand = null;
+            ClearPending();
             ScheduleReconnect("서버에 다시 접속하는 중...");
         }
 

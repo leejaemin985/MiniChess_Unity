@@ -2,6 +2,7 @@ using System.Reflection;
 using MiniChess.Client.Network;
 using MiniChess.Client.Tests.Support;
 using MiniChess.Core.Common;
+using MiniChess.Core.Controller;
 using MiniChess.Core.Events;
 using MiniChess.Core.State;
 using MiniChess.Protocol;
@@ -269,6 +270,86 @@ namespace MiniChess.Client.Tests
             h.Last.Receive(new CommandResultMessage { RequestId = 2, Success = false, Reason = "NotBattlePhase" });
             h.Tick();
             Assert.Single(h.Rejections);
+        }
+
+        // 앞 명령의 결과를 기다리는 동안 누른 기권은 버리지 않고, 결과가 오거나 시간이 지나면 바로 보낸다.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void Surrender_WhileWaitingForAResult_IsSentRightAfterIt(bool resultArrives)
+        {
+            var h = new OnlineHarness();
+            h.StartMatch();
+            Assert.True(h.Client.Submit(h.Team, new EndTurnMessage()));
+
+            Assert.True(h.Client.Submit(h.Team, new SurrenderMessage()));
+            Assert.IsType<EndTurnMessage>(h.Last.Sent.Last());
+
+            if (resultArrives)
+            {
+                h.Last.Receive(new CommandResultMessage { RequestId = 1, Success = true });
+                h.Tick();
+            }
+            else
+            {
+                h.Advance(10.5f);
+            }
+
+            Assert.Equal(2, Assert.IsType<SurrenderMessage>(h.Last.Sent.Last()).RequestId);
+            Assert.True(h.Client.IsAwaitingResult);
+        }
+
+        // 기다리던 결과와 함께 경기가 끝났거나 연결이 끊겼으면 미뤄 둔 기권은 보내지 않는다.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void QueuedSurrender_IsDropped_WhenTheMatchEndsOrTheConnectionIsLost(bool matchEnds)
+        {
+            var h = new OnlineHarness();
+            h.StartMatch();
+            Assert.True(h.Client.Submit(h.Team, new EndTurnMessage()));
+            Assert.True(h.Client.Submit(h.Team, new SurrenderMessage()));
+
+            if (matchEnds)
+            {
+                h.Last.Receive(h.Update(h.Server.Abort()));
+                h.Last.Receive(new CommandResultMessage { RequestId = 1, Success = true });
+                h.Tick();
+            }
+            else
+            {
+                h.Last.Close("connection reset");
+                h.Tick();
+                h.Tick();
+                h.Last.Receive(h.Started());
+                h.Tick();
+                Assert.True(h.Client.Submit(h.Team, new EndTurnMessage()));
+                h.Last.Receive(new CommandResultMessage { RequestId = h.Last.Sent.OfType<EndTurnMessage>().Last().RequestId, Success = true });
+                h.Tick();
+            }
+
+            Assert.DoesNotContain(h.Connections, connection => connection.Sent.OfType<SurrenderMessage>().Any());
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void SurrenderEnd_TellsOnlyTheWinner(bool opponentSurrenders)
+        {
+            var h = new OnlineHarness();
+            var random = new SeededRandomSource(1);
+            foreach (Team team in new[] { Team.Player1, Team.Player2 })
+                Assert.True(h.Server.SelectLineup(OnlineMatch.RandomLineup(h.Server, team, random)).Success);
+            foreach (Team team in new[] { Team.Player1, Team.Player2 })
+                Assert.True(h.Server.PlaceUnits(OnlineMatch.RandomPlacement(h.Server, team, random)).Success);
+            h.StartMatch();
+
+            Team loser = opponentSurrenders ? Team.Player2 : Team.Player1;
+            h.Last.Receive(h.Update(h.Server.Surrender(new SurrenderRequest(loser)).Events));
+            h.Tick();
+
+            Assert.True(h.Client.IsMatchOver);
+            Assert.Equal(opponentSurrenders, h.Notices.Contains("상대가 기권했습니다"));
         }
 
         [Fact]

@@ -25,6 +25,11 @@ namespace MiniChess.Client.Network
                 Notice?.Invoke("서버에 연결되어 있지 않습니다");
                 return false;
             }
+            if (_pendingCommand != null && !(_pendingCommand is SurrenderMessage) && command is SurrenderMessage surrender)
+            {
+                _queuedSurrender = surrender;
+                return true;
+            }
             if (_pendingCommand != null)
             {
                 Notice?.Invoke("이전 요청을 처리하는 중입니다");
@@ -82,7 +87,17 @@ namespace MiniChess.Client.Network
             _pendingCommand = null;
             if (!result.Success)
                 Rejected?.Invoke(command, result.Reason);
+            SendQueuedSurrender();
             Changed?.Invoke();
+        }
+
+        /// <summary>앞 명령을 기다리는 동안 누른 기권이 있으면 보낸다. 그사이 경기가 끝났으면 버린다.</summary>
+        private void SendQueuedSurrender()
+        {
+            SurrenderMessage surrender = _queuedSurrender;
+            _queuedSurrender = null;
+            if (surrender != null && !IsMatchOver && LocalTeam.HasValue)
+                Submit(LocalTeam.Value, surrender);
         }
 
         /// <summary>
@@ -124,6 +139,8 @@ namespace MiniChess.Client.Network
                     Notice?.Invoke("상대의 연결이 끊겼습니다");
                 else if (ended.Reason == GameEndReason.Disconnect && ended.Winner == null)
                     Notice?.Invoke("전투 시작 전에 상대의 연결이 끊겨 승패 없이 끝났습니다");
+                else if (ended.Reason == GameEndReason.Surrender && ended.Winner == LocalTeam)
+                    Notice?.Invoke("상대가 기권했습니다");
             }
         }
 

@@ -324,6 +324,9 @@ namespace MiniChess.Client.Bootstrap
 
         public bool TryEndTurn() => _match.TryEndTurn();
 
+        /// <summary>이 화면의 팀이 기권한다. 상대 턴이나 연출 중에도 할 수 있다.</summary>
+        public bool TrySurrender() => _match.TrySurrender();
+
         /// <summary>봇이 고른 행동을 사람 입력과 같은 경로(뷰 동기화 포함)로 요청한다. 요청 팀은 행동의 팀이다.</summary>
         public bool TryBotAction(BotAction action) => _match.TrySubmitBotAction(action);
 

@@ -62,6 +62,19 @@ namespace MiniChess.Client.Bootstrap
             return SubmitAsActor(new EndTurnMessage());
         }
 
+        /// <summary>
+        /// 기권한다. 상대 턴에도 할 수 있다. 기권하는 팀은 이 화면이 조작하는 팀이고, 한 화면 교대면 현재 턴의 팀이다.
+        /// 봇끼리의 경기면 보내지 않는다.
+        /// </summary>
+        public bool TrySurrender()
+        {
+            if (Game == null)
+                return false;
+
+            Team team = SoleLocalTeam ?? Game.State.CurrentTeam;
+            return IsLocallyControlled(team) && Submit(team, new SurrenderMessage());
+        }
+
         /// <summary>봇이 고른 행동을 사람 입력과 같은 명령으로 보낸다. 요청 팀은 행동의 팀이다.</summary>
         public bool TrySubmitBotAction(BotAction action)
         {

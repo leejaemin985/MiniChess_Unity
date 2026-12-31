@@ -34,6 +34,7 @@ namespace MiniChess.Client.UI
                 case UseSkillMessage _ when Enum.TryParse(reason, out SkillFailReason skill): return Describe(skill);
                 case CastSpellMessage _ when Enum.TryParse(reason, out SpellFailReason spell): return Describe(spell);
                 case EndTurnMessage _ when Enum.TryParse(reason, out EndTurnFailReason endTurn): return Describe(endTurn);
+                case SurrenderMessage _ when Enum.TryParse(reason, out SurrenderFailReason surrender): return Describe(surrender);
                 default: return reason;
             }
         }
@@ -159,6 +160,16 @@ namespace MiniChess.Client.UI
                 case EndTurnFailReason.NotBattlePhase: return "Not in battle";
                 case EndTurnFailReason.NotYourTurn: return "Not your turn";
                 case EndTurnFailReason.InvalidRequest: return InvalidRequestText;
+                default: return reason.ToString();
+            }
+        }
+
+        public static string Describe(SurrenderFailReason reason)
+        {
+            switch (reason)
+            {
+                case SurrenderFailReason.NotBattlePhase: return "전투 중에만 기권할 수 있습니다";
+                case SurrenderFailReason.InvalidRequest: return InvalidRequestText;
                 default: return reason.ToString();
             }
         }

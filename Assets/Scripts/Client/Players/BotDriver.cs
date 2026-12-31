@@ -67,6 +67,10 @@ namespace MiniChess.Client.Players
 
             _game = _session.Authority;
 
+            // 봇이 판단하는 동안 사람이 기권해 끝났으면 그 판단은 필요 없다.
+            if (_game != null && _game.State.IsGameOver)
+                CancelThinking();
+
             // 봇이 요청한 행동도 StateChanged 를 일으키므로, 진행 중에는 여기서 새로 시작하지 않는다.
             if (!_running)
                 TryStart();
@@ -155,11 +159,11 @@ namespace MiniChess.Client.Players
                 while (_session.IsPresenting)
                     yield return null;
                 yield return new WaitForSeconds(_session.BotActionDelay);
-                if (game != _game)
+                if (game != _game || game.State.IsGameOver)
                     break;
 
                 // 수 읽기(깊이 2~3)는 오래 걸릴 수 있어 별도 스레드에서 한다. 봇은 실제 경기를 읽고 복사본만 바꾸며,
-                // 봇 차례에는 봇의 요청 말고는 실제 경기가 바뀌지 않으므로 읽기가 겹쳐도 안전하다.
+                // 봇 차례에 봇의 요청 말고 실제 경기를 바꾸는 것은 사람의 기권뿐이다. 기권하면 경기가 끝나므로 읽던 판단은 결과든 오류든 버린다.
                 // 경기가 바뀌면(새 경기, 다시 시작) 코루틴은 멈추고 이 판단은 취소되어 일찍 끝난다(결과는 버린다).
                 _thinking = new CancellationTokenSource();
                 CancellationToken cancellation = _thinking.Token;
@@ -172,7 +176,7 @@ namespace MiniChess.Client.Players
                 while (!decision.IsCompleted)
                     yield return null;
                 _thinking = null;
-                if (game != _game)
+                if (game != _game || game.State.IsGameOver)
                     break;
 
                 if (decision.IsFaulted)

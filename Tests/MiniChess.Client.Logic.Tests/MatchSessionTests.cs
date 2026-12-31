@@ -7,6 +7,7 @@ using MiniChess.Client.UI;
 using MiniChess.Core.Actions;
 using MiniChess.Core.Common;
 using MiniChess.Core.Controller;
+using MiniChess.Core.Events;
 using MiniChess.Core.Spells;
 using MiniChess.Core.State;
 using MiniChess.Core.Turns;
@@ -183,6 +184,44 @@ namespace MiniChess.Client.Tests
 
             Assert.True(match.TrySubmitBotAction(BotAction.CastSpell(caster, SpellIds.Phalanx, new Position[0])));
             Assert.Equal(SpellFailReason.SpellOnCooldown, match.Authority.GetSpell(caster).Usable);
+        }
+
+        // 봇 차례에도 기권하는 쪽은 사람 팀이다.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void Surrender_AgainstABot_IsAlwaysTheHumanTeams(bool onBotTurn)
+        {
+            _player2 = PlayerControl.Bot;
+            MatchSession match = StartLocal(new LocalMatchSettings { QuickStart = true, Player2IsBot = true });
+            if (onBotTurn)
+            {
+                Assert.True(match.TryEndTurn());
+                match.ApplyView(_updated.Last());
+                Assert.Equal(Team.Player2, match.Game.State.CurrentTeam);
+            }
+
+            Assert.True(match.TrySurrender());
+
+            GameState shown = _updated.Last().State;
+            Assert.Equal((Team.Player2, GameEndReason.Surrender), (shown.Winner!.Value, shown.EndReason!.Value));
+            Assert.True(match.Authority.State.IsGameOver);
+        }
+
+        [Fact]
+        public void Surrender_OnOneScreen_IsTheCurrentTeams_AndBotsNeverSurrender()
+        {
+            MatchSession hotSeat = StartLocal(new LocalMatchSettings { QuickStart = true });
+            Assert.True(hotSeat.TryEndTurn());
+            Team current = hotSeat.Game.State.CurrentTeam;
+            Assert.True(hotSeat.TrySurrender());
+            Assert.Equal(TurnSystem.GetOpponent(current), hotSeat.Game.State.Winner);
+
+            _player1 = _player2 = PlayerControl.Bot;
+            MatchSession bots = StartLocal(new LocalMatchSettings { QuickStart = true, Player1IsBot = true, Player2IsBot = true });
+            Assert.False(bots.TrySurrender());
+            Assert.False(bots.Authority.State.IsGameOver);
+            Assert.False(Create().TrySurrender()); // 경기가 없을 때
         }
 
         [Fact]

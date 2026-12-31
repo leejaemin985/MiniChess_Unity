@@ -60,6 +60,9 @@ namespace MiniChess.Client.Network
         /// <summary>_pendingCommand 를 보낸 시각(_clock 기준).</summary>
         private float _pendingSince;
 
+        /// <summary>앞 명령의 결과를 기다리는 동안 누른 기권. 결과가 오거나 기다리기를 그만두면 바로 보낸다. 없으면 null.</summary>
+        private SurrenderMessage _queuedSurrender;
+
         /// <summary>서버가 알려 준 턴 마감 시각(_clock 기준). 없으면 null.</summary>
         private float? _turnDeadline;
 
@@ -174,7 +177,7 @@ namespace MiniChess.Client.Network
         /// <summary>들어간 경기와 그 상태를 버린다(나가기, 새 경기 배정). 대기방 정보는 그대로 둔다.</summary>
         private void ResetMatch()
         {
-            _pendingCommand = null;
+            ClearPending();
             _lastRequestId = 0;
             _turnDeadline = null;
             _errorSinceLastState = null;
@@ -283,7 +286,7 @@ namespace MiniChess.Client.Network
         /// <summary>서버는 해석할 수 없거나 받을 수 없는 명령에 결과 대신 오류를 보낸다. 기다리던 명령이 있으면 풀어 주고 이유를 알린다.</summary>
         private void OnError(ErrorMessage error)
         {
-            _pendingCommand = null;
+            ClearPending();
             _closedByServer |= ConnectionErrors.ClosesConnection(error.Code);
             _lastErrorCode = error.Code;
             _errorSinceLastState = ErrorText(error);
@@ -302,7 +305,15 @@ namespace MiniChess.Client.Network
             Log($"no result for #{_pendingCommand.RequestId} in {NetworkSettings.CommandResultTimeoutSeconds}s");
             _pendingCommand = null;
             Notice?.Invoke("서버 응답이 없습니다");
+            SendQueuedSurrender();
             Changed?.Invoke();
+        }
+
+        /// <summary>기다리던 명령과 그 뒤에 보내려던 기권을 버린다(연결이 끊기거나 경기가 바뀜).</summary>
+        private void ClearPending()
+        {
+            _pendingCommand = null;
+            _queuedSurrender = null;
         }
 
         /// <summary>연결이 닫혔다: 경기 중이면 같은 좌석으로 다시 들어가고, 경기가 끝났으면 대기방으로 돌아가고, 아니면 닫혔다고 알린다.</summary>
@@ -312,7 +323,7 @@ namespace MiniChess.Client.Network
             string notice = CloseNotice(connection);
             connection.Dispose();
             _connection = null;
-            _pendingCommand = null;
+            ClearPending();
 
             // 경기 중 끊겼으면 같은 좌석으로 다시 들어간다. 턴 시간은 서버에서 계속 흐르므로 마감 시각은 그대로 둔다.
             if (CanReconnect)
@@ -353,7 +364,7 @@ namespace MiniChess.Client.Network
             Log($"dropping connection: {message}");
             _connection?.Dispose();
             _connection = null;
-            _pendingCommand = null;
+            ClearPending();
             _turnDeadline = null;
             IsReconnecting = false;
             _entry = null;
