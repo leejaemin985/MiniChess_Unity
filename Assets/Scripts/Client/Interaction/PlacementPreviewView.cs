@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using MiniChess.Client.Common;
 using MiniChess.Core.Common;
 using TMPro;
@@ -16,7 +17,7 @@ namespace MiniChess.Client.Interaction
     {
         [SerializeField, Range(0f, 1f)] private float ghostLighten = 0.5f;
 
-        private readonly List<GameObject> _ghosts = new List<GameObject>();
+        private readonly Dictionary<string, (GameObject Root, GhostLook Look)> _ghosts = new Dictionary<string, (GameObject Root, GhostLook Look)>();
         private PlacementDraft _placement;
         private Func<BoardCoordinates> _coordinates;
         private Func<Team, Color> _teamColor;
@@ -51,46 +52,56 @@ namespace MiniChess.Client.Interaction
                 _placement.Changed -= Refresh;
         }
 
+        /// <summary>
+        /// 배치가 바뀐 캐릭터의 몸체만 지우고 만든다. 캐릭터를 고르기만 해도 불리므로, 그대로인 캐릭터까지 다시 만들면
+        /// 대기 동작과 머리카락, 옷자락의 흔들림이 매번 처음부터 시작한다.
+        /// </summary>
         private void Refresh()
         {
-            Clear();
-
+            var wanted = new Dictionary<string, GhostLook>();
             BoardCoordinates coordinates = _coordinates();
-            if (!_placement.PlacingTeam.HasValue || coordinates == null)
-                return;
-
-            Team team = _placement.PlacingTeam.Value;
-            Color color = Color.Lerp(_teamColor(team), Color.white, ghostLighten);
-            float facing = _facingYaw?.Invoke(team) ?? 0f;
-            foreach (KeyValuePair<Position, string> pair in _placement.Pending)
-                _ghosts.Add(CreateGhost(coordinates.ToWorld(pair.Key), color, _characterName(pair.Value), _bodyPrefab?.Invoke(pair.Value), facing));
-        }
-
-        private void Clear()
-        {
-            foreach (GameObject ghost in _ghosts)
+            if (_placement.PlacingTeam.HasValue && coordinates != null)
             {
-                if (ghost != null)
-                    Destroy(ghost);
+                Team team = _placement.PlacingTeam.Value;
+                Color color = Color.Lerp(_teamColor(team), Color.white, ghostLighten);
+                float facing = _facingYaw?.Invoke(team) ?? 0f;
+                float scale = _unitScale();
+                foreach (KeyValuePair<Position, string> pair in _placement.Pending)
+                    wanted[pair.Value] = new GhostLook(coordinates.ToWorld(pair.Key), color, _bodyPrefab?.Invoke(pair.Value), facing, scale);
             }
 
-            _ghosts.Clear();
+            foreach (string characterId in _ghosts.Keys.ToList())
+            {
+                (GameObject root, GhostLook look) = _ghosts[characterId];
+                if (root != null && wanted.TryGetValue(characterId, out GhostLook next) && next.Equals(look))
+                    continue;
+
+                if (root != null)
+                    Destroy(root);
+                _ghosts.Remove(characterId);
+            }
+
+            foreach (KeyValuePair<string, GhostLook> pair in wanted)
+            {
+                if (!_ghosts.ContainsKey(pair.Key))
+                    _ghosts[pair.Key] = (CreateGhost(_characterName(pair.Key), pair.Value), pair.Value);
+            }
         }
 
-        private GameObject CreateGhost(Vector3 position, Color color, string label, GameObject bodyPrefab, float facingYaw)
+        private GameObject CreateGhost(string label, GhostLook look)
         {
             var root = new GameObject($"Placement {label}");
             root.transform.SetParent(transform, false);
-            root.transform.localPosition = position;
-            float scale = _unitScale();
+            root.transform.localPosition = look.Position;
+            float scale = look.Scale;
 
-            if (bodyPrefab != null)
+            if (look.BodyPrefab != null)
             {
                 // UnitView 와 같은 모델 몸체(피벗 발밑, 높이 1), 상대 진영 쪽을 본다.
-                GameObject model = Instantiate(bodyPrefab, root.transform, false);
+                GameObject model = Instantiate(look.BodyPrefab, root.transform, false);
                 model.name = "Body";
                 model.transform.localScale *= scale;
-                model.transform.localRotation = Quaternion.Euler(0f, facingYaw, 0f) * model.transform.localRotation;
+                model.transform.localRotation = Quaternion.Euler(0f, look.FacingYaw, 0f) * model.transform.localRotation;
             }
             else
             {
@@ -101,10 +112,10 @@ namespace MiniChess.Client.Interaction
                 body.transform.SetParent(root.transform, false);
                 body.transform.localPosition = Vector3.up * (0.5f * scale);
                 body.transform.localScale = new Vector3(0.6f, 0.5f, 0.6f) * scale;
-                SetColor(body.GetComponent<Renderer>(), color);
+                SetColor(body.GetComponent<Renderer>(), look.Color);
             }
 
-            CreateRing(root.transform, color, scale);
+            CreateRing(root.transform, look.Color, scale);
 
             var labelObject = new GameObject("Label");
             labelObject.transform.SetParent(root.transform, false);
@@ -141,6 +152,29 @@ namespace MiniChess.Client.Interaction
         {
             var block = new MaterialPropertyBlock();
             RendererColor.SetBaseColor(renderer, block, color);
+        }
+
+        /// <summary>몸체를 만드는 데 쓴 값. 모두 같으면 다시 만들지 않는다.</summary>
+        private readonly struct GhostLook : IEquatable<GhostLook>
+        {
+            public readonly Vector3 Position;
+            public readonly Color Color;
+            public readonly GameObject BodyPrefab;
+            public readonly float FacingYaw;
+            public readonly float Scale;
+
+            public GhostLook(Vector3 position, Color color, GameObject bodyPrefab, float facingYaw, float scale)
+            {
+                Position = position;
+                Color = color;
+                BodyPrefab = bodyPrefab;
+                FacingYaw = facingYaw;
+                Scale = scale;
+            }
+
+            public bool Equals(GhostLook other) =>
+                Position == other.Position && Color == other.Color && BodyPrefab == other.BodyPrefab &&
+                Mathf.Approximately(FacingYaw, other.FacingYaw) && Mathf.Approximately(Scale, other.Scale);
         }
     }
 }
