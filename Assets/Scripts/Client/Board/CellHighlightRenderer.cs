@@ -24,6 +24,7 @@ namespace MiniChess.Client.Board
             Blocked = 8,
             Footprints = 9,
             DashedFrame = 10,
+            GlowCorners = 11,
         }
 
         public readonly struct Style
@@ -35,7 +36,10 @@ namespace MiniChess.Client.Board
             public readonly float Fill;
             public readonly Vector2 Direction;
 
-            public Style(CellHighlight group, Color color, Marker symbol, float border, float fill, Vector2 direction = default)
+            /// <summary>같은 영역의 이웃과 맞닿은 변의 선 세기(0 이면 그리지 않는다).</summary>
+            public readonly float InnerEdge;
+
+            public Style(CellHighlight group, Color color, Marker symbol, float border, float fill, Vector2 direction = default, float innerEdge = 0f)
             {
                 Group = group;
                 Color = color;
@@ -43,6 +47,7 @@ namespace MiniChess.Client.Board
                 Border = border;
                 Fill = fill;
                 Direction = direction;
+                InnerEdge = innerEdge;
             }
         }
 
@@ -52,6 +57,11 @@ namespace MiniChess.Client.Board
         private static readonly int EdgesId = Shader.PropertyToID("_Edges");
         private static readonly int MarkerId = Shader.PropertyToID("_Marker");
         private static readonly int DirectionId = Shader.PropertyToID("_Direction");
+
+        private static readonly int ExpandId = Shader.PropertyToID("_Expand");
+
+        /// <summary>GlowCorners 의 빛이 칸 밖으로 번지도록 넓혀 그리는 배율.</summary>
+        private const float GlowExpand = 1.25f;
 
         private readonly Material _material;
         private readonly Mesh _floor;
@@ -89,7 +99,7 @@ namespace MiniChess.Client.Board
                 {
                     Position other = cell.Offset(x, y);
                     return cells.TryGetValue(other, out Style adjacent) && adjacent.Group == style.Group
-                        && Mathf.Abs(top(other).y - center.y) < 0.05f * cellSize ? 0f : 1f;
+                        && Mathf.Abs(top(other).y - center.y) < 0.05f * cellSize ? style.InnerEdge : 1f;
                 }
 
                 _block.SetVector(EdgesId, new Vector4(Edge(-1, 0), Edge(1, 0), Edge(0, -1), Edge(0, 1)));
@@ -99,8 +109,11 @@ namespace MiniChess.Client.Board
                 _block.SetFloat(MarkerId, (float)style.Symbol);
                 _block.SetVector(DirectionId, new Vector4(style.Direction.x, style.Direction.y, 0f, 0f));
 
+                float expand = style.Symbol == Marker.GlowCorners ? GlowExpand : 1f;
+                _block.SetFloat(ExpandId, expand);
+
                 // 기울어진 판석에 묻히지 않도록 살짝 띄운다.
-                Matrix4x4 matrix = Matrix4x4.TRS(center + Vector3.up * 0.025f, boardRotation, scale);
+                Matrix4x4 matrix = Matrix4x4.TRS(center + Vector3.up * 0.025f, boardRotation, new Vector3(scale.x * expand, 1f, scale.z * expand));
                 Graphics.DrawMesh(_floor, matrix, _material, layer, null, 0, _block, false, false);
             }
         }

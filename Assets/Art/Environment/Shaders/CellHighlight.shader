@@ -6,7 +6,8 @@ Shader "MiniChess/CellHighlight"
         _Color ("Color", Color) = (0.3, 0.95, 0.85, 1)
         _Border ("Border Opacity", Range(0, 1)) = 0.65
         _Fill ("Fill", Range(0, 1)) = 0.08
-        _Edges ("Left Right Bottom Top", Vector) = (1, 1, 1, 1)
+        _Expand ("Expand (drawn size / cell size)", Float) = 1
+        _Edges ("Left Right Bottom Top (line strength)", Vector) = (1, 1, 1, 1)
         _Marker ("Marker", Float) = 0
         _Direction ("Direction", Vector) = (0, 1, 0, 0)
         _Pulse ("Pulse", Range(0, 0.5)) = 0.06
@@ -37,6 +38,7 @@ Shader "MiniChess/CellHighlight"
                 half _Fill;
                 half _Marker;
                 half _Pulse;
+                half _Expand;
             CBUFFER_END
 
             // CellHighlightRenderer.Marker
@@ -50,6 +52,7 @@ Shader "MiniChess/CellHighlight"
             #define MC_BLOCKED 8
             #define MC_FOOTPRINTS 9
             #define MC_DASHED_FRAME 10
+            #define MC_GLOW_CORNERS 11
 
             struct Attributes
             {
@@ -67,7 +70,7 @@ Shader "MiniChess/CellHighlight"
             {
                 Varyings output;
                 output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
-                output.uv = input.uv;
+                output.uv = (input.uv - 0.5) * _Expand + 0.5; // 넓혀 그리면 칸 밖은 0~1 을 벗어난다
                 return output;
             }
 
@@ -88,6 +91,8 @@ Shader "MiniChess/CellHighlight"
                         return min(corners, abs(a.x + a.y - 0.160) * 0.7071 - 0.030);
                     return corners;
                 }
+                if (_Marker == MC_GLOW_CORNERS)
+                    return max(abs(major - 0.462) - 0.028, 0.262 - minor);
                 if (_Marker == MC_TARGET)
                 {
                     // 사방의 조준선과 그 사이의 원호. 중앙은 비워 둔다.
@@ -118,9 +123,9 @@ Shader "MiniChess/CellHighlight"
                 }
                 if (_Marker == MC_DASHED_FRAME)
                 {
-                    // 모서리에서 이어지는 점선 네모와 가운데 점. 변의 길이(0.84)에 점선이 6번 들어간다.
-                    float dash = abs(frac(minor / 0.14 + 0.5) - 0.5) * 0.14 - 0.045;
-                    float frame = max(abs(major - 0.42) - 0.015, major - minor < 0.03 ? -1.0 : dash);
+                    // 모서리에서 꺾이는 점선 네모와 가운데 점. 모서리 사이에 점선이 5개 들어간다.
+                    float dash = abs(frac(minor / 0.15 + 0.5) - 0.5) * 0.15 - 0.05;
+                    float frame = max(abs(major - 0.42) - 0.015, min(dash, 0.372 - minor));
                     return min(frame, length(p) - 0.051);
                 }
                 return 1.0;
@@ -132,14 +137,31 @@ Shader "MiniChess/CellHighlight"
                 float2 footprint = fwidth(uv);
                 float aa = max(0.002, max(footprint.x, footprint.y) * 0.58);
 
-                // 이웃과 맞닿은 변은 거리 계산에서 제외한다.
-                float4 edges = float4(uv.x, 1.0 - uv.x, uv.y, 1.0 - uv.y) + (1.0 - _Edges);
+                // 이웃과 맞닿은 변은 세기가 0 이면 거리 계산에서 제외하고, 아니면 그 세기로 옅게 그린다.
+                float4 edges = float4(uv.x, 1.0 - uv.x, uv.y, 1.0 - uv.y) + (1.0 - step(0.001, _Edges));
                 float d = min(min(edges.x, edges.y), min(edges.z, edges.w));
-                half stroke = 1.0 - smoothstep(0.011 - aa, 0.011 + aa, abs(d - 0.029));
-                half feather = 1.0 - smoothstep(0.028, 0.154, d);
+                half4 strokes = _Edges * (1.0 - smoothstep(0.011 - aa, 0.011 + aa, abs(edges - 0.029)));
+                half stroke = max(max(strokes.x, strokes.y), max(strokes.z, strokes.w)) * smoothstep(0.018 - aa, 0.018 + aa, d);
+                half4 feathers = _Edges * (1.0 - smoothstep(0.028, 0.154, edges));
+                half feather = max(max(feathers.x, feathers.y), max(feathers.z, feathers.w));
                 half alpha = saturate(_Fill + _Border * (0.15 * feather + 0.82 * stroke));
                 half3 tint = _Color.rgb;
                 half3 rgb = lerp(tint, half3(1, 1, 1), stroke * 0.12);
+
+                // 빛나는 표식(배치 단계): 어두운 키라인 대신 흰 표식 둘레에 빛이 번진다. 넓혀 그리면 빛만 칸 밖으로 나간다.
+                if (_Marker == MC_DASHED_FRAME || _Marker == MC_GLOW_CORNERS)
+                {
+                    const half3 glowColor = half3(0.04, 0.46, 0.8);
+                    float gd = MarkerDistance(uv - 0.5);
+                    half core = 1.0 - smoothstep(-aa, aa, gd);
+                    half glow = saturate(1.0 - gd / 0.075);
+                    glow *= glow * 0.9;
+                    alpha *= smoothstep(-aa, aa, d);
+                    rgb = lerp(rgb, half3(0.4, 0.95, 0.85), stroke);
+                    rgb = lerp(rgb, glowColor, glow);
+                    rgb = lerp(rgb, half3(1.3, 1.3, 1.3), core);
+                    return half4(rgb, max(alpha, max(glow, core)));
+                }
 
                 // 얇은 어두운 키라인으로 그림자와 햇빛에 걸친 기호도 읽히게 한다.
                 float sd = MarkerDistance(uv - 0.5);

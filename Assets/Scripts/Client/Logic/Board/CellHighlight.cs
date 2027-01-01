@@ -45,6 +45,12 @@ namespace MiniChess.Client.Board
         /// <summary>배치 단계에서 캐릭터를 놓은 시작 칸.</summary>
         Placed,
 
+        /// <summary>배치 단계: 비어 있는 시작 칸.</summary>
+        PlaceCell,
+
+        /// <summary>배치 단계: 고른 캐릭터가 놓인 칸.</summary>
+        PlaceSelected,
+
         /// <summary>배치 단계에서 고른 캐릭터를 놓거나 옮길 칸(미리보기).</summary>
         PlaceTarget,
     }

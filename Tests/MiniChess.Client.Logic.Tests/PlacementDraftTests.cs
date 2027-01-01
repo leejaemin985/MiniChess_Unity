@@ -356,9 +356,9 @@ namespace MiniChess.Client.Tests
             List<(Position Cell, CellHighlight Kind)> highlights = draft.Highlights.ToList();
             Assert.Equal(cells, highlights.Select(h => h.Cell));
             Assert.Equal(
-                new[] { CellHighlight.Selected, CellHighlight.Placed, CellHighlight.PlaceTarget },
+                new[] { CellHighlight.PlaceSelected, CellHighlight.Placed, CellHighlight.PlaceTarget },
                 highlights.Take(3).Select(h => h.Kind));
-            Assert.All(highlights.Skip(3), h => Assert.Equal(CellHighlight.Move, h.Kind));
+            Assert.All(highlights.Skip(3), h => Assert.Equal(CellHighlight.PlaceCell, h.Kind));
         }
 
         [Fact]

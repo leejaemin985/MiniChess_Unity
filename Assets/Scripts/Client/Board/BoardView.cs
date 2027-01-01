@@ -44,8 +44,13 @@ namespace MiniChess.Client.Board
         [Tooltip("팀 스펠의 대상 칸. 평타 대상과 같은 모양에 이 색만 쓴다.")]
         [SerializeField] private Color spellColor = new Color(0.69f, 0.36f, 1f);
 
-        [Tooltip("배치 단계에서 고른 캐릭터를 놓거나 옮길 칸.")]
-        [SerializeField] private Color placeTargetColor = new Color(0.62f, 1f, 0.95f);
+        [Header("Placement (배치 단계)")]
+        [Tooltip("시작 칸의 외곽선과 점.")]
+        [SerializeField] private Color placeCellColor = new Color(0.62f, 0.95f, 0.88f);
+        [Tooltip("고른 캐릭터가 놓인 칸의 바탕. 모서리는 흰색이고 둘레에 파란 빛이 번진다.")]
+        [SerializeField] private Color placeSelectedColor = new Color(0.62f, 0.82f, 0.95f);
+        [Tooltip("배치 단계에서 고른 캐릭터를 놓거나 옮길 칸의 바탕. 점선은 흰색이다.")]
+        [SerializeField] private Color placeTargetColor = new Color(0.25f, 0.62f, 0.58f);
 
         [Header("Cell Effects")]
         [SerializeField] private Color healFieldColor = new Color(0.35f, 0.9f, 0.45f);
@@ -315,12 +320,17 @@ namespace MiniChess.Client.Board
                 case CellHighlight.SpellTarget: return new Style(kind, spellColor, occupied ? Marker.Target : Marker.None, 0.68f, 0.14f);
                 case CellHighlight.SpellChosen: return new Style(kind, spellColor, occupied ? Marker.Target : Marker.Destination, 0.94f, 0.3f);
                 case CellHighlight.Landing: return new Style(kind, moveColor, Marker.Footprints, 0.64f, 0.08f);
-                // 시작 칸(Move)과 한 영역으로 이어 그린다.
-                case CellHighlight.Placed: return new Style(CellHighlight.Move, moveColor, Marker.None, 0.64f, 0.08f);
-                case CellHighlight.PlaceTarget: return new Style(CellHighlight.Move, placeTargetColor, Marker.DashedFrame, 0.64f, 0.16f);
+                // 배치 단계의 칸들은 한 영역이고, 칸마다 옅은 외곽선도 그린다.
+                case CellHighlight.PlaceCell: return PlacementStyle(placeCellColor, Marker.Dot, 0.85f, 0.1f);
+                case CellHighlight.Placed: return PlacementStyle(placeCellColor, Marker.None, 0.85f, 0.1f);
+                case CellHighlight.PlaceSelected: return PlacementStyle(placeSelectedColor, Marker.GlowCorners, 0f, 0.4f);
+                case CellHighlight.PlaceTarget: return PlacementStyle(placeTargetColor, Marker.DashedFrame, 0.85f, 0.45f);
                 default: return default;
             }
         }
+
+        private static Style PlacementStyle(Color color, Marker marker, float border, float fill) =>
+            new Style(CellHighlight.PlaceCell, color, marker, border, fill, innerEdge: 0.5f);
 
         private static Vector2 Direction(Position? from, Position to)
         {

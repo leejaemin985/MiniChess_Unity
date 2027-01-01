@@ -108,10 +108,10 @@ namespace MiniChess.Client.Interaction
         private CellHighlight GetHighlight(Position cell)
         {
             if (cell == SelectedCell)
-                return CellHighlight.Selected;
+                return CellHighlight.PlaceSelected;
             if (cell == TargetCell)
                 return CellHighlight.PlaceTarget;
-            return _pending.ContainsKey(cell) ? CellHighlight.Placed : CellHighlight.Move;
+            return _pending.ContainsKey(cell) ? CellHighlight.Placed : CellHighlight.PlaceCell;
         }
 
         /// <summary>캐릭터를 편성할 수 있는지(필수 수치가 채워졌는지).</summary>
