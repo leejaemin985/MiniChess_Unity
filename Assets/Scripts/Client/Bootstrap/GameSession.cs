@@ -179,7 +179,7 @@ namespace MiniChess.Client.Bootstrap
         public event Action StateChanged;
 
         /// <summary>
-        /// 경기 상태 말고 화면이 보여 줄 진행 상태가 바뀌었다: 경기 방식 선택, 서버 연결과 대기방, 서버 결과 대기(IsAwaitingServer), 연출 시작(IsPresenting).
+        /// 경기 상태 말고 화면이 보여 줄 진행 상태가 바뀌었다: 경기 방식 선택, 서버 연결과 대기방, 서버 결과 대기(IsAwaitingServer), 연출 시작과 전투 시작 스폰의 끝(IsPresenting).
         /// 버튼을 누를 수 있는지나 접속 화면처럼 이 상태를 보이는 쪽이 StateChanged 와 함께 받는다.
         /// </summary>
         public event Action StatusChanged;
@@ -220,11 +220,12 @@ namespace MiniChess.Client.Bootstrap
             selection.Initialize(this, screen.BoardInput, screen.BoardView, screen.UnitsView);
             placement.Initialize(this, screen.BoardInput, screen.BoardView, placementPreview);
             placementPreview.Initialize(
-                placement.Model, () => Coordinates, id => _content.Lobby.Characters?.FindFace(id));
+                placement.Model, () => State, () => Coordinates, id => _content.Lobby.Characters?.FindFace(id));
             hud.Initialize(this, screen.UnitsView.GetTeamColor);
             botDriver.Initialize(this);
             screen.Initialize(() => Game);
             screen.PresentingStarted += () => StatusChanged?.Invoke();
+            screen.PresentingEnded += () => StatusChanged?.Invoke();
 
             // 맵 씬은 시작 화면에서부터 미리 불러 둔다(배경으로 보이고, 경기 시작을 기다리게 하지 않게).
             screen.LoadMap(mapScene, OnMapLoaded);

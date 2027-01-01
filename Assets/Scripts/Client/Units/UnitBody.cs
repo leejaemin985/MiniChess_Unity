@@ -12,7 +12,7 @@ namespace MiniChess.Client.Units
     /// 그 몸체는 바닥에서 솟아오르며 형체를 갖출 수 있다(Appear, _FillHeight).
     /// 사본(CreateCopy): 같은 모델과 지금 모습(기본/교체 머티리얼, 색, 설치 자세, 애니메이션 상태, 대시 자세, 마법 실 모양)을 한 몸체를 하나 더 만든다(관문 반대쪽에 보일 몸).
     /// 몸체 아래 마법 실도 렌더러라 평면 자르기와 사본에 같이 들어가고, 월드 좌표 상태는 IWorldSpacePart 로 옮긴다.
-    /// 연출은 기능별 부분 파일에 있다: 굳기/깨지기(UnitBody.Transition), 순간이동 노이즈(UnitBody.Blink),
+    /// 연출은 기능별 부분 파일에 있다: 굳기/깨지기(UnitBody.Transition), 순간이동 노이즈(UnitBody.Blink), 스폰 빛(UnitBody.Spawn),
     /// 평면 자르기(UnitBody.PlaneClip, 실 관문 통과), 대시 자세(UnitBody.Dash).
     /// 동작 클립 재생과 클립 정보(이벤트 시간, 길이), 사본에 애니메이션 상태 옮기기, 애니메이션 멈춤은 UnitBody.Animation.
     /// </summary>
@@ -216,6 +216,7 @@ namespace MiniChess.Client.Units
         {
             UpdateDash();
             UpdateBlink();
+            UpdateSpawn();
             UpdateBase();
             UpdatePlaneClip();
             UpdateTransition();

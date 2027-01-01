@@ -19,7 +19,7 @@ namespace MiniChess.Client.Units
         public bool TryPick(Ray ray, out float distance)
         {
             distance = float.PositiveInfinity;
-            if (!gameObject.activeInHierarchy)
+            if (!gameObject.activeInHierarchy || _awaitingSpawn)
                 return false;
 
             Vector3 foot = transform.position;

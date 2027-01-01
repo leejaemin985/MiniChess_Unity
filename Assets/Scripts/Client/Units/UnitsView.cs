@@ -11,7 +11,7 @@ namespace MiniChess.Client.Units
     /// <summary>
     /// 경기의 모든 유닛 뷰를 Unit.Id 기준으로 관리한다.
     /// 경기 중에 생기는 유닛(분신 등 소환물)은 Sync 때 뷰를 새로 만든다.
-    /// 부분 파일: 이동, 워프, 실 관문 걷기 연출은 UnitsView.Move, 연속 베기 순간이동 연출은 UnitsView.ChainBlink.
+    /// 부분 파일: 이동, 워프, 실 관문 걷기 연출은 UnitsView.Move, 연속 베기 순간이동 연출은 UnitsView.ChainBlink, 전투 시작 스폰은 UnitsView.Spawn.
     /// </summary>
     public partial class UnitsView : MonoBehaviour
     {
@@ -332,6 +332,8 @@ namespace MiniChess.Client.Units
             // 소환물: 소환자 캐릭터의 소환물 모습(분신 → 그림자). 방금 소환된 것이면 바닥에서 솟아오른다.
             CharacterVisual summonVisual = FindSummonVisual(unit);
             view.ApplySummonLook(summonVisual);
+            if (HideNewUnits)
+                view.AwaitSpawn();
             bool appearing = _appearing.TryGetValue(unit.Id, out float? appearDelay);
             _appearing.Remove(unit.Id);
             if (appearing && summonVisual != null)

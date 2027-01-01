@@ -5,7 +5,7 @@ namespace MiniChess.Client.Units
 {
     // 순간이동 노이즈(BlinkOut/BlinkIn): 캐릭터 툰 셰이더의 _BLINK 변형으로 세로 줄무늬가 번지며 사라지거나 나타난다.
     // 재생하는 동안만 머티리얼을 복제해 키워드를 켜고, 다 나타나면 원래 머티리얼로 되돌린다(평소 변형에는 비용이 없다).
-    // _Blink 를 지원하지 않는 머티리얼의 렌더러는 절반쯤 사라졌을 때 통째로 숨긴다.
+    // _Blink 를 지원하지 않는 머티리얼의 렌더러는 절반쯤 사라졌을 때 통째로 숨긴다. 숨길 때 enabled 는 건드리지 않는다(꺼 둔 무기가 켜지지 않게).
     public partial class UnitBody
     {
         private static readonly int BlinkId = Shader.PropertyToID("_Blink");
@@ -30,6 +30,8 @@ namespace MiniChess.Client.Units
 
         private void BeginBlink(float target, float duration)
         {
+            if (_spawn != null)
+                EndBlink();
             if (_blinkMaterials == null)
             {
                 if (target <= 0f)
@@ -92,7 +94,7 @@ namespace MiniChess.Client.Units
             for (int i = 0; i < _renderers.Length; i++)
             {
                 if (!UsesKeyword(_blinkMaterials[i], BlinkKeyword))
-                    _renderers[i].enabled = _blink < 0.5f;
+                    _renderers[i].forceRenderingOff = _blink >= 0.5f;
             }
 
             if (t < 1f)
@@ -111,7 +113,7 @@ namespace MiniChess.Client.Units
 
             for (int i = 0; i < _renderers.Length; i++)
             {
-                _renderers[i].enabled = true;
+                _renderers[i].forceRenderingOff = false;
                 if (_override == null)
                 {
                     _renderers[i].sharedMaterials = _originals[i];
@@ -130,6 +132,7 @@ namespace MiniChess.Client.Units
             _blinkMaterials = null;
             _blinkPlaying = false;
             _blink = 0f;
+            EndSpawn();
         }
     }
 }

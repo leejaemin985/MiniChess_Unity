@@ -30,6 +30,7 @@ namespace MiniChess.Client.Bootstrap
         [SerializeField] private UnitsView unitsView;
         [SerializeField] private AttackEffectsView attackEffectsView;
         [SerializeField] private DamageNumbersView damageNumbersView;
+        [SerializeField] private UnitSpawnView unitSpawnView;
         [SerializeField] private BattlePresenter presenter;
         [SerializeField] private BoardCameraRig cameraRig;
         [SerializeField] private BoardCameraInput cameraInput;
@@ -68,6 +69,13 @@ namespace MiniChess.Client.Bootstrap
             remove => presenter.PresentingStarted -= value;
         }
 
+        /// <summary>상태를 반영한 뒤 이어진 연출(전투 시작 스폰)이 끝났다. 행동 연출의 끝은 상태 반영(Present 의 apply)이 알린다.</summary>
+        public event Action PresentingEnded
+        {
+            add => presenter.HoldEnded += value;
+            remove => presenter.HoldEnded -= value;
+        }
+
         private GameState State => _game?.Invoke()?.State;
 
         private void Awake()
@@ -81,6 +89,7 @@ namespace MiniChess.Client.Bootstrap
             if (unitsView == null) unitsView = CreateChild<UnitsView>("UnitsView");
             if (attackEffectsView == null) attackEffectsView = CreateChild<AttackEffectsView>("AttackEffectsView");
             if (damageNumbersView == null) damageNumbersView = CreateChild<DamageNumbersView>("DamageNumbersView");
+            if (unitSpawnView == null) unitSpawnView = CreateChild<UnitSpawnView>("UnitSpawnView");
             if (presenter == null) presenter = CreateChild<BattlePresenter>("BattlePresenter");
             if (cameraRig == null) cameraRig = CreateChild<BoardCameraRig>("CameraRig");
             if (cameraInput == null) cameraInput = CreateChild<BoardCameraInput>("CameraInput");
@@ -98,6 +107,7 @@ namespace MiniChess.Client.Bootstrap
             damageNumbersView.Initialize(unitsView);
             skillEffectsView.Initialize(_effectCasters, unitsView);
             statusEffectsView.Initialize(_effectCasters, unitsView);
+            unitSpawnView.Initialize(_effectCasters, unitsView);
             presenter.Initialize(
                 unitsView, boardView, fieldEffectsView, skillEffectsView, statusEffectsView, attackEffectsView, damageNumbersView,
                 () => State);
@@ -135,6 +145,7 @@ namespace MiniChess.Client.Bootstrap
             fieldEffectsView.Sync(state);
             tokensView.Build(coordinates, battle.HpToken, battle.ApToken);
             tokensView.Sync(state);
+            unitSpawnView.Build(state, battle.SpawnLight);
             // 몸체는 자기 시작 구역에서 상대 쪽(보드 중심 방향)을 본다 = 그 팀 화면의 카메라 방향.
             unitsView.Build(state, coordinates, battle.Characters, battle.Statuses, battle.SharedShield, () => options.UnitScale, GetViewYaw);
             attackEffectsView.Build(coordinates);
@@ -156,11 +167,13 @@ namespace MiniChess.Client.Bootstrap
         public void ClearPresentation()
         {
             presenter.Clear();
+            unitSpawnView.Clear();
         }
 
         /// <summary>
         /// 지금 시점 경기로 다시 그린다. rebind: 시점 경기가 새 객체(온라인, 로컬 숨김 경기)라 같은 Id 의 유닛 뷰를 새 유닛에 다시 이어야 하는지
         /// (새 상태에 없는 유닛의 뷰는 지운다). 실제 경기 그대로(로컬 교대/봇끼리)면 이미 바뀐 상태를 다시 그리기만 한다.
+        /// 배치가 끝나 전투가 시작됐으면 유닛이 팀마다 한 명씩 나타나고(UnitSpawnView), 그동안 입력과 다음 갱신을 막는다.
         /// </summary>
         public void Sync(bool rebind)
         {
@@ -173,6 +186,10 @@ namespace MiniChess.Client.Bootstrap
             boardView.SyncStrikes(state);
             fieldEffectsView.Sync(state);
             tokensView.Sync(state);
+
+            float spawnTime = unitSpawnView.PlayIfBattleStarted(state);
+            if (spawnTime > 0f)
+                presenter.Hold(spawnTime);
         }
 
         /// <summary>

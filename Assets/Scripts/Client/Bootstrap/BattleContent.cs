@@ -15,7 +15,7 @@ namespace MiniChess.Client.Bootstrap
     {
         public BattleContent(
             CharacterVisualCatalog characters, SkillEffectCatalog skillEffects, FieldEffectCatalog fieldEffects, StatusVisualCatalog statuses,
-            SharedShield sharedShield, GameObject hpToken, GameObject apToken)
+            SharedShield sharedShield, GameObject hpToken, GameObject apToken, SpawnLightEffect spawnLight)
         {
             Characters = characters;
             SkillEffects = skillEffects;
@@ -24,6 +24,7 @@ namespace MiniChess.Client.Bootstrap
             SharedShield = sharedShield;
             HpToken = hpToken;
             ApToken = apToken;
+            SpawnLight = spawnLight;
         }
 
         /// <summary>몸체, 애니메이터, 무기, 기본 공격 이펙트와 투사체, 소환물 모습.</summary>
@@ -45,5 +46,8 @@ namespace MiniChess.Client.Bootstrap
         public GameObject HpToken { get; }
 
         public GameObject ApToken { get; }
+
+        /// <summary>전투를 시작할 때 유닛이 나타나는 빛줄기와 몸체가 빛나는 모습.</summary>
+        public SpawnLightEffect SpawnLight { get; }
     }
 }

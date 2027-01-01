@@ -16,6 +16,7 @@ namespace MiniChess.Client.Bootstrap
     public sealed class GameContent
     {
         private const string SharedShieldPath = "Effects/FX_SharedShield";
+        private const string SpawnLightPath = "Effects/FX_SpawnLight";
         private const string HpTokenPath = "Tokens/Prefabs/P_Token_HP";
         private const string ApTokenPath = "Tokens/Prefabs/P_Token_AP";
 
@@ -51,7 +52,8 @@ namespace MiniChess.Client.Bootstrap
                     Resources.Load<StatusVisualCatalog>(StatusVisualCatalog.ResourcePath),
                     Resources.Load<SharedShield>(SharedShieldPath),
                     Resources.Load<GameObject>(HpTokenPath),
-                    Resources.Load<GameObject>(ApTokenPath));
+                    Resources.Load<GameObject>(ApTokenPath),
+                    Resources.Load<SpawnLightEffect>(SpawnLightPath));
             }
 
             return Battle;

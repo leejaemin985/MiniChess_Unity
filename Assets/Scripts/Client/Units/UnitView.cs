@@ -15,7 +15,7 @@ namespace MiniChess.Client.Units
     /// 코어 Unit 을 읽기만 하며, Sync 로 상태를 그대로 반영한다(자리, 이번 턴 행동을 마쳤으면 어둡게, 상태 머티리얼, 설치 자세, HP, 상태 아이콘).
     /// 몸체는 처음에 상대 진영 쪽(facingYaw)을 보고, 평타/스킬을 쓰면(FaceTowards) 시전 방향으로, 대시 이동(BeginDashMove)은 가는 방향으로 부드럽게 틀어 그대로 유지한다.
     /// 상태 표시 데이터에 몸체 머티리얼이 있는 상태(봉인 등)에 걸려 있으면 몸체 머티리얼을 그것으로 바꾼다.
-    /// 탭 판정(몸통 원기둥, 얼굴 구)은 UnitView.Pick, 피격 반응(반동, 섬광)은 UnitView.Impact 부분 파일에 있다.
+    /// 탭 판정(몸통 원기둥, 얼굴 구)은 UnitView.Pick, 피격 반응(반동, 섬광)은 UnitView.Impact, 전투 시작 스폰은 UnitView.Spawn 부분 파일에 있다.
     /// </summary>
     public partial class UnitView : MonoBehaviour
     {

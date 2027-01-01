@@ -3,6 +3,7 @@ using MiniChess.Client.Bootstrap;
 using MiniChess.Client.Channels;
 using MiniChess.Client.Interaction;
 using MiniChess.Client.Network;
+using MiniChess.Client.Presentation;
 using MiniChess.Client.Tests.Support;
 using MiniChess.Core.Common;
 using MiniChess.Core.Controller;
@@ -382,6 +383,68 @@ namespace MiniChess.Client.Tests
             Assert.Equal(TurnSystem.GetOpponent(first), draft.PlacingTeam);
             Assert.Empty(draft.Pending);
             Assert.Empty(_host.Failures);
+        }
+
+        /// <summary>지금 배치할 팀의 편성을 시작 칸 앞에서부터 놓고 확정한다.</summary>
+        private void PlaceTeam(PlacementDraft draft)
+        {
+            IReadOnlyList<Position> cells = Game.GetPlacementCells(draft.PlacingTeam.Value);
+            List<string> lineup = draft.Lineup.ToList();
+            for (int i = 0; i < lineup.Count; i++)
+            {
+                draft.SelectCharacter(lineup[i]);
+                draft.OnCellClicked(cells[i]);
+            }
+
+            draft.Confirm();
+            draft.OnStateChanged();
+        }
+
+        [Fact]
+        public void Tokens_KeepTheConfirmedTeamUntilTheBattleStarts()
+        {
+            PlacementDraft draft = Start();
+            List<CharacterDefinition> picks = ConfirmBothLineups(draft);
+            Team first = draft.PlacingTeam.Value;
+            Team second = TurnSystem.GetOpponent(first);
+            Assert.Empty(PlacementTokens.Collect(draft, Game.State));
+
+            IReadOnlyList<Position> cells = Game.GetPlacementCells(first);
+            draft.SelectCharacter(picks[0].Id);
+            draft.OnCellClicked(cells[0]);
+            draft.OnCellClicked(cells[0]);
+            PlacementTokenInfo token = Assert.Single(PlacementTokens.Collect(draft, Game.State));
+            Assert.Equal((first, picks[0].Id, cells[0], true), (token.Team, token.CharacterId, token.Cell, token.IsSelected));
+            draft.OnCellClicked(cells[0]);
+
+            PlaceTeam(draft);
+            Assert.Equal(second, draft.PlacingTeam);
+            List<PlacementTokenInfo> confirmed = PlacementTokens.Collect(draft, Game.State);
+            Assert.Equal(draft.RequiredCount, confirmed.Count);
+            Assert.All(confirmed, info => Assert.True(info.Team == first && !info.IsSelected));
+
+            PlaceTeam(draft);
+            Assert.Equal(GamePhase.Battle, Game.State.Phase);
+            Assert.Empty(PlacementTokens.Collect(draft, Game.State));
+        }
+
+        [Fact]
+        public void SpawnOrder_BringsOneUnitOfEachTeamPerStep_InPlacementOrder()
+        {
+            PlacementDraft draft = Start();
+            ConfirmBothLineups(draft);
+            int perTeam = draft.RequiredCount;
+            PlaceTeam(draft);
+            PlaceTeam(draft);
+
+            List<List<int>> steps = SpawnOrder.Collect(Game.State);
+            Assert.Equal(perTeam, steps.Count);
+            Assert.All(steps, step => Assert.Equal(2, step.Count));
+            foreach (Team team in new[] { Team.Player1, Team.Player2 })
+            {
+                IEnumerable<int> spawned = steps.SelectMany(step => step).Where(id => Game.State.FindUnit(id).Team == team);
+                Assert.Equal(Game.State.GetPlayer(team).Units.Select(unit => unit.Id), spawned);
+            }
         }
 
         [Fact]

@@ -87,6 +87,9 @@ namespace MiniChess.Client.Presentation
         /// <summary>타격 시점을 기다리는 연출을 시작했다(입력 잠금을 화면에 알릴 때 쓴다). 끝은 apply 가 알린다.</summary>
         public event Action PresentingStarted;
 
+        /// <summary>상태 반영(apply) 뒤에 이어진 연출(Hold)이 끝나 입력 잠금이 풀렸다.</summary>
+        public event Action HoldEnded;
+
         /// <param name="state">연출을 시작할 때 화면이 보여 주는 경기 상태.</param>
         public void Initialize(
             UnitsView units, BoardView board, FieldEffectsView fieldEffects, SkillEffectsView skillEffects,
@@ -166,6 +169,23 @@ namespace MiniChess.Client.Presentation
             NotifyPresentingStarted();
         }
 
+        /// <summary>상태를 반영한 뒤에 이어지는 연출(전투 시작 스폰)이 끝날 때까지 seconds 초 동안 입력과 다음 갱신을 막는다. apply 안에서 부른다.</summary>
+        public void Hold(float seconds)
+        {
+            _presenting = true;
+            StartCoroutine(ReleaseAfter(seconds));
+            NotifyPresentingStarted();
+        }
+
+        private IEnumerator ReleaseAfter(float seconds)
+        {
+            yield return new WaitForSeconds(seconds);
+
+            _presenting = false;
+            ApplySafely(() => HoldEnded?.Invoke());
+            DrainQueue();
+        }
+
         /// <summary>
         /// 입력 잠금을 화면(턴 종료 버튼 등)에 알린다. 받는 쪽이 예외를 던져도 연출(코루틴)은 이미 시작해 두었으므로
         /// 타격 시점에 상태가 반영되고 잠금이 풀린다. 시작 전에 알리면 예외로 코루틴이 시작되지 않아 입력이 영영 잠긴다.
@@ -189,7 +209,12 @@ namespace MiniChess.Client.Presentation
             PlayEventsSafely(playback);
             _presenting = false;
             ApplySafely(apply);
+            DrainQueue();
+        }
 
+        /// <summary>연출하는 동안 기다리던 갱신을 차례로 꺼낸다.</summary>
+        private void DrainQueue()
+        {
             // 꺼낸 갱신이 바로 끝나는 것(이동, 턴 종료 등)이면 다음 것도 이어서 꺼낸다. 하나만 꺼내면 나머지가 남은 채 연출이 끝난 것으로 보여,
             // 새로 온 갱신이 먼저 재생되고 남은 것이 나중에 더 오래된 상태로 화면을 덮는다. 다시 타격을 기다리면 그 연출이 끝날 때 이어서 비운다.
             while (!_presenting && _queue.Count > 0)
