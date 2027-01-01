@@ -1,12 +1,15 @@
 using System.Collections;
 using System.Collections.Generic;
 using MiniChess.Client.Common;
+using MiniChess.Client.Network;
 using MiniChess.Core.Controller;
 using MiniChess.Core.Events;
 using MiniChess.Core.State;
+using UnityEngine.SceneManagement;
 
 namespace MiniChess.Client.Bootstrap
 {
+    // 자원 목록: 경기 씬이 시작할 때 쓸 목록을 정하고(OpenContent), 서버가 알린 것과 다르면 뒤에서 새로 준비한 뒤(SyncContent) 로비에서 경기 씬을 다시 열어 바꾼다.
     // 자원 받기: 로비에 들어오면 캐릭터 정보를 뒤에서 받고(PrepareLobby), 경기가 정해지면 맵과 전투 공용 자원을 받은 뒤 경기 화면을 열고, 편성이 공개되면 그 캐릭터들을 뒤에서 받는다.
     // 전투가 시작됐는데 캐릭터를 덜 받았으면 그 갱신부터 순서대로 미뤄 두었다가(_pendingUpdates) 다 받은 뒤 이어서 연출한다.
     // 기다리는 동안(IsPreparing)은 로딩 화면(LoadingView)이 덮는다. 서버의 제한 시간은 그동안에도 흐른다.
@@ -18,6 +21,12 @@ namespace MiniChess.Client.Bootstrap
         /// <summary>캐릭터 자원을 기다리는 갱신(온 순서). 하나라도 있으면 뒤에 온 것도 여기 선다.</summary>
         private readonly Queue<(GameController View, IReadOnlyList<GameEvent> Events)> _pendingUpdates =
             new Queue<(GameController, IReadOnlyList<GameEvent>)>();
+
+        /// <summary>자원 목록을 정했는지. 그 전에는 자원을 불러오지 않는다.</summary>
+        private bool _isContentOpen;
+
+        /// <summary>서버가 알린 자원 목록을 준비하는 중인지(SyncContent 하나만 돈다).</summary>
+        private bool _isSyncingContent;
 
         /// <summary>자원을 받는 중인지(PrepareRoutine 하나만 돈다).</summary>
         private bool _isLoadingContent;
@@ -37,7 +46,39 @@ namespace MiniChess.Client.Bootstrap
             PrepareContent();
         }
 
-        /// <summary>로비에 있는 동안 켜진 캐릭터의 정보를 미리 받는다(켜진 것이 바뀌면 다시 불려 없는 것만 더 받는다). 덜 받았거나 실패한 것은 경기에 들어갈 때 PrepareStage 가 이어서 받는다.</summary>
+        /// <summary>경기 씬이 시작할 때: 쓸 자원 목록을 정하고 로비 자원을 받기 시작한다.</summary>
+        private IEnumerator OpenContent()
+        {
+            yield return ContentCatalog.Open(NetworkSettings.ContentUrl);
+            _isContentOpen = true;
+            OnReleaseReceived();
+        }
+
+        /// <summary>서버의 게시된 콘텐츠를 받았다(로비가 방 목록을 받을 때마다). 켜진 캐릭터의 정보를 받고, 서버가 알린 자원이 지금 것과 다르면 맞춘다.</summary>
+        private void OnReleaseReceived()
+        {
+            if (!_isContentOpen)
+                return;
+
+            PrepareLobby();
+            if (!_isSyncingContent)
+                StartCoroutine(SyncContent());
+        }
+
+        /// <summary>
+        /// 서버가 알린 자원 목록을 준비하고, 로비에서 쉬고 있으면 경기 씬을 다시 열어 그 자원으로 바꾼다(불러온 것을 모두 풀어야 바꿀 수 있다. 로그인은 이어진다).
+        /// 그사이 대기방이나 경기에 들어갔으면 지금 자원을 계속 쓰고, 로비로 돌아와 콘텐츠를 다시 받을 때 바꾼다.
+        /// </summary>
+        private IEnumerator SyncContent()
+        {
+            _isSyncingContent = true;
+            yield return ContentCatalog.Prepare(_release.Current.FindAssets(ContentCatalog.Platform, ContentCatalog.Compatibility));
+            _isSyncingContent = false;
+            if (ContentCatalog.HasPending && Game == null && _pendingBegin == null && !HasConnection)
+                SceneManager.LoadScene(gameObject.scene.name);
+        }
+
+        /// <summary>로비에 있는 동안 켜진 캐릭터의 정보를 미리 받는다(콘텐츠를 받을 때마다 다시 불려 없는 것만 더 받는다). 덜 받았거나 실패한 것은 경기에 들어갈 때 PrepareStage 가 이어서 받는다.</summary>
         private void PrepareLobby()
         {
             StartCoroutine(_content.PrepareCharacterInfo(_content.MissingCharacterInfo(_release.Current.Characters)));
@@ -58,6 +99,9 @@ namespace MiniChess.Client.Bootstrap
 
         private IEnumerator PrepareRoutine()
         {
+            while (!_isContentOpen)
+                yield return null;
+
             // 받는 동안 경기가 바뀌거나 편성이 더 공개될 수 있으므로 한 단계를 마칠 때마다 필요한 것을 다시 본다.
             while (WantedState != null)
             {

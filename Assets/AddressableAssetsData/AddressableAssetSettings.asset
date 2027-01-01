@@ -12,10 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 468a46d0ae32c3544b7d98094e6448a9, type: 3}
   m_Name: AddressableAssetSettings
   m_EditorClassIdentifier: 
-  m_DefaultGroup: 7793fb18fb72ce94e90109e761124353
+  m_DefaultGroup: 90c69ecec960dee468230ac3d526c92c
   m_currentHash:
     serializedVersion: 2
-    Hash: dc6fb3d9688abe53d0c5b5da97c48006
+    Hash: cb73e1e955a7de2a92cea417b97ab184
   m_OptimizeCatalogSize: 0
   m_BuildRemoteCatalog: 0
   m_BundleLocalCatalog: 0

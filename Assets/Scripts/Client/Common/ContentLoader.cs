@@ -12,8 +12,8 @@ using Object = UnityEngine.Object;
 namespace MiniChess.Client.Common
 {
     /// <summary>
-    /// 따로 받는 자원을 주소(ContentAddress)로 불러오고 푸는 유일한 창구. Addressables 는 여기서만 부른다.
-    /// 자원이 앱에 들어 있는지(Steam) 서버에서 받는지(웹)는 빌드가 정하고(ContentBuildProcessor), 부르는 쪽은 구분하지 않는다. 받은 묶음은 기기에 남아 다음에는 다시 받지 않는다.
+    /// 따로 받는 자원을 주소(ContentAddress)로 불러오고 푸는 유일한 창구. Addressables 는 여기와 ContentCatalog 에서만 부른다.
+    /// 자원이 앱에 들어 있는지 서버에서 받는지는 빌드(ContentBuildProcessor)와 지금 쓰는 자원 목록(ContentCatalog)이 정하고, 부르는 쪽은 구분하지 않는다. 받은 묶음은 기기에 남아 다음에는 다시 받지 않는다(웹은 브라우저의 캐시에 맡긴다).
     /// 불러오기는 늘 코루틴이다(웹은 기다리지 않고 바로 얻을 수 없다). 실패하면 RetryDelays 간격으로 다시 해 보고, 그래도 안 되면 불러오지 못한 채 끝난다(IsLoaded 로 확인한다).
     /// 무엇을 언제 불러오고 풀지는 GameContent 와 MapLoader 가 정한다.
     /// </summary>

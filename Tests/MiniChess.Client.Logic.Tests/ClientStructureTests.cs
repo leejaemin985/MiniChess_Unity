@@ -138,7 +138,7 @@ namespace MiniChess.Client.Tests
         private static bool IsCharacterCode(SourceFile file) => file.Folder.Split('/').Contains("Characters");
 
         /// <summary>
-        /// 게임 내용 자원(LobbyContent, BattleContent 에 있는 자원 타입)을 Resources 에서 바로 불러오는 곳은 GameContent 뿐이고, 따로 받는 자원(Addressables)은 ContentLoader 만 부른다.
+        /// 게임 내용 자원(LobbyContent, BattleContent 에 있는 자원 타입)을 Resources 에서 바로 불러오는 곳은 GameContent 뿐이고, 따로 받는 자원(Addressables)은 ContentLoader(불러오기)와 ContentCatalog(자원 목록)만 부른다.
         /// 뷰는 넘겨받은 것만 쓴다. 타입으로 가릴 수 없는 GameObject(토큰)는 보지 않는다.
         /// </summary>
         [Fact]
@@ -159,7 +159,7 @@ namespace MiniChess.Client.Tests
                 string code = file.CodeWithoutComments;
                 foreach (Match load in ResourcesLoad.Matches(code).Where(load => file.Path != "Bootstrap/GameContent.cs" && contentTypes.Contains(load.Groups[1].Value)))
                     problems.Add($"{file.Path}: {load.Groups[1].Value} 를 Resources 에서 바로 불러온다(GameContent 가 불러 GameSession 이 넘긴다)");
-                if (file.Path != "Common/ContentLoader.cs" && Regex.IsMatch(code, @"\bAddressables\b"))
+                if (file.Path != "Common/ContentLoader.cs" && file.Path != "Common/ContentCatalog.cs" && Regex.IsMatch(code, @"\bAddressables\b"))
                     problems.Add($"{file.Path}: Addressables 를 바로 부른다(ContentLoader 를 쓴다)");
             }
 

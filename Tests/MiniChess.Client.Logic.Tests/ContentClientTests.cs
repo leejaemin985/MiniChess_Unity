@@ -24,8 +24,8 @@ namespace MiniChess.Client.Tests
         public void Refresh_TakesTheServersContent_AndKeepsItForTheNextStart()
         {
             ContentClient client = Client();
-            int changes = 0;
-            client.Changed += () => changes++;
+            int received = 0;
+            client.Received += () => received++;
             ContentRelease published = Without("WARRIOR", 7);
             Answer(200, Json(published));
 
@@ -36,7 +36,7 @@ namespace MiniChess.Client.Tests
             Assert.Equal("GET", _server.Requests[0].Method);
             Assert.Equal(7, client.Current.Number);
             Assert.DoesNotContain("WARRIOR", client.Current.Characters);
-            Assert.Equal(1, changes);
+            Assert.Equal(2, received);
             Assert.Equal(7, Client().Current.Number);
         }
 
@@ -50,7 +50,7 @@ namespace MiniChess.Client.Tests
         {
             _store.Json = Json(Without("WARRIOR", 7));
             ContentClient client = Client();
-            client.Changed += () => Assert.Fail("바뀌지 않아야 한다");
+            client.Received += () => Assert.Fail("쓸 수 없는 것을 알리지 않아야 한다");
             Answer(status, body);
 
             client.Refresh(LobbyUrl);

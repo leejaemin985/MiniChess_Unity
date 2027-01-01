@@ -5,6 +5,7 @@
         "MiniChess.Client",
         "MiniChess.Client.Logic",
         "MiniChess.Core",
+        "MiniChess.Protocol",
         "Unity.Addressables",
         "Unity.Addressables.Editor",
         "Unity.RenderPipelines.Core.Runtime",

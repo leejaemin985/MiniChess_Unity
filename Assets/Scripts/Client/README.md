@@ -57,9 +57,9 @@
    - 캐릭터마다 있는 것은 모두 캐릭터별 묶음으로 따로 받는다(Addressables). 정보(`CharacterVisual`: 소개, 일러스트, 얼굴, 스킬 설명과 그림)는 로비에서부터, 나머지는 경기 때 받는다.
    - 경기에서만 쓰는 것도 따로 받는다: 맵 씬, 전투 공용 자원(`BattleCommonAssets`: 칸 효과, 상태 이펙트, 실드 막, 토큰, 스폰 빛), 캐릭터별 전투 자원(`CharacterBattleVisual`: 몸체, 무기, 기본 공격과 스킬 이펙트). 에셋은 `Art/Battle`, `Art/CharacterVisuals/Battle` 에 있다.
    - 기본 앱의 에셋이 따로 받는 에셋을 가리키지 않는다. 한 곳이라도 가리키면 그 자원이 통째로 기본 앱에도 들어간다. `ClientStructureTests` 가 확인한다.
-   - Addressables 는 `Common/ContentLoader` 에서만 부르고, 주소는 `ContentAddress` 로 만든다. 무엇을 언제 받고 풀지는 `GameContent`(자원)와 `MapLoader`(맵)가 정한다. 늘 코루틴으로 받는다(웹은 기다려서 바로 얻을 수 없다).
+   - Addressables 는 `Common/ContentLoader`(불러오기)와 `Common/ContentCatalog`(어느 자원 목록을 쓸지)에서만 부르고, 주소는 `ContentAddress` 로 만든다. 무엇을 언제 받고 풀지는 `GameContent`(자원)와 `MapLoader`(맵)가 정한다. 늘 코루틴으로 받는다(웹은 기다려서 바로 얻을 수 없다).
    - UI 는 로비 자원을 `GameSession.Content` 로 읽고, 전투 자원은 `BattleScreen` 이 뷰마다 필요한 것만 넘긴다. 뷰는 넘겨받은 것만 쓴다.
-   - 앱에 넣을지 서버에서 받을지는 빌드가 정한다(`ContentBuildProcessor`). 실행 중 코드는 둘을 구분하지 않는다.
+   - 앱에 넣을지 서버에서 받을지는 빌드가 정하고(`ContentBuildProcessor`), 배포한 뒤에는 서버가 알린 자원이 다르면 새로 받는다(4장 자원 맞추기). 불러오는 쪽은 어디서 온 것인지 구분하지 않는다.
 10. **서버 주소와 네트워크 값은 `Logic/Network/NetworkSettings` 한 곳에 둔다.** 기본 서버(호스트, 포트, 스킴)와 클라이언트가 정하는 시간(연결, HTTP, 명령 결과, 재접속)은 여기서만 정하고, 쓰는 곳은 이 값을 읽는다. 인스펙터나 파일마다 주소와 시간을 따로 두지 않는다. 서버와 같아야 하는 값(경로, Ping 간격, 연결 감시 시간)은 Core 의 `ProtocolInfo` 에 있다.
 
 ### 폴더 지도
@@ -77,7 +77,7 @@
 | `Units/`, `Logic/Units/` | 유닛 표시와 이동 연출(방식 `UnitMoveStyle` 은 Logic). 유닛 하나는 `UnitView` 가 바깥 창구이고 같은 오브젝트의 세 부분을 묶는다: 몸체(`UnitBody`: 모델, 동작, 재질 연출), 붙는 표시(`UnitOverhead`: 팀 고리, 얼굴 배지, HP 바, 상태 배지, 실드 막, 행동 아이콘), 움직임(`UnitMotion`: 칸 이동, 대시, 관문, 몸 돌리기) | `UnitsView`, `UnitView`, `UnitBody`, `UnitOverhead`, `UnitMotion` |
 | `Visuals/` | `Data/`(캐릭터, 상태, 스킬 설명, 스펠의 표시 데이터와 카탈로그, 따로 받는 캐릭터 전투 자원), `Animation/`(동작 종류, 클립 이벤트), `Rig/`(무기, 손, 무기 궤적, 설치 자세, 머리카락·옷자락 흔들림 뼈), `Characters/{캐릭터}/`(캐릭터 전용 부품), `Props/`(맵 소품 동작) | `CharacterVisualCatalog`, `CharacterVisual`, `CharacterBattleVisual`, `StatusVisualCatalog`, `SkillDescriptionCatalog`, `SpellVisualCatalog` |
 | `Visuals/Effects/` | `Pooling/`(이펙트 기반과 풀, 시전자), `Catalogs/`(스킬, 칸 효과, 상태의 이펙트 카탈로그), `Kinds/`(공용 종류: 타격, 시전, 장판, 투사체, 선, 밀기, 워프 등), `Characters/{캐릭터}/`(캐릭터 전용 이펙트) | `EffectBase`, `EffectPool`, `EffectPoolSystem`, `EffectCaster`, `SkillEffectCatalog`, `FieldEffectCatalog` |
-| `Common/`, `Logic/Common/` | 따로 받는 자원의 주소와 불러오기, 좌표 변환, 카메라 리그, 표시 옵션, 한글 폰트, 성능 기록, 로그(Logic 의 `IClientLog` 와 Unity 구현 `UnityClientLog`), 코어 Id 목록(Logic 의 `CoreIds`), 화면 쪽과 앱 쪽이 같이 쓰는 그리기 도구(`UiFactory`, `RoundedSprite`, `BlurredScene`, `UnitHpBar`, `TeamRing`), 공용 수식(`Ease`, `Spline`, `RendererColor`) | `ContentLoader`, `ContentAddress`, `BoardCoordinates`, `BoardCameraRig`, `GameOptions`, `FrameLogger`, `IClientLog`, `CoreIds` |
+| `Common/`, `Logic/Common/` | 따로 받는 자원의 주소와 불러오기, 쓸 자원 목록 정하기, 좌표 변환, 카메라 리그, 표시 옵션, 한글 폰트, 성능 기록, 로그(Logic 의 `IClientLog` 와 Unity 구현 `UnityClientLog`), 코어 Id 목록(Logic 의 `CoreIds`), 화면 쪽과 앱 쪽이 같이 쓰는 그리기 도구(`UiFactory`, `RoundedSprite`, `BlurredScene`, `UnitHpBar`, `TeamRing`), 공용 수식(`Ease`, `Spline`, `RendererColor`) | `ContentLoader`, `ContentCatalog`, `ContentAddress`, `BoardCoordinates`, `BoardCameraRig`, `GameOptions`, `FrameLogger`, `IClientLog`, `CoreIds` |
 | `Editor/` | 메뉴 도구(`MiniChess/...`): `Characters/`(표시 데이터, 몸체 프리팹), `ModelImport/`(모델 가져오기 후처리), `Data/`(Id 드롭다운, 상태 표시 데이터), `Board/`(토큰 메시), `Build/`(WebGL), `Content/`(따로 받는 자원의 묶음과 빌드), `Environment/`(맵 메시와 텍스처) | `CharacterVisualMenu`, `CharacterBodyPrefabMenu`, `StatusVisualMenu`, `ContentGroupsMenu`, `ContentBuildProcessor`, `WebGLBuildMenu` |
 
 ## 4. 처리 흐름
@@ -96,12 +96,26 @@
 4. 받지 못하면 몇 번 다시 해 보고, 그래도 안 되면 로딩 화면이 다시 시도와 로비로 이동을 보인다.
 5. 맵과 직전 경기의 캐릭터는 로비로 나가도 남겨 두고(다시 하기), 다음 경기를 열 때 그 경기에 없는 캐릭터를 푼다.
 
-빌드할 때 `ContentBuildProcessor` 가 묶음을 새로 만든다. 웹이 아닌 빌드(Steam)는 모두 앱에 넣는다. 웹은 `NetworkSettings.ContentUrl` 이 비어 있으면 페이지와 같은 곳(`StreamingAssets`)에 두고, 주소가 있으면 앱에서 빼 `ServerData/WebGL` 에 만든다(이 폴더를 그 주소 아래 `WebGL` 로 올린다). 둘 다 첫 화면 데이터에는 들지 않고 필요할 때 받는다.
+빌드할 때 `ContentBuildProcessor` 가 묶음을 새로 만든다. 웹이 아닌 빌드(Steam)는 모두 앱에 넣는다. 웹은 `NetworkSettings.ContentUrl` 이 비어 있으면 페이지와 같은 곳(`StreamingAssets`)에 두고, 주소가 있으면 앱에서 빼 그 주소에서 받는다(아래 게시와 같은 폴더가 나온다). 둘 다 첫 화면 데이터에는 들지 않고 필요할 때 받는다.
 에디터에서는 묶음 없이 에셋을 바로 읽는다. 실제 묶음으로 확인하려면 메뉴 `MiniChess/Content/Build Content (Active Platform)` 을 돌리고 Addressables Groups 창의 Play Mode Script 를 Use Existing Build 로 바꾼다.
+
+### 자원 맞추기
+앱을 다시 배포하지 않고 그림, 모델, 맵을 바꾼다. 지금 쓸 자원은 게임 서버가 플랫폼과 자원 호환 번호마다 자원 목록 파일의 주소와 해시로 알린다(`ContentRelease.Assets`). `ContentCatalog` 가 맞추고, 때는 `GameSession.Content` 가 정한다.
+1. 로비에서 콘텐츠를 받을 때마다 해시를 비교한다. 다르면 목록을 받아 해시를 확인하고 기기에 저장한다(`Prepare`). 묶음은 파일 이름의 해시로 비교해 앱에도 기기에도 없는 것만 받는다. 웹이 아니면 이때 모두 받고, 웹은 쓸 때 받는다.
+2. 준비가 끝났고 로비에서 쉬고 있으면(대기방, 경기가 아니면) 경기 씬을 다시 연다. 씬이 시작할 때 목록을 바꾼다(`Open`). 대기방이나 경기 중이면 로비로 돌아왔을 때 한다.
+3. 준비한 목록은 기억해 다음에 켤 때 처음부터 쓴다. 서버에 닿지 못해도 같다. 앱이 새로 설치됐으면 앱에 든 것부터 쓰고 서버에 다시 확인한다.
+- 서버에 맞는 항목이 없으면 앱에 든 자원을 쓴다. 받지 못하거나 해시가 다르면 로그를 남기고 지금 것을 계속 쓴다.
+- 자원은 이미 배포한 앱의 코드로 읽는다. 앱이 읽을 수 없게 바꿨으면 `ContentCatalog.Compatibility` 를 올리고 앱을 배포한다. 옛 앱은 자기 번호의 항목만 본다.
+- 에디터에서 묶음 없이 에셋을 바로 읽을 때는 맞추지 않는다.
+
+게시: 메뉴 `MiniChess/Content/Publish Content (Active Platform)` 이 `ServerData/{플랫폼}` 을 만든다.
+1. `assets.json` 을 뺀 전부를 폴더 모양 그대로 자원 서버에 올린다. 이전 파일은 지우지 않는다(아직 쓰는 앱이 있고, 되돌릴 때도 쓴다). 웹은 자원 서버가 CORS 를 열고, 묶음과 `catalog_*.json` 에 `Cache-Control: public, max-age=31536000, immutable` 을 붙여야 한다(웹은 Unity 가 묶음을 저장하지 않아, 없으면 방문할 때마다 다시 받는다. 이름에 해시가 있어 오래 저장해도 된다).
+2. `assets.json` 의 내용을 게임 서버의 게시 파일 `Assets` 에 넣는다(서버 README "켜진 콘텐츠"). `NetworkSettings.ContentUrl` 이 비어 있으면 `CatalogUrl` 앞에 자원 서버 주소를 붙인다.
+3. 플랫폼마다 따로 한다(`Windows`, `WebGL`). 앱을 새로 배포할 때도 같은 자원으로 게시한다. 하지 않으면 새 앱이 서버가 알린 옛 자원으로 돌아간다.
 
 ### 켜진 콘텐츠
 어떤 캐릭터와 스펠이 켜져 있는지는 서버가 정한다(Core 의 `ContentRelease`). 꺼진 것은 코어 경기에 등록되지 않아 화면에도 나오지 않으므로, 화면은 켜졌는지 따로 묻지 않고 경기의 목록(`State.Characters`, `Game.GetSpells()`)을 그대로 보인다.
-- 로비: `ContentClient` 가 방 목록을 받을 때마다 같은 서버에서 새로 받아 기기에 간직한다. 로비에서 미리 받을 캐릭터 정보와 로컬 경기(`LocalMatchSettings.Content`)가 이것을 쓴다. 서버에 닿지 못하면 마지막으로 받은 것을, 받은 적이 없으면 빌드에 든 전부를 쓴다.
+- 로비: `ContentClient` 가 방 목록을 받을 때마다 같은 서버에서 새로 받아 기기에 간직한다(써야 할 자원도 여기에 있다). 로비에서 미리 받을 캐릭터 정보와 로컬 경기(`LocalMatchSettings.Content`)가 이것을 쓴다. 서버에 닿지 못하면 마지막으로 받은 것을, 받은 적이 없으면 빌드에 든 전부를 쓴다.
 - 온라인 경기: 서버가 경기 시작(`MatchStartedMessage.Content`)에 실어 보낸 것을 그 경기 끝까지 쓴다. 로비에서 받은 것과 달라도 된다.
 
 ### 편성과 배치

@@ -28,8 +28,9 @@ namespace MiniChess.Client.Network
         public static string ServerUrl => $"{Scheme}://{Host}:{Port}/{ProtocolInfo.LobbyPath}";
 
         /// <summary>
-        /// 웹 빌드가 맵과 캐릭터 자원을 받는 주소(예: https://cdn.example.com/minichess). 이 아래에 ServerData 의 WebGL 폴더를 올린다.
-        /// 비우면 페이지와 같은 곳에서 받는다. 웹 말고는 자원이 모두 앱에 들어 있어 쓰지 않는다. 빌드할 때 읽는다(ContentBuildProcessor).
+        /// 웹 빌드가 맵과 캐릭터 자원을 받는 자원 서버의 주소(예: https://cdn.example.com/minichess). 이 아래에 ServerData 의 플랫폼 폴더(WebGL, Windows)를 올린다.
+        /// 비우면 페이지와 같은 곳에서 받는다. 웹 말고는 자원이 모두 앱에 들어 있어 쓰지 않는다. 빌드할 때도 읽는다(ContentBuildProcessor. 게시할 때 assets.json 의 주소에도 쓴다).
+        /// 배포한 뒤에 바뀐 자원은 이 값이 아니라 게임 서버가 알린 주소에서 받는다(ContentCatalog).
         /// </summary>
         public const string ContentUrl = "";
 

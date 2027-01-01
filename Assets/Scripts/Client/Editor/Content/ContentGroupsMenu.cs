@@ -58,6 +58,8 @@ namespace MiniChess.Client.Editor
             SetGroup(settings, "Characters", separately, characters);
             SetGroup(settings, "Maps", separately, maps);
             SetGroup(settings, "Shared", together, shared);
+            // Unity 기본 셰이더의 묶음은 기본 그룹의 위치를 따른다. 다른 묶음과 함께 배포되도록 우리 그룹을 기본으로 둔다.
+            settings.DefaultGroup = settings.FindGroup("Shared");
 
             AssetDatabase.SaveAssets();
             Debug.Log($"[ContentGroupsMenu] 캐릭터 {characters.Count}, 맵 {maps.Count}, 같이 쓰는 에셋 {shared.Count}");

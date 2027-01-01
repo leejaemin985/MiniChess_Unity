@@ -96,7 +96,7 @@ namespace MiniChess.Client.Bootstrap
         /// <summary>계정 API 의 HTTP 요청(AccountClient 가 쓴다). 끝날 때 보내는 중인 요청을 그만둔다.</summary>
         private readonly UnityHttpTransport _http = new UnityHttpTransport();
 
-        /// <summary>게시된 콘텐츠(켜진 캐릭터와 스펠). Awake 에서 만들고, 방 목록을 받을 때 같은 서버에서 다시 받는다.</summary>
+        /// <summary>게시된 콘텐츠(켜진 캐릭터와 스펠, 써야 할 자원). Awake 에서 만들고, 방 목록을 받을 때 같은 서버에서 다시 받는다.</summary>
         private ContentClient _release;
 
         /// <summary>앱이 백그라운드로 간 시각(UTC). 돌아왔을 때 멈춰 있던 시간을 잰다(Unity 시간은 멈춘 동안 흐르지 않을 수 있다).</summary>
@@ -204,7 +204,7 @@ namespace MiniChess.Client.Bootstrap
             client.Closed += OnOnlineClosed;
 
             _release = new ContentClient(_http, new PlayerPrefsContent(), UnityClientLog.Instance);
-            _release.Changed += PrepareLobby;
+            _release.Received += OnReleaseReceived;
             _content = GameContent.Load();
             if (gameOptions == null) gameOptions = Resources.Load<GameOptions>(GameOptions.ResourcePath);
             if (gameOptions == null) gameOptions = ScriptableObject.CreateInstance<GameOptions>();
@@ -231,7 +231,7 @@ namespace MiniChess.Client.Bootstrap
 
             // 맵과 전투 자원은 기본 앱에 없고 경기가 정해지면 받는다(GameSession.Content).
             // 경기는 시작 화면의 접속 패널에서 방식을 고르면 시작한다(StartOnline / StartLocal).
-            PrepareLobby();
+            StartCoroutine(OpenContent());
             StatusChanged?.Invoke();
             RejoinIfAsked();
         }

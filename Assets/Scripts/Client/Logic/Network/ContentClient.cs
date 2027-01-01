@@ -6,7 +6,7 @@ using MiniChess.Protocol;
 namespace MiniChess.Client.Network
 {
     /// <summary>
-    /// 게시된 콘텐츠(켜진 캐릭터와 스펠)를 서버에서 받아 둔다. 로비에서 미리 받을 캐릭터 정보와 로컬 경기가 이것을 쓴다.
+    /// 게시된 콘텐츠(켜진 캐릭터와 스펠, 써야 할 자원)를 서버에서 받아 둔다. 로비에서 미리 받을 캐릭터 정보, 로컬 경기, 자원 맞추기(GameSession.Content)가 이것을 쓴다.
     /// 온라인 경기는 이것이 아니라 그 경기의 것(MatchStartedMessage.Content)을 쓴다.
     /// 서버에 닿지 못했거나 받은 것을 쓸 수 없으면(이 빌드에 없는 Id 등) 로그만 남기고 지금 것을 그대로 쓴다.
     /// 처음에는 마지막으로 받아 간직한 것(IContentStore)이고, 받은 적이 없으면 이 빌드에 든 전부다.
@@ -33,8 +33,8 @@ namespace MiniChess.Client.Network
         /// <summary>지금 쓰는 콘텐츠.</summary>
         public ContentRelease Current { get; private set; }
 
-        /// <summary>켜진 것이 바뀌었다(Current 를 다시 읽는다).</summary>
-        public event Action Changed;
+        /// <summary>서버에서 쓸 수 있는 콘텐츠를 받았다(앞의 것과 같을 때도. Current 를 다시 읽는다).</summary>
+        public event Action Received;
 
         /// <summary>lobbyUrl 서버의 게시된 콘텐츠(ProtocolInfo.ContentPath)를 받는다.</summary>
         public void Refresh(string lobbyUrl)
@@ -65,11 +65,9 @@ namespace MiniChess.Client.Network
                 return;
             }
 
-            bool changed = !release.HasSameContent(Current);
             Current = release;
             _store.Save(body);
-            if (changed)
-                Changed?.Invoke();
+            Received?.Invoke();
         }
 
         /// <summary>JSON 을 읽는다. 이 빌드에서 쓸 수 없으면 null 과 이유.</summary>
