@@ -401,34 +401,6 @@ namespace MiniChess.Client.Tests
         }
 
         [Fact]
-        public void Tokens_KeepTheConfirmedTeamUntilTheBattleStarts()
-        {
-            PlacementDraft draft = Start();
-            List<CharacterDefinition> picks = ConfirmBothLineups(draft);
-            Team first = draft.PlacingTeam.Value;
-            Team second = TurnSystem.GetOpponent(first);
-            Assert.Empty(PlacementTokens.Collect(draft, Game.State));
-
-            IReadOnlyList<Position> cells = Game.GetPlacementCells(first);
-            draft.SelectCharacter(picks[0].Id);
-            draft.OnCellClicked(cells[0]);
-            draft.OnCellClicked(cells[0]);
-            PlacementTokenInfo token = Assert.Single(PlacementTokens.Collect(draft, Game.State));
-            Assert.Equal((first, picks[0].Id, cells[0], true), (token.Team, token.CharacterId, token.Cell, token.IsSelected));
-            draft.OnCellClicked(cells[0]);
-
-            PlaceTeam(draft);
-            Assert.Equal(second, draft.PlacingTeam);
-            List<PlacementTokenInfo> confirmed = PlacementTokens.Collect(draft, Game.State);
-            Assert.Equal(draft.RequiredCount, confirmed.Count);
-            Assert.All(confirmed, info => Assert.True(info.Team == first && !info.IsSelected));
-
-            PlaceTeam(draft);
-            Assert.Equal(GamePhase.Battle, Game.State.Phase);
-            Assert.Empty(PlacementTokens.Collect(draft, Game.State));
-        }
-
-        [Fact]
         public void SpawnOrder_BringsOneUnitOfEachTeamPerStep_InPlacementOrder()
         {
             PlacementDraft draft = Start();

@@ -224,7 +224,7 @@ namespace MiniChess.Client.Bootstrap
             selection.Initialize(this, screen.BoardInput, screen.BoardView, screen.UnitsView);
             placement.Initialize(this, screen.BoardInput, screen.BoardView, placementPreview);
             placementPreview.Initialize(
-                placement.Model, () => State, () => Coordinates, id => _content.Lobby.Characters.FindFace(id));
+                placement.Model, () => Coordinates, id => _content.Lobby.Characters.FindFace(id));
             hud.Initialize(this, screen.UnitsView.GetTeamColor);
             botDriver.Initialize(this);
             screen.Initialize(() => Game);
