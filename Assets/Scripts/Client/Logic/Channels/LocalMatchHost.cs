@@ -15,7 +15,7 @@ namespace MiniChess.Client.Channels
     /// <summary>로컬 경기를 만들 때의 설정(GameSession 인스펙터와 인게임 설정 창의 값).</summary>
     public sealed class LocalMatchSettings
     {
-        /// <summary>켜진 캐릭터와 스펠. null 이면 빌드에 든 전부.</summary>
+        /// <summary>켜진 캐릭터와 스펠, 수치. null 이면 빌드에 든 전부와 프리셋 수치.</summary>
         public ContentRelease Content { get; set; }
 
         /// <summary>배치 단계를 건너뛰고 라인업을 자동 배치해 바로 Battle 로 시작하는지.</summary>
@@ -47,7 +47,7 @@ namespace MiniChess.Client.Channels
         /// <summary>정보를 숨겨 보여 줄 팀(사람이 한 팀, 상대가 봇일 때 사람 팀). 없으면 null.</summary>
         private readonly Team? _hiddenViewer;
 
-        /// <summary>켜진 캐릭터와 스펠(LocalMatchSettings.Content).</summary>
+        /// <summary>켜진 캐릭터와 스펠, 수치(LocalMatchSettings.Content).</summary>
         private readonly ContentRelease _content;
 
         /// <summary>시점 경기를 다시 만들 때 쓰는 설정. 실제 경기 규칙(테스트 규칙 포함)을 그대로 쓴다.</summary>
@@ -145,7 +145,7 @@ namespace MiniChess.Client.Channels
         private static GameController CreateGame(LocalMatchSettings settings)
         {
             GameConfig config = OnlineMatch.CreateConfig(settings.Content);
-            config.Rules = CreateRules(settings);
+            AddTestRules(config.Rules, settings);
             if (!settings.QuickStart)
                 return GameController.Create(config);
 
@@ -158,10 +158,9 @@ namespace MiniChess.Client.Channels
                 config.Skills);
         }
 
-        /// <summary>로컬 경기 규칙: 프리셋 규칙에 테스트 모드(사람이 조작하는 팀에만)를 얹는다.</summary>
-        private static GameRuleData CreateRules(LocalMatchSettings settings)
+        /// <summary>경기 규칙에 테스트 모드(사람이 조작하는 팀에만)를 얹는다.</summary>
+        private static void AddTestRules(GameRuleData rules, LocalMatchSettings settings)
         {
-            GameRuleData rules = PrototypeTestPreset.CreateRules();
             if (settings.TestFreeAp || settings.TestUnlimitedActions || settings.TestUnlimitedZones)
             {
                 rules.Test = new TestRuleData
@@ -172,8 +171,6 @@ namespace MiniChess.Client.Channels
                     Teams = new[] { Team.Player1, Team.Player2 }.Where(team => !settings.IsBot(team)).ToArray(),
                 };
             }
-
-            return rules;
         }
 
         /// <summary>

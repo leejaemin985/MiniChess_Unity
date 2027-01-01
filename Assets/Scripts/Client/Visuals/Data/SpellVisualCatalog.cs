@@ -21,7 +21,7 @@ namespace MiniChess.Client.Visuals
             [Tooltip("흰색 투명 아이콘. 아래 색을 입혀 그린다.")]
             public Sprite icon;
             public Color color = Color.white;
-            [Tooltip("짧은 설명. 수치는 {Rules.Spell.Recover.Heal} 처럼 프리셋 경로로 쓰면 코어 값으로 채운다(BalanceText).")]
+            [Tooltip("짧은 설명. 수치는 {Rules.Spell.Recover.Heal} 처럼 이름으로 쓰면 그 경기의 값으로 채운다(BalanceText).")]
             [TextArea(1, 3)] public string description;
             [Tooltip("전투에서 스펠을 지정하는 동안 보일 안내. 고를 칸마다 하나(순간이동: 아군, 도착 칸), 지정 없는 스펠은 하나만.")]
             public List<string> prompts = new List<string>();

@@ -68,7 +68,7 @@
 |---|---|---|
 | `Bootstrap/`, `Logic/Bootstrap/` | 앱과 경기의 진입점. 로그인 씬에서 로그인 화면을 잇고 아이디/비밀번호로 로그인하면 로그인한 것과 닉네임을 넘긴 뒤(`LoginProfile`) 경기 씬을 불러오며(`LoginEntry`), 경기 진행과 조작을 잇고(`GameSession`: 인스펙터 설정, 경기 화면을 열고 결과를 반영하는 때, 선택·배치·HUD·봇, 앱 생명주기), 경기 화면의 뷰를 만들어 잇고(`BattleScreen`: 맵, 판·유닛·이펙트 뷰, 연출, 카메라, 판 입력), 게임 내용 자원을 불러 넘기고(`GameContent`: 로비, 전투), 경기 자원을 받을 때까지 경기 시작과 연출을 미루고(`GameSession.Content`. 필요한 캐릭터와 기다릴 단계는 Logic 의 `MatchCharacters`), 경기 방식(로컬, 온라인)을 시작하고 명령을 보낸다. 진행 창구 고르기, 명령 만들기(봇 행동 포함), 보이는 경기와 경기 번호, 조작 팀과 화면을 볼 팀, 배치 순서, 대기방 상태는 Logic(`MatchSession`) | `GameSession`, `BattleScreen`, `GameContent`, `MatchSession` |
 | `Logic/Channels/` | 경기를 진행하는 쪽의 공통 창구. 로컬은 실제 경기(`Authority`)를 바로 실행한다 | `IMatchChannel`, `LocalMatchHost` |
-| `Logic/Network/`, `Network/` | 네트워크 설정(기본 서버 주소, 시간 값), 서버 연결, 대기방, 재접속, 상태 차이 적용, 서버 주소와 닉네임 검사, 계정 로그인(아이디/비밀번호 가입과 로그인, 다른 씬으로 넘기기, 게스트 계정 만들기, 게스트 키로 로그인, 닉네임 맞추기, 접속 토큰)과 아이디/비밀번호 입력 검사(`LoginInput`)는 Logic. Unity 쪽은 HTTP 요청(UnityWebRequest), 게스트 키 저장(PlayerPrefs, 서버마다), 방 목록, 받은 콘텐츠 저장(PlayerPrefs). 켜진 캐릭터와 스펠을 서버에서 받아 두는 것(`ContentClient`)은 Logic | `NetworkSettings`, `OnlineMatchClient`, `AccountClient`, `ContentClient`, `IServerConnection`, `ServerConnection`, `ServerAddress`, `UnityHttpTransport`, `RoomListClient` |
+| `Logic/Network/`, `Network/` | 네트워크 설정(기본 서버 주소, 시간 값), 서버 연결, 대기방, 재접속, 상태 차이 적용, 서버 주소와 닉네임 검사, 계정 로그인(아이디/비밀번호 가입과 로그인, 다른 씬으로 넘기기, 게스트 계정 만들기, 게스트 키로 로그인, 닉네임 맞추기, 접속 토큰)과 아이디/비밀번호 입력 검사(`LoginInput`)는 Logic. Unity 쪽은 HTTP 요청(UnityWebRequest), 게스트 키 저장(PlayerPrefs, 서버마다), 방 목록, 받은 콘텐츠 저장(PlayerPrefs). 켜진 캐릭터와 스펠을 서버에서 받아 두는 것(`ContentClient`)과 경기의 수치를 해시로 찾거나 받는 것(`BalanceClient`)은 Logic | `NetworkSettings`, `OnlineMatchClient`, `AccountClient`, `ContentClient`, `BalanceClient`, `IServerConnection`, `ServerConnection`, `ServerAddress`, `UnityHttpTransport`, `RoomListClient` |
 | `Interaction/`, `Logic/Interaction/` | 입력: 칸 선택, 후보 고르기와 확정, 배치(놓기, 탭이나 끌기로 옮기기, 맞바꾸기)와 배치 미리보기(전투 시작 전에는 모델 대신 얼굴 토큰 `PlacementToken`), 카메라 조작. 전투 선택과 배치(편성, 스펠, 확정 전 배치)의 판단과 칠할 칸은 Logic(`BattleSelection`, `PlacementDraft`, 경기 쪽은 `ISelectionHost`, `IPlacementHost`), Unity 쪽은 입력 연결과 그리기(`SelectionController`, `PlacementController`) | `BattleSelection`, `PlacementDraft`, `SelectionController`, `PlacementController`, `BoardInput`, `BoardCameraInput` |
 | `Players/` | 봇 팀 조작 | `BotDriver` |
 | `UI/`, `Logic/UI/` | `Hud/`(전투 중 HUD, 유닛 정보 패널, 상단 바, 전투 메뉴와 기권 확인 창, 결과 화면), `Setup/`(캐릭터 선택과 스펠 선택 창, 편성 남은 시간, 대진 화면, 배치 패널, 경기 자원을 받는 로딩 화면), `Lobby/`(로그인 화면과 진행 중인 경기 알림, 로비: 방 목록·대기방·개발용 설정, 로컬 설정), `Widgets/`(UI 부품, 팔레트). 화면 문구(실패, 팀 이름, 로비, 점령, 결과), 방 목록 거르기, 대진 화면을 보일 때(`VersusReveal`)는 Logic | `HudView`, `UnitInfoPanel`, `LobbyScreenView`, `LoginScreenView`, `FailReasonText`, `LobbyText` |
@@ -117,6 +117,13 @@
 어떤 캐릭터와 스펠이 켜져 있는지는 서버가 정한다(Core 의 `ContentRelease`). 꺼진 것은 코어 경기에 등록되지 않아 화면에도 나오지 않으므로, 화면은 켜졌는지 따로 묻지 않고 경기의 목록(`State.Characters`, `Game.GetSpells()`)을 그대로 보인다.
 - 로비: `ContentClient` 가 방 목록을 받을 때마다 같은 서버에서 새로 받아 기기에 간직한다(써야 할 자원도 여기에 있다). 로비에서 미리 받을 캐릭터 정보와 로컬 경기(`LocalMatchSettings.Content`)가 이것을 쓴다. 서버에 닿지 못하면 마지막으로 받은 것을, 받은 적이 없으면 빌드에 든 전부를 쓴다.
 - 온라인 경기: 서버가 경기 시작(`MatchStartedMessage.Content`)에 실어 보낸 것을 그 경기 끝까지 쓴다. 로비에서 받은 것과 달라도 된다.
+
+### 경기의 수치
+체력, 피해량, 사거리, AP 같은 수치도 서버가 정한다(Core 의 `GameBalance`). 서버는 해시(`ContentRelease.BalanceHash`)만 알리고, `BalanceClient` 가 가진 것(빌드의 프리셋, 기기에 간직한 것, 앞서 받은 것)에서 찾아 없을 때만 받는다.
+- 로비: 콘텐츠를 받을 때 함께 맞춘다. 수치를 받지 못하면 콘텐츠도 바꾸지 않고 지금 것을 쓴다.
+- 온라인 경기: 경기 시작이 알린 수치가 없으면(로비에 있는 사이 바뀜) 받은 뒤에 시작하고, 받지 못하면 받을 때까지 다시 한다. 다른 수치로 시작하지 않는다.
+- 로컬 경기: 로비에서 받은 수치를 쓴다. 에디터에서는 늘 프리셋이라, 프리셋을 고치면 바로 시험할 수 있다.
+- 설명 문구의 자리표시자(`BalanceText`)는 지금 경기의 수치로 채운다. 범위 모양(3×3, 십자 등)과 "다음 턴" 처럼 글로 적은 것은 따라 바뀌지 않으므로, 서버에서 그 수치를 바꿀 때는 문구도 고쳐 자원으로 게시한다. 화면에 수치를 보일 때는 프리셋을 직접 읽지 않고 경기(`State`, `GetSkills`)나 `BalanceText` 를 쓴다.
 
 ### 편성과 배치
 경기가 만들어지면 코어의 단계(`GamePhase`)를 따라 화면이 바뀐다. 두 단계의 확정 전 입력은 `PlacementDraft` 가 맡고, 확정한 편성은 경기 상태에서 읽는다.

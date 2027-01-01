@@ -9,7 +9,7 @@ using MiniChess.Protocol;
 
 namespace MiniChess.Client.Network
 {
-    // 경기: 명령 보내기와 결과 기다리기, 경기 시작, 상태 갱신(차이 적용), 턴 마감, 스냅샷 복원.
+    // 경기: 명령 보내기와 결과 기다리기, 경기 시작(가지고 있지 않은 수치면 받은 뒤), 상태 갱신(차이 적용), 턴 마감, 스냅샷 복원.
     public sealed partial class OnlineMatchClient
     {
         /// <summary>명령을 서버로 보낸다. 보냈으면 true(결과는 나중에 Updated/Rejected 로 온다). 보낼 수 없으면 안내를 띄우고 false.</summary>
@@ -51,6 +51,15 @@ namespace MiniChess.Client.Network
         /// </summary>
         private void OnMatchStarted(MatchStartedMessage started)
         {
+            if (started.Content != null && !_balances.TryFill(started.Content))
+            {
+                _waitingStart = started;
+                _waitingSince = _clock();
+                Notice?.Invoke("경기 수치를 받는 중...");
+                FetchBalance();
+                return;
+            }
+
             _matchContent = started.Content;
             _viewConfig = null;
             GameController game = Restore(started.Snapshot);
@@ -78,6 +87,37 @@ namespace MiniChess.Client.Network
             }
 
             Changed?.Invoke();
+        }
+
+        /// <summary>미뤄 둔 경기 시작의 수치를 받고, 받으면 경기를 시작한다. 다른 수치로 시작하면 화면이 서버와 어긋나므로 받을 때까지 다시 한다.</summary>
+        private void FetchBalance()
+        {
+            MatchStartedMessage started = _waitingStart;
+            _balanceRetryAt = null;
+            _balances.Fetch(_lobbyUri, started.Content, received =>
+            {
+                if (_waitingStart != started)
+                    return;
+
+                if (!received)
+                {
+                    _balanceRetryAt = _clock() + NetworkSettings.BalanceRetrySeconds;
+                    Notice?.Invoke("경기 수치를 받지 못해 다시 받는 중...");
+                    return;
+                }
+
+                // 기다리는 동안에도 서버의 제한 시간은 흘렀다.
+                if (started.TurnTimeLeftMs.HasValue)
+                    started.TurnTimeLeftMs = Math.Max(0, started.TurnTimeLeftMs.Value - (int)((_clock() - _waitingSince) * 1000f));
+                _waitingStart = null;
+                OnMatchStarted(started);
+            });
+        }
+
+        private void RetryBalance()
+        {
+            if (_waitingStart != null && _balanceRetryAt.HasValue && _clock() >= _balanceRetryAt.Value)
+                FetchBalance();
         }
 
         private void OnCommandResult(CommandResultMessage result)

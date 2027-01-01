@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using MiniChess.Bot;
+using MiniChess.Client.Channels;
 using MiniChess.Client.Common;
 using MiniChess.Client.Interaction;
 using MiniChess.Client.Network;
@@ -193,7 +194,8 @@ namespace MiniChess.Client.Bootstrap
             // 로그인 씬에서 아이디/비밀번호로 로그인했으면 그것을 이어받는다. 없으면(에디터에서 경기 씬을 바로 실행) 로비에서 게스트로 로그인한다.
             if (LoginProfile.Session != null)
                 account.Resume(LoginProfile.Session);
-            var client = new OnlineMatchClient(() => logNetwork, UnityClientLog.Instance, () => Time.realtimeSinceStartup, () => new ServerConnection(), account);
+            var balances = new BalanceClient(_http, new PlayerPrefsContent(PlayerPrefsContent.BalanceKey), UnityClientLog.Instance);
+            var client = new OnlineMatchClient(() => logNetwork, UnityClientLog.Instance, () => Time.realtimeSinceStartup, () => new ServerConnection(), account, balances);
             _match = new MatchSession(client, () => online, GetControl, UnityClientLog.Instance);
             _match.Updated += OnMatchUpdated;
             _match.Rejected += ReportFailure;
@@ -203,7 +205,7 @@ namespace MiniChess.Client.Bootstrap
             client.MatchStarted += OnOnlineMatchStarted;
             client.Closed += OnOnlineClosed;
 
-            _release = new ContentClient(_http, new PlayerPrefsContent(), UnityClientLog.Instance);
+            _release = new ContentClient(_http, new PlayerPrefsContent(PlayerPrefsContent.ReleaseKey), balances, UnityClientLog.Instance);
             _release.Received += OnReleaseReceived;
             _content = GameContent.Load();
             if (gameOptions == null) gameOptions = Resources.Load<GameOptions>(GameOptions.ResourcePath);
@@ -282,9 +284,13 @@ namespace MiniChess.Client.Bootstrap
                 return;
             }
 
-            GameController view = _match.StartLocal(CreateLocalSettings());
-            if (view != null)
-                BeginGame(view);
+            LocalMatchSettings settings = CreateLocalSettings();
+            GameController view = _match.StartLocal(settings);
+            if (view == null)
+                return;
+
+            BalanceText.Use(settings.Content.Balance);
+            BeginGame(view);
         }
 
         /// <summary>행동과 무관한 안내(예: 스킬 지정 불가)를 거부 메시지와 같은 경로로 띄운다.</summary>

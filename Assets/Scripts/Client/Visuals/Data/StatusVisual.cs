@@ -21,7 +21,7 @@ namespace MiniChess.Client.Visuals
         [Tooltip("상태 아이콘. 비우면 이름(글자)으로 표시한다.")]
         [SerializeField] private Sprite icon;
 
-        [Tooltip("짧은 설명(상태 아이콘에 마우스를 올리거나 상태이상 설명 창에서 보인다). 수치는 {Scythe.ShadowClone.MarkBonusDamage} 처럼 프리셋 경로로 쓰면 코어 값으로 채운다(BalanceText).")]
+        [Tooltip("짧은 설명(상태 아이콘에 마우스를 올리거나 상태이상 설명 창에서 보인다). 수치는 {Scythe.ShadowClone.MarkBonusDamage} 처럼 이름으로 쓰면 그 경기의 값으로 채운다(BalanceText).")]
         [SerializeField, TextArea(1, 3)] private string description;
 
         public string StatusId => statusId;

@@ -1,6 +1,7 @@
 using System;
 using MiniChess.Client.Network;
 using MiniChess.Client.UI;
+using MiniChess.Client.Visuals;
 using MiniChess.Core.Common;
 using MiniChess.Core.Controller;
 using MiniChess.Core.Turns;
@@ -171,6 +172,7 @@ namespace MiniChess.Client.Bootstrap
 
         private void OnOnlineMatchStarted(GameController game, Team team)
         {
+            BalanceText.Use(_match.Online.MatchBalance);
             BeginGame(game);
             string opponent = _match.Online.PlayerOf(TurnSystem.GetOpponent(team))?.Nickname ?? "상대";
             ReportFailure($"경기 시작: {opponent} 님과 대전 ({TeamText.Name(team)})");

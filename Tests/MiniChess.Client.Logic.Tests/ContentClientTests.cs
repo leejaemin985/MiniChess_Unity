@@ -1,6 +1,7 @@
 using MiniChess.Client.Network;
 using MiniChess.Client.Tests.Support;
 using MiniChess.Protocol;
+using Newtonsoft.Json.Linq;
 using Xunit;
 
 namespace MiniChess.Client.Tests
@@ -12,6 +13,7 @@ namespace MiniChess.Client.Tests
 
         private readonly FakeAccountServer _server = new FakeAccountServer();
         private readonly MemoryContent _store = new MemoryContent();
+        private readonly MemoryContent _balanceStore = new MemoryContent();
         private readonly TestLog _log = new TestLog();
 
         [Fact]
@@ -84,7 +86,69 @@ namespace MiniChess.Client.Tests
             Assert.Contains("WARRIOR", client.Current.Characters);
         }
 
-        private ContentClient Client() => new ContentClient(_server, _store, _log);
+        [Fact]
+        public void KnownBalance_IsNotFetched()
+        {
+            Answer(200, Json(Without("WARRIOR", 7)));
+            ContentClient client = Client();
+
+            client.Refresh(LobbyUrl);
+
+            Assert.Single(_server.Requests);
+            Assert.Same(GameBalance.Preset, client.Current.Balance);
+            Assert.Null(_balanceStore.Json);
+        }
+
+        [Fact]
+        public void NewBalance_IsFetchedOnce_AndKeptForTheNextStart()
+        {
+            GameBalance balance = Balance(77);
+            Publish(balance, balance.Text);
+            ContentClient client = Client();
+
+            client.Refresh(LobbyUrl);
+            client.Refresh(LobbyUrl);
+
+            Assert.Equal($"/content/balance/{balance.Hash}", Assert.Single(_server.Requests, request => request.Path != "/content").Path);
+            Assert.Equal("77", client.Current.Balance.Find("Characters.WARRIOR.MaxHp"));
+            _server.Requests.Clear();
+            ContentClient next = Client();
+            Assert.Equal("77", next.Current.Balance.Find("Characters.WARRIOR.MaxHp"));
+            next.Refresh(LobbyUrl);
+            Assert.Single(_server.Requests);
+        }
+
+        [Fact]
+        public void BalanceThatCannotBeTaken_KeepsTheCurrentContent()
+        {
+            ContentClient client = Client();
+            client.Received += () => Assert.Fail("수치 없이 바꾸지 않아야 한다");
+
+            Publish(Balance(77), null);
+            client.Refresh(LobbyUrl);
+            Publish(Balance(77), Balance(78).Text);
+            client.Refresh(LobbyUrl);
+
+            Assert.Equal(0, client.Current.Number);
+            Assert.Null(_store.Json);
+            Assert.Equal(2, _log.Warnings.Count);
+        }
+
+        private static GameBalance Balance(int warriorHp)
+        {
+            Assert.True(GameBalance.Preset.TryChange(new JObject { ["Characters.WARRIOR.MaxHp"] = warriorHp }, out GameBalance balance, out _));
+            return balance;
+        }
+
+        /// <summary>서버가 balance 의 해시를 알리고, 그 수치를 달라고 하면 text 로 답한다(null 이면 404).</summary>
+        private void Publish(GameBalance balance, string text)
+        {
+            ContentRelease release = Without("ARCHER", 9);
+            release.Balance = balance;
+            _server.Override = request => request.Path == "/content" ? (200, Json(release)) : (text == null ? 404 : 200, text);
+        }
+
+        private ContentClient Client() => new ContentClient(_server, _store, new BalanceClient(_server, _balanceStore, _log), _log);
 
         private void Answer(int status, string body) => _server.Override = _ => (status, body);
 
@@ -97,14 +161,5 @@ namespace MiniChess.Client.Tests
         }
 
         private static string Json(ContentRelease release) => ProtocolJson.EncodeBody(release);
-
-        private sealed class MemoryContent : IContentStore
-        {
-            public string Json { get; set; }
-
-            public string Load() => Json;
-
-            public void Save(string json) => Json = json;
-        }
     }
 }

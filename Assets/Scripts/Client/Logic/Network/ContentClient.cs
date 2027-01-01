@@ -6,15 +6,17 @@ using MiniChess.Protocol;
 namespace MiniChess.Client.Network
 {
     /// <summary>
-    /// 게시된 콘텐츠(켜진 캐릭터와 스펠, 써야 할 자원)를 서버에서 받아 둔다. 로비에서 미리 받을 캐릭터 정보, 로컬 경기, 자원 맞추기(GameSession.Content)가 이것을 쓴다.
+    /// 게시된 콘텐츠(켜진 캐릭터와 스펠, 수치, 써야 할 자원)를 서버에서 받아 둔다. 로비에서 미리 받을 캐릭터 정보, 로컬 경기, 자원 맞추기(GameSession.Content)가 이것을 쓴다.
     /// 온라인 경기는 이것이 아니라 그 경기의 것(MatchStartedMessage.Content)을 쓴다.
     /// 서버에 닿지 못했거나 받은 것을 쓸 수 없으면(이 빌드에 없는 Id 등) 로그만 남기고 지금 것을 그대로 쓴다.
+    /// 수치는 해시로 오므로 가진 것이 아니면 이어서 받고(BalanceClient), 다 받은 뒤에 바꾼다.
     /// 처음에는 마지막으로 받아 간직한 것(IContentStore)이고, 받은 적이 없으면 이 빌드에 든 전부다.
     /// </summary>
     public sealed class ContentClient
     {
         private readonly IHttpTransport _http;
         private readonly IContentStore _store;
+        private readonly BalanceClient _balances;
         private readonly IClientLog _log;
 
         /// <summary>요청 차례. 새로 받으면 늘어, 늦게 온 앞 요청의 답을 버린다.</summary>
@@ -22,12 +24,15 @@ namespace MiniChess.Client.Network
 
         /// <param name="http">HTTP 요청을 보내는 곳(Unity 는 UnityHttpTransport).</param>
         /// <param name="store">받은 것을 간직하는 곳(Unity 는 PlayerPrefsContent).</param>
-        public ContentClient(IHttpTransport http, IContentStore store, IClientLog log)
+        /// <param name="balances">수치를 찾거나 받는 곳.</param>
+        public ContentClient(IHttpTransport http, IContentStore store, BalanceClient balances, IClientLog log)
         {
             _http = http ?? throw new ArgumentNullException(nameof(http));
             _store = store ?? throw new ArgumentNullException(nameof(store));
+            _balances = balances ?? throw new ArgumentNullException(nameof(balances));
             _log = log ?? throw new ArgumentNullException(nameof(log));
-            Current = Read(_store.Load(), out _) ?? ContentRelease.All();
+            ContentRelease stored = Read(_store.Load(), out _);
+            Current = stored != null && _balances.TryFill(stored) ? stored : ContentRelease.All();
         }
 
         /// <summary>지금 쓰는 콘텐츠.</summary>
@@ -46,11 +51,11 @@ namespace MiniChess.Client.Network
             _http.Send("GET", ServerAddress.HttpUri(lobby, ProtocolInfo.ContentPath), null, null, (status, body) =>
             {
                 if (attempt == _attempt)
-                    Receive(status, body);
+                    Receive(attempt, lobby, status, body);
             });
         }
 
-        private void Receive(int status, string body)
+        private void Receive(int attempt, Uri lobby, int status, string body)
         {
             if (status != 200)
             {
@@ -65,7 +70,23 @@ namespace MiniChess.Client.Network
                 return;
             }
 
+            if (_balances.TryFill(release))
+            {
+                Use(release, body);
+                return;
+            }
+
+            _balances.Fetch(lobby, release, received =>
+            {
+                if (received && attempt == _attempt)
+                    Use(release, body);
+            });
+        }
+
+        private void Use(ContentRelease release, string body)
+        {
             Current = release;
+            _balances.Keep(release.Balance);
             _store.Save(body);
             Received?.Invoke();
         }

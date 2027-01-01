@@ -46,6 +46,9 @@ namespace MiniChess.Client.Network
         /// <summary>명령 결과를 이 시간(초) 안에 받지 못하면 기다리기를 그만두고 입력을 다시 받는다(늦게 온 결과는 무시된다).</summary>
         public const float CommandResultTimeoutSeconds = 10f;
 
+        /// <summary>경기 시작 때 그 경기의 수치를 받지 못했으면 다시 받을 때까지의 간격(초).</summary>
+        public const float BalanceRetrySeconds = 2f;
+
         /// <summary>
         /// 경기 중 끊겼을 때 재접속을 그만두는 시간(초). 서버의 재접속 유예(운영 설정 ReconnectGrace, 60초)보다 넉넉히 잡는다.
         /// 서버가 끊김을 늦게 알아챌 수 있고, 그 전에 경기가 끝났으면 서버가 입장을 거절(EntryDenied)해 일찍 끝난다.

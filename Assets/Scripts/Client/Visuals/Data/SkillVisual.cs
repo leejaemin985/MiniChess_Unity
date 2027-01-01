@@ -10,7 +10,7 @@ namespace MiniChess.Client.Visuals
     {
         [Tooltip("코어 스킬 Id(예: SCYTHE_SHADOW_CLONE).")]
         [SerializeField, CoreId(CoreIdKind.Skill)] private string skillId;
-        [Tooltip("말풍선에 띄울 짧은 설명(한 줄). 비우면 말풍선을 띄우지 않는다. 수치는 {Warrior.Smash.Damage} 처럼 프리셋 경로로 쓰면 코어 값으로 채운다(BalanceText).")]
+        [Tooltip("말풍선에 띄울 짧은 설명(한 줄). 비우면 말풍선을 띄우지 않는다. 수치는 {Warrior.Smash.Damage} 처럼 이름으로 쓰면 그 경기의 값으로 채운다(BalanceText).")]
         [SerializeField, TextArea(1, 3)] private string description;
         [Tooltip("스킬 버튼 위쪽 그림(정사각형 512 권장). 비우면 그림 없이 이름과 비용만.")]
         [SerializeField] private Sprite icon;

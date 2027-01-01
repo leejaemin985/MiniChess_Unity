@@ -28,7 +28,7 @@ namespace MiniChess.Client.Tests.Support
                 var connection = new FakeServerConnection(Now);
                 Connections.Add(connection);
                 return connection;
-            }, Account);
+            }, Account, new BalanceClient(AccountServer, new MemoryContent(), Log));
             Client.Notice += Notices.Add;
             Client.Closed += ClosedNotices.Add;
             Client.MatchStarted += (game, team) => Starts.Add((game, team));
@@ -40,7 +40,8 @@ namespace MiniChess.Client.Tests.Support
         public static OnlineMatchClient CreateUnusedClient()
         {
             var account = new AccountClient(() => false, new TestLog(), () => 0f, new FakeAccountServer(), new MemoryGuestKeys());
-            return new OnlineMatchClient(() => false, new TestLog(), () => 0f, () => new FakeServerConnection(0f), account);
+            return new OnlineMatchClient(() => false, new TestLog(), () => 0f, () => new FakeServerConnection(0f), account,
+                new BalanceClient(new FakeAccountServer(), new MemoryContent(), new TestLog()));
         }
 
         /// <summary>테스트 시계(초). Advance 로 흐르게 한다.</summary>

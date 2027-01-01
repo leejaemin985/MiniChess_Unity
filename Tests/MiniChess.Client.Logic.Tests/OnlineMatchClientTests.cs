@@ -73,6 +73,42 @@ namespace MiniChess.Client.Tests
             }
         }
 
+        // 로비에 있는 사이 수치가 바뀌었다: 받은 뒤에 시작하고, 그사이 온 상태 갱신은 시작한 뒤에 차례로 읽는다.
+        [Fact]
+        public void MatchStarted_WithAnUnknownBalance_WaitsUntilItIsTaken()
+        {
+            var h = new OnlineHarness();
+            h.JoinRoom();
+            h.Last.Receive(new GameAssignedMessage { SessionId = OnlineHarness.SessionId, SessionToken = OnlineHarness.SeatToken });
+            h.Tick();
+            Assert.True(GameBalance.Preset.TryChange(new Newtonsoft.Json.Linq.JObject { ["Characters.WARRIOR.MaxHp"] = 77 }, out GameBalance balance, out _));
+            MatchStartedMessage started = h.Started(turnTimeLeftMs: 60000);
+            started.Content = ContentRelease.All();
+            started.Content.BalanceHash = balance.Hash;
+            started.Content = ProtocolJson.DecodeBody<ContentRelease>(ProtocolJson.EncodeBody(started.Content));
+            bool served = false;
+            h.AccountServer.Override = request => request.Path.StartsWith("/content/balance/") ? (served ? 200 : 503, served ? balance.Text : null) : ((int, string)?)null;
+
+            h.Last.Receive(started);
+            StateUpdateMessage update = h.Update();
+            update.TurnTimeLeftMs = null;
+            h.Tick();
+            Assert.Empty(h.Starts);
+
+            served = true;
+            h.Advance(1f);
+            Assert.Empty(h.Starts);
+            h.Advance(4f);
+
+            GameController game = Assert.Single(h.Starts).Game;
+            Assert.Equal(77, game.GetCharacters().Single(character => character.Id == "WARRIOR").MaxHp);
+            Assert.Equal(balance.Hash, h.Client.MatchBalance.Hash);
+            Assert.Equal(55f, h.Client.TurnTimeLeft.Value, 1);
+            h.Last.Receive(update);
+            h.Tick();
+            Assert.Equal(77, Assert.Single(h.Updates).Game.GetCharacters().Single(character => character.Id == "WARRIOR").MaxHp);
+        }
+
         [Fact]
         public void JoinRefusedForTheToken_LogsInAgain_AndRejoinsOnceWithTheNewToken()
         {

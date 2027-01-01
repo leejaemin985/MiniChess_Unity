@@ -32,6 +32,7 @@ namespace MiniChess.Client.Network
         private readonly IClientLog _log;
         private readonly Func<float> _clock;
         private readonly Func<IServerConnection> _createConnection;
+        private readonly BalanceClient _balances;
         private IServerConnection _connection;
         private int _lastRequestId;
 
@@ -51,11 +52,16 @@ namespace MiniChess.Client.Network
         /// <summary>마지막으로 받은 연결 오류 코드. 서버 점검(Maintenance)이면 경기가 끝나도 방으로 돌아가지 않는다.</summary>
         private string _lastErrorCode;
 
-        /// <summary>지금 경기에 켜진 캐릭터와 스펠(경기 시작 때 서버가 알려 준다). null 이면 빌드에 든 전부.</summary>
+        /// <summary>지금 경기에 켜진 캐릭터와 스펠, 수치(경기 시작 때 서버가 알려 준다). null 이면 빌드에 든 전부.</summary>
         private ContentRelease _matchContent;
 
         /// <summary>서버 스냅샷으로 경기를 다시 만들 때 쓰는 경기 설정(서버와 같은 프리셋에서 _matchContent 만). 경기가 시작될 때마다 새로 만든다.</summary>
         private GameConfig _viewConfig;
+
+        /// <summary>이 경기의 수치를 받는 동안 미뤄 둔 경기 시작(없으면 null)과 받은 시각, 다시 받을 시각(받는 중이면 null). 그동안 뒤에 온 메시지는 읽지 않는다.</summary>
+        private MatchStartedMessage _waitingStart;
+        private float _waitingSince;
+        private float? _balanceRetryAt;
 
         /// <summary>서버 결과를 기다리는 내 명령. 없으면 null.</summary>
         private CommandMessage _pendingCommand;
@@ -93,13 +99,15 @@ namespace MiniChess.Client.Network
         /// <param name="clock">지금 시각(초). 앱이 멈춰도 흐르는 시계여야 한다(Unity 는 Time.realtimeSinceStartup). 명령 결과 시간 제한, 재접속 간격, 턴 마감에 쓴다.</param>
         /// <param name="createConnection">새 서버 연결을 만든다(Unity 는 ServerConnection, 테스트는 가짜 연결).</param>
         /// <param name="account">대기방 참가에 쓸 접속 토큰을 주는 계정 로그인.</param>
-        public OnlineMatchClient(Func<bool> logEnabled, IClientLog log, Func<float> clock, Func<IServerConnection> createConnection, AccountClient account)
+        /// <param name="balances">경기의 수치를 찾거나 받는 곳.</param>
+        public OnlineMatchClient(Func<bool> logEnabled, IClientLog log, Func<float> clock, Func<IServerConnection> createConnection, AccountClient account, BalanceClient balances)
         {
             _logEnabled = logEnabled;
             _log = log ?? throw new ArgumentNullException(nameof(log));
             _clock = clock ?? throw new ArgumentNullException(nameof(clock));
             _createConnection = createConnection ?? throw new ArgumentNullException(nameof(createConnection));
             Account = account ?? throw new ArgumentNullException(nameof(account));
+            _balances = balances ?? throw new ArgumentNullException(nameof(balances));
         }
 
         /// <summary>계정 로그인. 대기방에 들어가기 전에 로그인해 두고(MatchSession.ConnectLobby), 참가 메시지에 그 접속 토큰을 싣는다.</summary>
@@ -119,6 +127,9 @@ namespace MiniChess.Client.Network
 
         /// <summary>경기가 배정되어 인게임 연결로 옮겨 갔다(입장 대기, 경기 중, 재접속 중). 방으로 돌아가면 false.</summary>
         public bool IsInGame => _entry != null;
+
+        /// <summary>지금 경기의 수치. 경기가 시작되기 전이거나 서버가 정하지 않았으면 프리셋.</summary>
+        public GameBalance MatchBalance => _matchContent?.Balance ?? GameBalance.Preset;
 
         /// <summary>이 클라이언트의 팀. 아직 경기가 정해지지 않았으면 null.</summary>
         public Team? LocalTeam { get; private set; }
@@ -236,7 +247,8 @@ namespace MiniChess.Client.Network
             }
 
             connection.Tick();
-            while (connection == _connection && connection.TryReceive(out ServerMessage message))
+            RetryBalance();
+            while (connection == _connection && _waitingStart == null && connection.TryReceive(out ServerMessage message))
                 Receive(message);
 
             if (connection != _connection)
@@ -312,9 +324,10 @@ namespace MiniChess.Client.Network
             Changed?.Invoke();
         }
 
-        /// <summary>기다리던 명령과 그 뒤에 보내려던 기권을 버린다(연결이 끊기거나 경기가 바뀜).</summary>
+        /// <summary>기다리던 명령과 그 뒤에 보내려던 기권, 미뤄 둔 경기 시작을 버린다(연결이 끊기거나 경기가 바뀜. 다시 들어가면 경기 시작이 다시 온다).</summary>
         private void ClearPending()
         {
+            _waitingStart = null;
             _pendingCommand = null;
             _queuedSurrender = null;
         }

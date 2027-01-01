@@ -2,6 +2,7 @@ using MiniChess.Bot;
 using MiniChess.Client.Channels;
 using MiniChess.Client.Players;
 using MiniChess.Core.Common;
+using MiniChess.Protocol;
 using UnityEngine;
 
 namespace MiniChess.Client.Bootstrap
@@ -76,7 +77,7 @@ namespace MiniChess.Client.Bootstrap
         {
             return new LocalMatchSettings
             {
-                Content = _release.Current,
+                Content = LocalContent(),
                 QuickStart = quickStart,
                 Player1Lineup = player1Lineup,
                 Player2Lineup = player2Lineup,
@@ -86,6 +87,16 @@ namespace MiniChess.Client.Bootstrap
                 TestUnlimitedActions = testUnlimitedActions,
                 TestUnlimitedZones = testUnlimitedZones,
             };
+        }
+
+        /// <summary>로컬 경기의 콘텐츠: 서버에서 받은 것. 에디터에서는 수치만 프리셋을 써서, 프리셋을 고치면 서버와 상관없이 바로 시험할 수 있다.</summary>
+        private ContentRelease LocalContent()
+        {
+            ContentRelease current = _release.Current;
+            if (!Application.isEditor)
+                return current;
+
+            return new ContentRelease { Number = current.Number, Characters = current.Characters, Spells = current.Spells, Balance = GameBalance.Preset };
         }
     }
 }
