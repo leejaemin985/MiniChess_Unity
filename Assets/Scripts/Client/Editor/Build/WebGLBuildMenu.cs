@@ -1,5 +1,6 @@
 using System.Linq;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
 
@@ -11,7 +12,7 @@ namespace MiniChess.Client.Editor
     ///   - 이 설정은 빌드하는 동안만 바꾸고 끝나면 되돌린다(ProjectSettings.asset 을 바꾼 채로 두지 않는다).
     ///   - 씬은 빌드 설정(EditorBuildSettings)에 켜진 것을 그대로 쓴다.
     ///   - 매번 빌드 캐시를 비우고 만든다(느리지만 빠진 데이터 없이 배포한다).
-    /// 빌드하면 에디터의 대상 플랫폼이 WebGL 로 바뀐다(되돌리려면 Build Settings 에서 다시 바꾼다).
+    /// 빌드하기 전에 에디터의 대상 플랫폼을 WebGL 로 바꾼다(되돌리려면 Build Settings 에서 다시 바꾼다).
     /// </summary>
     public static class WebGLBuildMenu
     {
@@ -26,6 +27,10 @@ namespace MiniChess.Client.Editor
 
         public static BuildReport Build()
         {
+            // 따로 받는 자원은 지금 플랫폼용으로 만들어지므로 먼저 바꾼다(ContentBuildProcessor).
+            if (!EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.WebGL, BuildTarget.WebGL))
+                throw new BuildFailedException("플랫폼을 WebGL 로 바꾸지 못함(WebGL 모듈이 설치됐는지 확인)");
+
             WebGLCompressionFormat compression = PlayerSettings.WebGL.compressionFormat;
             bool fallback = PlayerSettings.WebGL.decompressionFallback;
             try
