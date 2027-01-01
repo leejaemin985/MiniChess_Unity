@@ -62,10 +62,10 @@ namespace MiniChess.Client.Tests
         /// <summary>LobbyContent, BattleContent 의 자원 속성(자동 속성). 타입 이름을 잡는다.</summary>
         private static readonly Regex ContentProperty = new Regex(@"^        public (\w+) \w+ \{ get; \}", RegexOptions.Multiline);
 
-        /// <summary>경기 때 따로 받는 자원이 있는 폴더.</summary>
+        /// <summary>로비나 경기 때 따로 받는 자원이 있는 폴더.</summary>
         private static readonly string[] Downloaded =
         {
-            "/Art/Battle/", "/Art/CharacterVisuals/Battle/", "/Art/Effects/", "/Art/Maps/", "/Prefabs/P_",
+            "/Art/Battle/", "/Art/CharacterVisuals/", "/Illustration/", "/Art/Effects/", "/Art/Maps/", "/Prefabs/P_",
         };
 
         private static readonly string[] YamlAssets = { ".asset", ".prefab", ".unity", ".mat", ".controller", ".overrideController", ".anim" };
@@ -149,8 +149,9 @@ namespace MiniChess.Client.Tests
                 .Where(file => file.Path == "Bootstrap/LobbyContent.cs" || file.Path == "Bootstrap/BattleContent.cs")
                 .SelectMany(file => ContentProperty.Matches(file.Text).Select(match => match.Groups[1].Value))
                 .Where(type => type != "GameObject"));
-            Assert.Contains("CharacterVisualCatalog", contentTypes);
+            Assert.Contains("StatusVisualCatalog", contentTypes);
             Assert.Contains("SharedShield", contentTypes);
+            contentTypes.Add("CharacterCommonVisual");
 
             var problems = new List<string>();
             foreach (SourceFile file in files)

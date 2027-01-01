@@ -217,7 +217,7 @@ namespace MiniChess.Client.Bootstrap
             selection.Initialize(this, screen.BoardInput, screen.BoardView, screen.UnitsView);
             placement.Initialize(this, screen.BoardInput, screen.BoardView, placementPreview);
             placementPreview.Initialize(
-                placement.Model, () => State, () => Coordinates, id => _content.Lobby.Characters?.FindFace(id));
+                placement.Model, () => State, () => Coordinates, id => _content.Lobby.Characters.FindFace(id));
             hud.Initialize(this, screen.UnitsView.GetTeamColor);
             botDriver.Initialize(this);
             screen.Initialize(() => Game);
@@ -226,6 +226,7 @@ namespace MiniChess.Client.Bootstrap
 
             // 맵과 전투 자원은 기본 앱에 없고 경기가 정해지면 받는다(GameSession.Content).
             // 경기는 시작 화면의 접속 패널에서 방식을 고르면 시작한다(StartOnline / StartLocal).
+            PrepareLobby();
             StatusChanged?.Invoke();
             RejoinIfAsked();
         }

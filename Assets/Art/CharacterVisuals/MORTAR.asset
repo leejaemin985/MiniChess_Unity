@@ -17,3 +17,23 @@ MonoBehaviour:
   illustration: {fileID: 21300000, guid: 806a45ba4d8097842aa88886622e13ba, type: 3}
   faceCenter: {x: 0.58125, y: 0.5125}
   faceSize: 0.40799856
+  skills:
+  - skillId: MORTAR_BOMBARD
+    description: "\uB2E4\uC74C \uD134, \uC2ED\uC790 \uBC94\uC704\uC5D0 {Mortar.Bombard.Damage}\uC758
+      \uD53C\uD574\uB97C \uC785\uD78C\uB2E4"
+    icon: {fileID: 0}
+    iconFocus: 0.5
+    battleIcon: {fileID: 7398666910300960162, guid: 1d915fdbcff13694eafb522dbef3ea7a, type: 3}
+  - skillId: MORTAR_SHOCK_SHELL
+    description: "{Mortar.ShockShell.Damage}\uC758 \uD53C\uD574\uB97C \uC785\uD788\uACE0
+      {Mortar.ShockShell.PushCells}\uCE78 \uBC00\uC5B4\uB0B8 \uB4A4 \uC774\uB3D9
+      \uC81C\uD55C\uC744 \uAC74\uB2E4"
+    icon: {fileID: 0}
+    iconFocus: 0.5
+    battleIcon: {fileID: -1803335396538835425, guid: d37dca67f77b30d4bb038c991f007b4c, type: 3}
+  - skillId: MORTAR_UNINSTALL
+    description: "\uC124\uCE58\uB97C \uD480\uC5B4 \uB2E4\uC2DC \uC774\uB3D9\uD560
+      \uC218 \uC788\uB2E4"
+    icon: {fileID: 0}
+    iconFocus: 0.5
+    battleIcon: {fileID: -8294038486379059782, guid: 99d73bd4695e1fe43a41fa7dd92f496b, type: 3}

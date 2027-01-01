@@ -17,3 +17,16 @@ MonoBehaviour:
   illustration: {fileID: 21300000, guid: 79206c58778e13040b2a5f4285eda08e, type: 3}
   faceCenter: {x: 0.4875, y: 0.72291666}
   faceSize: 0.28
+  skills:
+  - skillId: SEAMSTRESS_WARP
+    description: "\uC544\uAD70 \uD558\uB098\uB97C \uC6D0\uD558\uB294 \uCE78\uC73C\uB85C
+      \uC774\uB3D9\uC2DC\uD0A8\uB2E4"
+    icon: {fileID: 0}
+    iconFocus: 0.5
+    battleIcon: {fileID: 1235289249606696909, guid: 729cdac566373654ba89fdc275720710, type: 3}
+  - skillId: SEAMSTRESS_OBSTACLE
+    description: "\uB450 \uCE78 \uAE38\uBAA9\uC744 \uCCB4\uB825 {Seamstress.Obstacle.Hp}\uC758
+      \uC2E4 \uADF8\uBB3C\uB85C \uB9C9\uB294\uB2E4"
+    icon: {fileID: 0}
+    iconFocus: 0.5
+    battleIcon: {fileID: -6410037018626060261, guid: a4de66a99240dab4991d4afdbcb1f309, type: 3}

@@ -18,3 +18,16 @@ MonoBehaviour:
   illustration: {fileID: 21300000, guid: 09210216195494a46906ff71360d0970, type: 3}
   faceCenter: {x: 0.3375, y: 0.8333333}
   faceSize: 0.49
+  skills:
+  - skillId: SCULPTOR_SEAL
+    description: "\uC720\uB2DB \uD558\uB098\uC5D0\uAC8C \uBD09\uC778\uC744 \uAC74\uB2E4"
+    icon: {fileID: 0}
+    iconFocus: 0.5
+    battleIcon: {fileID: 1600405315602681372, guid: 5bb1011b654d3c94cb13492476eb0390, type: 3}
+  - skillId: SCULPTOR_CORRECTION
+    description: "{Sculptor.Correction.Damage}\uC758 \uD53C\uD574\uB97C \uC785\uD788\uACE0
+      \uC6D0\uD558\uB294 \uBC29\uD5A5\uC73C\uB85C 1~{Sculptor.Correction.PushCells}\uCE78
+      \uBBFC\uB2E4"
+    icon: {fileID: 0}
+    iconFocus: 0.5
+    battleIcon: {fileID: 8388033925715239985, guid: be5d72d46038a8847a5b7e2cfa5e413e, type: 3}

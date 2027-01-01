@@ -17,3 +17,16 @@ MonoBehaviour:
   illustration: {fileID: 21300000, guid: bbea10b9332089f4fb5a85edb2cb6035, type: 3}
   faceCenter: {x: 0.49375, y: 0.82916665}
   faceSize: 0.31
+  skills:
+  - skillId: GARDENER_HEALING_MEADOW
+    description: "3\xD73 \uBC94\uC704\uC5D0 \uD68C\uBCF5 \uCD08\uC6D0\uC744 \uAE50\uB2E4(\uD134\uB9C8\uB2E4
+      {Gardener.HealingMeadow.Heal} \uD68C\uBCF5)"
+    icon: {fileID: 0}
+    iconFocus: 0.5
+    battleIcon: {fileID: 1562885189148493652, guid: 1176f48322ac00649aa245ca4fb6654e, type: 3}
+  - skillId: GARDENER_SINGLE_SHIELD
+    description: "\uC544\uAD70 \uD558\uB098\uC5D0\uAC8C \uBCF4\uD638\uB9C9\uC744
+      {Gardener.SingleShield.Amount}\uB9CC\uD07C \uC900\uB2E4"
+    icon: {fileID: 0}
+    iconFocus: 0.5
+    battleIcon: {fileID: 6185554345952873184, guid: f20a1bee65671d141888c00b9604f16f, type: 3}

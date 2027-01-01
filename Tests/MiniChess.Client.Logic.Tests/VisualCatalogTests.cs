@@ -16,7 +16,7 @@ namespace MiniChess.Client.Tests
         [Theory]
         [InlineData("Assets/Art/CharacterVisuals/Battle", "skillId", CoreIdKind.Skill)]
         [InlineData("Assets/Art/CharacterVisuals/Battle", "characterId", CoreIdKind.Character)]
-        [InlineData("Assets/Resources/SkillDescriptionCatalog.asset", "skillId", CoreIdKind.Skill)]
+        [InlineData("Assets/Art/CharacterVisuals", "skillId", CoreIdKind.Skill)]
         [InlineData("Assets/Art/Battle/FieldEffectCatalog.asset", "kind", CoreIdKind.CellEffect)]
         [InlineData("Assets/Art/Battle/StatusEffectCatalog.asset", "statusId", CoreIdKind.Status)]
         [InlineData("Assets/Resources/SpellVisualCatalog.asset", "spellId", CoreIdKind.Spell)]
@@ -59,28 +59,32 @@ namespace MiniChess.Client.Tests
             Assert.Equal(names.Length, names.Distinct().Count());
         }
 
-        /// <summary>전투 자원이 없는 캐릭터가 나오면 경기가 자원을 기다리다 멈춘다. 에셋 이름도 Id 와 같아야 한다.</summary>
-        [Fact]
-        public void EveryCharacter_HasBattleAssets()
+        /// <summary>정보나 전투 자원이 없는 캐릭터가 나오면 경기가 자원을 기다리다 멈춘다. 에셋 이름도 Id 와 같아야 한다.</summary>
+        [Theory]
+        [InlineData("Assets/Art/CharacterVisuals")]
+        [InlineData("Assets/Art/CharacterVisuals/Battle")]
+        public void EveryCharacter_HasInfoAndBattleAssets(string folder)
         {
-            List<(string File, string Id)> visuals = ReadIds("Assets/Art/CharacterVisuals/Battle", "characterId");
+            List<(string File, string Id)> visuals = ReadIds(folder, "characterId");
 
             Assert.Equal(CoreIds.Get(CoreIdKind.Character).OrderBy(id => id), visuals.Select(entry => entry.Id).OrderBy(id => id));
             Assert.All(visuals, entry => Assert.Equal(entry.Id + ".asset", entry.File));
         }
 
         /// <summary>
-        /// 스킬 이펙트는 그 스킬을 가진 캐릭터의 에셋에 있어야 한다. 다른 캐릭터에 두면 그 캐릭터가 경기에 없을 때 이펙트가 빠진다.
+        /// 스킬 설명과 이펙트는 그 스킬을 가진 캐릭터의 에셋에 있어야 한다. 다른 캐릭터에 두면 그 캐릭터를 받지 않았을 때 빠진다.
         /// </summary>
-        [Fact]
-        public void SkillEffects_BelongToTheCharacterThatHasTheSkill()
+        [Theory]
+        [InlineData("Assets/Art/CharacterVisuals")]
+        [InlineData("Assets/Art/CharacterVisuals/Battle")]
+        public void SkillData_BelongsToTheCharacterThatHasTheSkill(string folder)
         {
             Dictionary<string, string[]> skills = PrototypeTestPreset.CreateCharacters().ToDictionary(
                 character => character.Id + ".asset",
                 character => character.SkillSlots.Concat(character.ExtraSkillIds).Where(id => id != null).ToArray());
             string[] owned = skills.Values.SelectMany(ids => ids).ToArray();
 
-            foreach ((string file, string id) in ReadIds("Assets/Art/CharacterVisuals/Battle", "skillId").Where(entry => owned.Contains(entry.Id)))
+            foreach ((string file, string id) in ReadIds(folder, "skillId").Where(entry => owned.Contains(entry.Id)))
                 Assert.True(skills[file].Contains(id), $"{file}: {id} 는 이 캐릭터의 스킬이 아니다");
         }
 

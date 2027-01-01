@@ -102,7 +102,7 @@ namespace MiniChess.Client.UI
             _attackButton.name = "BasicAttack";
             _attackButton.transform.SetAsFirstSibling();
             _attackButton.gameObject.SetActive(true);
-            _attackButton.SetIcon(_session.Content.Lobby.Characters?.BasicAttackIcon);
+            _attackButton.SetIcon(_session.Content.Lobby.Characters.BasicAttackIcon);
 
             _attackButton.Button.onClick.AddListener(OnAttackClicked);
             HoverRelay relay = HoverRelay.Attach(_attackButton.gameObject);

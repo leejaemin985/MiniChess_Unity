@@ -25,12 +25,14 @@ namespace MiniChess.Client.Tests
         {
             GameController game = OnlineMatch.Create(seed: 1);
             Assert.Empty(MatchCharacters.Collect(game.State));
+            Assert.Equal(game.GetCharacters().Select(character => character.Id), MatchCharacters.CollectInfo(game.State));
             Assert.False(MatchCharacters.NeedsBodies(game.State));
 
             foreach (Team team in new[] { Team.Player1, Team.Player2 })
                 Assert.True(game.SelectLineup(OnlineMatch.RandomLineup(game, team, new SeededRandomSource(1))).Success);
             string[] picked = game.State.GetPlayer(Team.Player1).Lineup.Concat(game.State.GetPlayer(Team.Player2).Lineup).Distinct().ToArray();
             Assert.Equal(picked.OrderBy(id => id), MatchCharacters.Collect(game.State).OrderBy(id => id));
+            Assert.Equal(MatchCharacters.Collect(game.State), MatchCharacters.CollectInfo(game.State));
             Assert.Equal(GamePhase.Setup, game.State.Phase);
             Assert.False(MatchCharacters.NeedsBodies(game.State));
 

@@ -1,12 +1,13 @@
 using System.Collections;
 using System.Collections.Generic;
+using MiniChess.Client.Common;
 using MiniChess.Core.Controller;
 using MiniChess.Core.Events;
 using MiniChess.Core.State;
 
 namespace MiniChess.Client.Bootstrap
 {
-    // 경기 자원 받기: 경기가 정해지면 맵과 전투 공용 자원을 받은 뒤 경기 화면을 열고, 편성이 공개되면 그 캐릭터들을 뒤에서 받는다.
+    // 자원 받기: 로비에 들어오면 캐릭터 정보를 뒤에서 받고(PrepareLobby), 경기가 정해지면 맵과 전투 공용 자원을 받은 뒤 경기 화면을 열고, 편성이 공개되면 그 캐릭터들을 뒤에서 받는다.
     // 전투가 시작됐는데 캐릭터를 덜 받았으면 그 갱신부터 순서대로 미뤄 두었다가(_pendingUpdates) 다 받은 뒤 이어서 연출한다.
     // 기다리는 동안(IsPreparing)은 로딩 화면(LoadingView)이 덮는다. 서버의 제한 시간은 그동안에도 흐른다.
     public partial class GameSession
@@ -36,6 +37,12 @@ namespace MiniChess.Client.Bootstrap
             PrepareContent();
         }
 
+        /// <summary>로비에 있는 동안 캐릭터 정보를 미리 받는다. 덜 받았거나 실패한 것은 경기에 들어갈 때 PrepareStage 가 이어서 받는다.</summary>
+        private void PrepareLobby()
+        {
+            StartCoroutine(_content.PrepareCharacterInfo(CoreIds.Get(CoreIdKind.Character)));
+        }
+
         /// <summary>지금 경기에 필요한데 아직 없는 자원을 받기 시작한다. 이미 받는 중이면 그것이 이어서 받는다.</summary>
         private void PrepareContent()
         {
@@ -54,10 +61,10 @@ namespace MiniChess.Client.Bootstrap
             // 받는 동안 경기가 바뀌거나 편성이 더 공개될 수 있으므로 한 단계를 마칠 때마다 필요한 것을 다시 본다.
             while (WantedState != null)
             {
-                if (!IsStageReady)
+                if (!IsStageReady(WantedState))
                 {
-                    yield return PrepareStage();
-                    if (!IsStageReady)
+                    yield return PrepareStage(WantedState);
+                    if (WantedState != null && !IsStageReady(WantedState))
                         break;
                 }
                 else
@@ -80,15 +87,18 @@ namespace MiniChess.Client.Bootstrap
                 ShowPending();
             }
 
-            if (WantedState != null && !IsStageReady)
+            if (WantedState != null && !IsStageReady(WantedState))
                 HasContentFailed = true;
             _isLoadingContent = false;
             ShowPending();
             StatusChanged?.Invoke();
         }
 
-        /// <summary>경기 화면을 여는 데 필요한 맵과 전투 공용 자원이 있는지.</summary>
-        private bool IsStageReady => screen.IsMapLoaded && _content.Battle != null;
+        /// <summary>그 상태의 경기 화면을 여는 데 필요한 맵, 전투 공용 자원, 캐릭터 정보가 있는지.</summary>
+        private bool IsStageReady(GameState state)
+        {
+            return screen.IsMapLoaded && _content.Battle != null && _content.MissingCharacterInfo(MatchCharacters.CollectInfo(state)).Count == 0;
+        }
 
         /// <summary>자원을 맞춰야 할 가장 최신 경기 상태. 경기가 없으면 null.</summary>
         private GameState WantedState
@@ -102,18 +112,20 @@ namespace MiniChess.Client.Bootstrap
             }
         }
 
-        private IEnumerator PrepareStage()
+        private IEnumerator PrepareStage(GameState state)
         {
-            // 맵과 공용 자원을 함께 받는다.
+            // 맵, 캐릭터 정보, 공용 자원을 함께 받는다.
             UnityEngine.Coroutine map = StartCoroutine(screen.LoadMap(_content.Loader, mapScene));
+            UnityEngine.Coroutine info = StartCoroutine(_content.PrepareCharacterInfo(_content.MissingCharacterInfo(MatchCharacters.CollectInfo(state))));
             yield return _content.PrepareCommon();
             yield return map;
+            yield return info;
         }
 
         /// <summary>그 상태를 화면에 보일 자원이 다 있는지. 편성과 배치 단계는 캐릭터 모델을 보이지 않으므로 캐릭터를 기다리지 않는다.</summary>
         private bool CanShow(GameState state)
         {
-            return IsStageReady
+            return IsStageReady(state)
                 && (!MatchCharacters.NeedsBodies(state) || _content.MissingCharacters(MatchCharacters.Collect(state)).Count == 0);
         }
 

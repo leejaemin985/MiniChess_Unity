@@ -17,3 +17,16 @@ MonoBehaviour:
   illustration: {fileID: 21300000, guid: f1ad465cc0067ad4b9a46ae85ce3b7a0, type: 3}
   faceCenter: {x: 0.415625, y: 0.79791665}
   faceSize: 0.22
+  skills:
+  - skillId: ARCHER_AIMED_SHOT
+    description: "\uBA3C \uAC70\uB9AC\uC758 \uC801\uC5D0\uAC8C {Archer.AimedShot.Damage}\uC758
+      \uD53C\uD574\uB97C \uC785\uD78C\uB2E4"
+    icon: {fileID: 0}
+    iconFocus: 0.5
+    battleIcon: {fileID: -7032341297433348475, guid: ab6b0d273e25d8f47b6f24f8f7bd59db, type: 3}
+  - skillId: ARCHER_BOLA
+    description: "{Archer.Bola.Damage}\uC758 \uD53C\uD574\uB97C \uC785\uD788\uACE0
+      \uC774\uB3D9 \uC81C\uD55C\uC744 \uAC74\uB2E4"
+    icon: {fileID: 0}
+    iconFocus: 0.5
+    battleIcon: {fileID: 7029301198430811041, guid: 374716b9fb9e2c64a848566187c6b3ee, type: 3}

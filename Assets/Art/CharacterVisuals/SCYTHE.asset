@@ -17,3 +17,26 @@ MonoBehaviour:
   illustration: {fileID: 21300000, guid: d9d303bb7b7aa914695d9fcee78d2074, type: 3}
   faceCenter: {x: 0.45625, y: 0.82708335}
   faceSize: 0.37
+  skills:
+  - skillId: SCYTHE_SLASH
+    description: "\uAC00\uB85C 4\uCE78 \uBC94\uC704\uC758 \uC801\uC5D0\uAC8C {Scythe.Slash.Damage}\uC758
+      \uD53C\uD574\uB97C \uC785\uD78C\uB2E4"
+    icon: {fileID: 0}
+    iconFocus: 0.5
+    battleIcon: {fileID: -8846479828686054253, guid: 2fe61f178f030fb46bc2014866e7d421, type: 3}
+  - skillId: SCYTHE_SHADOW_CLONE
+    description: "\uC778\uC811 \uCE78\uC5D0 \uBD84\uC2E0\uC744 \uC18C\uD658\uD55C\uB2E4"
+    icon: {fileID: 0}
+    iconFocus: 0.5
+    battleIcon: {fileID: -2599368619109330940, guid: e7e878fd20fe33b4598fcb4a016b11c7, type: 3}
+  - skillId: SCYTHE_CLONE_SWAP
+    description: "\uBD84\uC2E0\uACFC \uC790\uB9AC\uB97C \uB9DE\uBC14\uAFBC\uB2E4"
+    icon: {fileID: 0}
+    iconFocus: 0.5
+    battleIcon: {fileID: 3150334014360938848, guid: c6621cfc59b0e5b4dafaaead60d86286, type: 3}
+  - skillId: SCYTHE_CLONE_BLINK
+    description: "\uC0AC\uAC70\uB9AC {Scythe.CloneBlink.Range} \uC548\uC758 \uBE48
+      \uCE78\uC73C\uB85C \uC21C\uAC04\uC774\uB3D9\uD55C\uB2E4"
+    icon: {fileID: 0}
+    iconFocus: 0.5
+    battleIcon: {fileID: 1496562194242480580, guid: 50bcc17bfb8856c478c0a3078d922b4e, type: 3}

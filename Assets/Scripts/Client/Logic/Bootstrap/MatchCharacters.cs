@@ -5,7 +5,7 @@ using MiniChess.Core.State;
 
 namespace MiniChess.Client.Bootstrap
 {
-    /// <summary>경기 화면이 어느 캐릭터의 전투 자원을 언제까지 필요로 하는지 정한다.</summary>
+    /// <summary>경기 화면이 어느 캐릭터의 정보와 전투 자원을 언제까지 필요로 하는지 정한다.</summary>
     public static class MatchCharacters
     {
         /// <summary>
@@ -18,6 +18,12 @@ namespace MiniChess.Client.Bootstrap
                 .Concat(state.GetPlayer(Team.Player1).Lineup)
                 .Concat(state.GetPlayer(Team.Player2).Lineup)
                 .Distinct().ToList();
+        }
+
+        /// <summary>정보(얼굴, 일러스트, 스킬 설명)가 있어야 하는 캐릭터 Id. 편성 중에는 고를 수 있는 캐릭터 전부, 그 뒤에는 경기에 보이는 캐릭터만이다.</summary>
+        public static IReadOnlyCollection<string> CollectInfo(GameState state)
+        {
+            return state.Phase == GamePhase.Lineup ? state.Characters.All.Select(character => character.Id).ToList() : Collect(state);
         }
 
         /// <summary>캐릭터 모델이 보여야 하는 단계인지. 편성과 배치 단계는 얼굴만 보이므로 캐릭터를 받는 동안에도 진행한다.</summary>

@@ -15,6 +15,7 @@ namespace MiniChess.Client.Editor
     /// <summary>
     /// 따로 받는 자원(Addressables)의 묶음을 프로젝트 에셋대로 맞춘다. 빌드할 때 자동으로 돌고(ContentBuildProcessor), 새 캐릭터나 맵을 넣은 뒤 에디터에서 확인하려면 메뉴로 돌린다.
     ///   - Battle: 전투 공용 자원(BattleCommonAssets)
+    ///   - CharacterInfo: 캐릭터마다 한 묶음(CharacterVisual). 로비에서 받으므로 전투 자원과 에셋을 나눠 쓰지 않는다
     ///   - Characters: 캐릭터마다 한 묶음(CharacterBattleVisual)
     ///   - Maps: 맵 씬마다 한 묶음(Assets/Scenes 의 "...Map" 씬)
     ///   - Shared: 위 묶음 둘 이상이 같이 쓰는 에셋. 따로 묶지 않으면 묶음마다 복사되어 들어간다. 의존성을 보고 매번 다시 정한다.
@@ -36,6 +37,8 @@ namespace MiniChess.Client.Editor
             Configure(settings);
 
             var battle = new Dictionary<string, string> { [CommonPath] = ContentAddress.BattleCommon };
+            Dictionary<string, string> infos = FindAssets("t:CharacterVisual", "Assets/Art")
+                .ToDictionary(path => path, path => ContentAddress.CharacterInfo(AssetDatabase.LoadAssetAtPath<CharacterVisual>(path).CharacterId));
             Dictionary<string, string> characters = FindAssets("t:CharacterBattleVisual", "Assets/Art")
                 .ToDictionary(path => path, path => ContentAddress.Character(AssetDatabase.LoadAssetAtPath<CharacterBattleVisual>(path).CharacterId));
             Dictionary<string, string> maps = FindAssets("t:Scene", MapFolder)
@@ -45,12 +48,13 @@ namespace MiniChess.Client.Editor
             if (AssetDatabase.LoadAssetAtPath<BattleCommonAssets>(CommonPath) == null)
                 Debug.LogError($"[ContentGroupsMenu] 전투 공용 자원이 없음: {CommonPath}");
 
-            List<string> roots = battle.Keys.Concat(characters.Keys).Concat(maps.Keys).ToList();
+            List<string> roots = battle.Keys.Concat(infos.Keys).Concat(characters.Keys).Concat(maps.Keys).ToList();
             Dictionary<string, string> shared = FindShared(roots).ToDictionary(path => path, path => path);
 
             const BundledAssetGroupSchema.BundlePackingMode together = BundledAssetGroupSchema.BundlePackingMode.PackTogether;
             const BundledAssetGroupSchema.BundlePackingMode separately = BundledAssetGroupSchema.BundlePackingMode.PackSeparately;
             SetGroup(settings, "Battle", together, battle);
+            SetGroup(settings, "CharacterInfo", separately, infos);
             SetGroup(settings, "Characters", separately, characters);
             SetGroup(settings, "Maps", separately, maps);
             SetGroup(settings, "Shared", together, shared);

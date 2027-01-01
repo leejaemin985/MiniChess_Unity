@@ -8,6 +8,9 @@ namespace MiniChess.Client.Common
         /// <summary>전투 공용 자원(BattleCommonAssets).</summary>
         public const string BattleCommon = "Battle/Common";
 
+        /// <summary>캐릭터의 정보(CharacterVisual). characterId: 코어 캐릭터 Id.</summary>
+        public static string CharacterInfo(string characterId) => $"CharacterInfo/{characterId}";
+
         /// <summary>캐릭터의 전투 자원(CharacterBattleVisual). characterId: 코어 캐릭터 Id.</summary>
         public static string Character(string characterId) => $"Character/{characterId}";
 

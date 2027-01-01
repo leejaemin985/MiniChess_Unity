@@ -308,9 +308,6 @@ namespace MiniChess.Client.UI
         private Sprite FindFace(Unit unit)
         {
             CharacterVisualCatalog visuals = _session.Content.Lobby.Characters;
-            if (visuals == null)
-                return null;
-
             Sprite face = visuals.FindFace(unit.Stats.Base.Id);
             if (face == null && unit.IsSummon && unit.SummonOwner != null)
                 face = visuals.FindFace(unit.SummonOwner.Stats.Base.Id);
