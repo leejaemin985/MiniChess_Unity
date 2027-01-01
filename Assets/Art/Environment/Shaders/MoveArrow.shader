@@ -75,7 +75,7 @@ Shader "MiniChess/MoveArrow"
                 half glow = saturate(1.0 - max(d, 0.0) / reach);
                 glow *= glow * _Glow;
                 // 출발점은 서서히 나타난다
-                half fade = head ? 1.0 : smoothstep(0.0, 0.15, input.uv.y);
+                half fade = head ? 1.0 : smoothstep(0.0, 0.05, input.uv.y);
                 half3 rgb = lerp(_GlowColor.rgb, _Color.rgb, core);
                 return half4(rgb, max(core, glow) * fade);
             }

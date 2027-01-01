@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace MiniChess.Client.Common
 {
-    /// <summary>화면 탭이 캐릭터 몸(발밑부터 몸 꼭대기까지의 가는 세로 원기둥)에 맞았는지 콜라이더 없이 계산한다. 유닛 뷰와 배치 미리보기가 같은 판정을 쓴다.</summary>
+    /// <summary>화면 탭이 캐릭터 몸(발밑부터 몸 꼭대기까지의 가는 세로 원기둥)에 맞았는지 콜라이더 없이 계산한다.</summary>
     public static class BodyPick
     {
         /// <summary>

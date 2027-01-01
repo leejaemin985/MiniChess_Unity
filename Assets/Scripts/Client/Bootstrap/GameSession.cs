@@ -220,8 +220,7 @@ namespace MiniChess.Client.Bootstrap
             selection.Initialize(this, screen.BoardInput, screen.BoardView, screen.UnitsView);
             placement.Initialize(this, screen.BoardInput, screen.BoardView, placementPreview);
             placementPreview.Initialize(
-                placement.Model, () => Coordinates, screen.UnitsView.GetTeamColor, id => Game?.State.Characters.Find(id)?.Name ?? id,
-                () => gameOptions.UnitScale, id => _content.Battle?.Characters?.Find(id)?.BodyPrefab, screen.GetViewYaw);
+                placement.Model, () => Coordinates, id => _content.Lobby.Characters?.FindFace(id));
             hud.Initialize(this, screen.UnitsView.GetTeamColor);
             botDriver.Initialize(this);
             screen.Initialize(() => Game);

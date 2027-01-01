@@ -15,12 +15,18 @@ namespace MiniChess.Client.Interaction
 
         // 월드 단위(칸 하나 = 약 1). 띠와 화살촉의 폭은 번짐까지 포함한 절반 폭이다.
         private const float HalfWidth = 0.1f;
-        private const float HeadHalfSize = 0.24f;
-        private const float StartHeight = 0.35f;
+        private const float HeadHalfSize = 0.18f;
+        private const float StartHeight = 0.13f;
         private const float EndHeight = 0.08f;
 
+        /// <summary>얼굴 토큰의 가장자리까지의 거리. 화살표가 얼굴을 가리지 않게 그만큼 떨어져 시작하고, 맞바꿀 때는 그 앞에서 끝난다.</summary>
+        private const float TokenRadius = PlacementToken.Diameter * 0.5f;
+
+        /// <summary>빈 칸으로 옮길 때 화살촉이 칸 가운데 점 앞에서 멈추는 거리.</summary>
+        private const float DotGap = 0.13f;
+
         /// <summary>옆으로 휘는 정도(두 칸 사이 거리에 대한 비율).</summary>
-        private const float Bend = 0.28f;
+        private const float Bend = 0.2f;
 
         private readonly List<Vector3> _vertices = new List<Vector3>();
         private readonly List<Vector4> _uvs = new List<Vector4>();
@@ -85,9 +91,9 @@ namespace MiniChess.Client.Interaction
         private void AddArrow(Vector3 from, Vector3 to, Vector3 bendSide, Vector3 eye)
         {
             Vector3 flat = to - from;
-            Vector3 start = from + Vector3.up * StartHeight + flat.normalized * 0.3f;
-            Vector3 end = to + Vector3.up * EndHeight;
-            Vector3 bend = (start + end) * 0.5f + Vector3.up * (0.35f + flat.magnitude * 0.12f) + bendSide;
+            Vector3 start = from + Vector3.up * StartHeight + flat.normalized * TokenRadius;
+            Vector3 end = to + Vector3.up * EndHeight - flat.normalized * (_swap ? TokenRadius : DotGap);
+            Vector3 bend = (start + end) * 0.5f + Vector3.up * (0.25f + flat.magnitude * 0.12f) + bendSide;
 
             // 화살촉이 끝에 놓이도록 띠는 그 앞에서 멈춘다.
             float stop = 1f - Mathf.Clamp01(HeadHalfSize * 1.1f / Mathf.Max(0.01f, Vector3.Distance(bend, end) * 2f));

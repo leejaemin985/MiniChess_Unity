@@ -42,7 +42,7 @@ namespace MiniChess.Client.Interaction
             public Position? Unit;
             public bool Dragging;
 
-            /// <summary>누른 점에서 그 칸 중심까지(픽셀). 몸이나 얼굴을 잡고 끌어도 발밑이 놓일 칸으로 판정하게 더한다.</summary>
+            /// <summary>누른 점에서 그 칸 중심까지(픽셀). 몸이나 얼굴 가장자리를 잡고 끌어도 칸 중심이 놓일 칸으로 판정하게 더한다.</summary>
             public Vector2 Grab;
         }
 
@@ -72,7 +72,7 @@ namespace MiniChess.Client.Interaction
         /// <summary>그 칸의 유닛을 끌 수 있는지. 비워 두면 끌기가 없다.</summary>
         public Predicate<Position> CanDragFrom { get; set; }
 
-        /// <summary>유닛 뷰(UnitsView)가 아닌 몸체(배치 미리보기)에 레이가 맞았는지. 맞으면 그 칸, 아니면 null. 비워 두면 보지 않는다.</summary>
+        /// <summary>유닛 뷰(UnitsView)가 아닌 것(배치 중의 얼굴 토큰)에 레이가 맞았는지. 맞으면 그 칸, 아니면 null. 비워 두면 보지 않는다.</summary>
         public Func<Ray, Position?> PickPreview { get; set; }
 
         /// <summary>첫 손가락이 끌 수 있는 유닛을 누르고 있는지(끌기 전 포함). 한 손가락 회전을 막는 데 쓴다.</summary>
