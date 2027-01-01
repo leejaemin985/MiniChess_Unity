@@ -334,7 +334,7 @@ namespace MiniChess.Client.Tests
         [Theory]
         [InlineData(true)]
         [InlineData(false)]
-        public void SurrenderEnd_TellsOnlyTheWinner(bool opponentSurrenders)
+        public void SurrenderEnd_EndsTheMatchWithoutANotice(bool opponentSurrenders)
         {
             var h = new OnlineHarness();
             var random = new SeededRandomSource(1);
@@ -349,7 +349,7 @@ namespace MiniChess.Client.Tests
             h.Tick();
 
             Assert.True(h.Client.IsMatchOver);
-            Assert.Equal(opponentSurrenders, h.Notices.Contains("상대가 기권했습니다"));
+            Assert.DoesNotContain(h.Notices, notice => notice.Contains("기권"));
         }
 
         [Fact]

@@ -130,18 +130,8 @@ namespace MiniChess.Client.Network
             SetTurnDeadline(update.TurnTimeLeftMs);
             _errorSinceLastState = null;
             IsMatchOver = game.State.IsGameOver;
+            // 끝난 이유는 결과 화면이 보인다(ResultText). 무효 처리(Aborted)의 이유(서버 오류, 서버 점검)는 서버가 이어서 오류 코드로 보낸다(ErrorText).
             Updated?.Invoke(game, events);
-
-            // 무효 처리(Aborted)의 이유(서버 오류, 서버 점검)는 서버가 이어서 오류 코드로 보낸다(ErrorText).
-            foreach (GameEndedEvent ended in events.OfType<GameEndedEvent>())
-            {
-                if (ended.Reason == GameEndReason.Disconnect && ended.Winner == LocalTeam)
-                    Notice?.Invoke("상대의 연결이 끊겼습니다");
-                else if (ended.Reason == GameEndReason.Disconnect && ended.Winner == null)
-                    Notice?.Invoke("전투 시작 전에 상대의 연결이 끊겨 승패 없이 끝났습니다");
-                else if (ended.Reason == GameEndReason.Surrender && ended.Winner == LocalTeam)
-                    Notice?.Invoke("상대가 기권했습니다");
-            }
         }
 
         private void SetTurnDeadline(int? turnTimeLeftMs)

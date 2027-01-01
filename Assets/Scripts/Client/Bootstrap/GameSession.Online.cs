@@ -10,7 +10,7 @@ using UnityEngine.SceneManagement;
 
 namespace MiniChess.Client.Bootstrap
 {
-    // 온라인: 로비의 서버 주소와 닉네임으로 로그인해 대기방에 들어가기, 방 목록, 준비, 방으로 돌아가기, 경기 시작과 연결 끊김 알림, 로그인 씬으로 돌아가기.
+    // 온라인: 로비의 서버 주소와 닉네임으로 로그인해 대기방에 들어가기, 방 목록, 준비, 방으로 돌아가기, 로비로 돌아가기, 경기 시작과 연결 끊김 알림, 로그인 씬으로 돌아가기.
     // 로그인 씬에서 아이디/비밀번호로 로그인했으면 그 서버(LoginServerUrl)에만 들어가고, 그 로그인이 끝나면(NeedsLogin) 로그인 씬으로 돌려보낸다.
     // 로그인 씬의 진행 중인 경기 알림에서 확인을 눌렀으면 시작하자마자 그 경기에 다시 들어간다(RejoinIfAsked).
     public partial class GameSession
@@ -130,6 +130,18 @@ namespace MiniChess.Client.Bootstrap
         /// </summary>
         public void ShowRoom()
         {
+            ClearMatchView();
+            StateChanged?.Invoke();
+        }
+
+        /// <summary>
+        /// 끝난 경기의 결과 화면을 닫고 로비(방 목록)로 간다. 온라인이면 다시 이은 대기방에서도 나간다. 경기 방식은 로비에서 다시 고른다.
+        /// </summary>
+        public void ReturnToLobby()
+        {
+            _match.LeaveOnline();
+            online = false;
+            IsModeChosen = false;
             ClearMatchView();
             StateChanged?.Invoke();
         }

@@ -21,7 +21,7 @@
 | `Assets/Scenes/Battle.unity` | 경기 씬. `GameSession` 하나가 나머지를 만든다. 에디터에서 이 씬으로 바로 플레이하면 로그인을 건너뛰고 마지막 닉네임의 게스트 계정으로 들어간다 |
 | `Assets/Scenes/RuinsMap.unity` | 맵 씬(판, 섬, 석조물, 하늘, 조명). `MapLoader` 가 additive 로 불러온다(어느 씬인지는 `Battle` 씬의 `GameSession` 이 정한다). `Scenes/Test/` 는 시험용 |
 | `Assets/Resources/` | 표시 데이터 카탈로그(캐릭터, 스킬 이펙트, 칸 효과, 상태, 스킬 설명, 스펠), `GameOptions`, UI 프리팹, 토큰 프리팹, 한글 폰트. 카탈로그와 전투 프리팹은 `GameContent` 만 불러온다(3장 9번) |
-| `Assets/Art/` | 모델, 애니메이션(`Animations/AC_Unit` 과 캐릭터별 오버라이드), 이펙트(`Effects/{이름}/`), 환경, UI(`UI/Brand` 게임 문양과 워드마크, `UI/Icons`, `UI/Frames` 흰색 9-slice 프레임 그림(늘어날 구간은 Sprite Editor 의 Border, 색은 Image Color, 그림 2픽셀 = UI 1, 더 둥글게 쓰려면 Pixels Per Unit Multiplier 를 낮춘다. `RoundedFrame` 과 함께 붙이지 않는다. 지금은 스펠 선택 창과 스펠 칸이 쓴다), `UI/Popup` 확인 창 장식 그림(창 색과 테두리는 `UI/Frames` 를 쓰고, 흰 그림의 색은 Image Color), `UI/Login` 로그인 화면 프리팹, `UI/Lobby` 로비의 맵 그림(시안에서 자른 임시)과 그라데이션, `UI/Reference` 디자인 시안). 로비 프리팹은 HUD 가 불러오므로 `Resources/UI` 에 있다 |
+| `Assets/Art/` | 모델, 애니메이션(`Animations/AC_Unit` 과 캐릭터별 오버라이드), 이펙트(`Effects/{이름}/`), 환경, UI(`UI/Brand` 게임 문양과 워드마크, `UI/Icons`, `UI/Frames` 흰색 9-slice 프레임 그림(늘어날 구간은 Sprite Editor 의 Border, 색은 Image Color, 그림 2픽셀 = UI 1, 더 둥글게 쓰려면 Pixels Per Unit Multiplier 를 낮춘다. `RoundedFrame` 과 함께 붙이지 않는다. 지금은 스펠 선택 창과 스펠 칸이 쓴다), `UI/Popup` 확인 창 장식 그림(창 색과 테두리는 `UI/Frames` 를 쓰고, 흰 그림의 색은 Image Color), `UI/Result` 결과 화면의 글자 그림과 버튼 빛, `UI/Login` 로그인 화면 프리팹, `UI/Lobby` 로비의 맵 그림(시안에서 자른 임시)과 그라데이션, `UI/Reference` 디자인 시안). 로비 프리팹은 HUD 가 불러오므로 `Resources/UI` 에 있다 |
 
 확인:
 - 컴파일: 저장소 루트에서 `dotnet build MiniChess.Client.csproj`(Unity 를 열지 않아도 된다). 이 csproj 는 Unity 가 만든 것이라 소스 목록이 고정돼 있다. .cs 파일을 추가, 삭제, 이름 변경했으면 Unity Editor 에서 새로고침하고 콘솔 에러를 확인한다(unity-mcp, 연결은 `.claude/unity-mcp-setup.md`).
@@ -68,13 +68,13 @@
 | `Logic/Network/`, `Network/` | 네트워크 설정(기본 서버 주소, 시간 값), 서버 연결, 대기방, 재접속, 상태 차이 적용, 서버 주소와 닉네임 검사, 계정 로그인(아이디/비밀번호 가입과 로그인, 다른 씬으로 넘기기, 게스트 계정 만들기, 게스트 키로 로그인, 닉네임 맞추기, 접속 토큰)과 아이디/비밀번호 입력 검사(`LoginInput`)는 Logic. Unity 쪽은 HTTP 요청(UnityWebRequest), 게스트 키 저장(PlayerPrefs, 서버마다), 방 목록 | `NetworkSettings`, `OnlineMatchClient`, `AccountClient`, `IServerConnection`, `ServerConnection`, `ServerAddress`, `UnityHttpTransport`, `RoomListClient` |
 | `Interaction/`, `Logic/Interaction/` | 입력: 칸 선택, 후보 고르기와 확정, 배치와 배치 미리보기, 카메라 조작. 전투 선택과 배치(편성, 스펠, 확정 전 배치)의 판단과 칠할 칸은 Logic(`BattleSelection`, `PlacementDraft`, 경기 쪽은 `ISelectionHost`, `IPlacementHost`), Unity 쪽은 입력 연결과 그리기(`SelectionController`, `PlacementController`) | `BattleSelection`, `PlacementDraft`, `SelectionController`, `PlacementController`, `BoardInput`, `BoardCameraInput` |
 | `Players/` | 봇 팀 조작 | `BotDriver` |
-| `UI/`, `Logic/UI/` | `Hud/`(전투 중 HUD, 유닛 정보 패널, 상단 바, 전투 메뉴와 기권 확인 창), `Setup/`(캐릭터 선택과 스펠 선택 창, 편성 남은 시간, 대진 화면, 배치 패널), `Lobby/`(로그인 화면과 진행 중인 경기 알림, 로비: 방 목록·대기방·개발용 설정, 로컬 설정), `Widgets/`(UI 부품, 팔레트). 화면 문구(실패, 팀 이름, 로비, 점령), 방 목록 거르기, 대진 화면을 보일 때(`VersusReveal`)는 Logic | `HudView`, `UnitInfoPanel`, `LobbyScreenView`, `LoginScreenView`, `FailReasonText`, `LobbyText` |
+| `UI/`, `Logic/UI/` | `Hud/`(전투 중 HUD, 유닛 정보 패널, 상단 바, 전투 메뉴와 기권 확인 창, 결과 화면), `Setup/`(캐릭터 선택과 스펠 선택 창, 편성 남은 시간, 대진 화면, 배치 패널), `Lobby/`(로그인 화면과 진행 중인 경기 알림, 로비: 방 목록·대기방·개발용 설정, 로컬 설정), `Widgets/`(UI 부품, 팔레트). 화면 문구(실패, 팀 이름, 로비, 점령, 결과), 방 목록 거르기, 대진 화면을 보일 때(`VersusReveal`)는 Logic | `HudView`, `UnitInfoPanel`, `LobbyScreenView`, `LoginScreenView`, `FailReasonText`, `LobbyText` |
 | `Presentation/`, `Logic/Presentation/` | 이벤트 연출과 타격 시점 반영, 한 번 재생하는 연출(스킬·상태 이펙트, 기본 공격 이펙트, 피해 숫자). 이벤트 해석(스킬 사용별 묶기, 유닛별 이동 경로, 덫과 호위 이벤트 찾기)은 Logic | `BattlePresenter`, `SkillEffectsView`, `StatusEffectsView`, `AttackEffectsView`, `DamageNumbersView`, `SkillCastGroup`, `MovePath` |
 | `Board/`, `Logic/Board/` | 맵 씬 불러오기, 칸 표시와 하이라이트(종류 `CellHighlight` 는 Logic), 경기 상태를 따라 그리는 칸 효과 이펙트, 토큰 | `MapLoader`, `MapSceneSettings`, `BoardView`, `FieldEffectsView`, `TokensView` |
 | `Units/`, `Logic/Units/` | 유닛 표시와 이동 연출(방식 `UnitMoveStyle` 은 Logic). 유닛 하나는 `UnitView` 가 바깥 창구이고 같은 오브젝트의 세 부분을 묶는다: 몸체(`UnitBody`: 모델, 동작, 재질 연출), 붙는 표시(`UnitOverhead`: 팀 고리, 얼굴 배지, HP 바, 상태 배지, 실드 막, 행동 아이콘), 움직임(`UnitMotion`: 칸 이동, 대시, 관문, 몸 돌리기) | `UnitsView`, `UnitView`, `UnitBody`, `UnitOverhead`, `UnitMotion` |
 | `Visuals/` | `Data/`(캐릭터, 상태, 스킬 설명, 스펠의 표시 데이터와 카탈로그), `Animation/`(동작 종류, 클립 이벤트), `Rig/`(무기, 손, 무기 궤적, 설치 자세, 머리카락·옷자락 흔들림 뼈), `Characters/{캐릭터}/`(캐릭터 전용 부품), `Props/`(맵 소품 동작) | `CharacterVisualCatalog`, `CharacterVisual`, `StatusVisualCatalog`, `SkillDescriptionCatalog`, `SpellVisualCatalog` |
 | `Visuals/Effects/` | `Pooling/`(이펙트 기반과 풀, 시전자), `Catalogs/`(스킬과 칸 효과의 이펙트 카탈로그), `Kinds/`(공용 종류: 타격, 시전, 장판, 투사체, 선, 밀기, 워프 등), `Characters/{캐릭터}/`(캐릭터 전용 이펙트) | `EffectBase`, `EffectPool`, `EffectPoolSystem`, `EffectCaster`, `SkillEffectCatalog`, `FieldEffectCatalog` |
-| `Common/`, `Logic/Common/` | 좌표 변환, 카메라 리그, 표시 옵션, 한글 폰트, 성능 기록, 로그(Logic 의 `IClientLog` 와 Unity 구현 `UnityClientLog`), 코어 Id 목록(Logic 의 `CoreIds`), 화면 쪽과 앱 쪽이 같이 쓰는 그리기 도구(`UiFactory`, `RoundedSprite`, `UnitHpBar`, `TeamRing`), 공용 수식(`Ease`, `Spline`, `RendererColor`) | `BoardCoordinates`, `BoardCameraRig`, `GameOptions`, `FrameLogger`, `IClientLog`, `CoreIds` |
+| `Common/`, `Logic/Common/` | 좌표 변환, 카메라 리그, 표시 옵션, 한글 폰트, 성능 기록, 로그(Logic 의 `IClientLog` 와 Unity 구현 `UnityClientLog`), 코어 Id 목록(Logic 의 `CoreIds`), 화면 쪽과 앱 쪽이 같이 쓰는 그리기 도구(`UiFactory`, `RoundedSprite`, `BlurredScene`, `UnitHpBar`, `TeamRing`), 공용 수식(`Ease`, `Spline`, `RendererColor`) | `BoardCoordinates`, `BoardCameraRig`, `GameOptions`, `FrameLogger`, `IClientLog`, `CoreIds` |
 | `Editor/` | 메뉴 도구(`MiniChess/...`): `Characters/`(표시 데이터, 몸체 프리팹), `ModelImport/`(모델 가져오기 후처리), `Data/`(Id 드롭다운, 상태 표시 데이터), `Board/`(토큰 메시), `Build/`(WebGL), `Environment/`(맵 메시와 텍스처) | `CharacterVisualMenu`, `CharacterBodyPrefabMenu`, `StatusVisualMenu`, `WebGLBuildMenu` |
 
 ## 4. 처리 흐름
@@ -118,7 +118,7 @@
 - 한 계정은 한 곳에서만 로그인한다. 같은 계정이 다른 곳에서 로그인하면 서버가 `LoggedInElsewhere` 를 보낸다(참가 거절, 대기방이나 경기에서 내보냄, 닉네임 맞추기 실패). 그때는 다시 로그인하지 않고(그쪽을 밀어내게 된다) 토큰만 버린다(`AccountClient.DiscardToken`). 경기 중이었어도 재접속하거나 방으로 돌아가지 않는다(경기는 새 로그인이 이어받는다). 아이디 계정은 그 안내를 들고 로그인 씬으로 돌아가고, 게스트는 다음에 접속할 때 다시 로그인한다. 두 클라이언트로 시험할 때는 서로 다른 계정을 쓴다.
 - 경기 다시 들어가기(`MatchMode.Rejoin`): 로그인 씬의 진행 중인 경기 알림에서 확인을 누르면 쓴다. 서버가 그 경기의 방 상태와 경기 배정(지금 좌석 토큰)을 이어서 보내므로 보통 경기처럼 인게임 연결로 옮겨 가고, 끝나면 그 방으로 돌아간다. 그사이 경기가 끝났으면 서버가 `RoomNotFound` 로 거절하고, "진행 중이던 경기가 이미 끝났습니다" 안내와 함께 로비(방 목록)가 보인다. 게스트(에디터에서 경기 씬을 바로 실행)는 로그인 씬이 없어 이 알림 없이 끊기기만 한다.
 - 게스트 키는 서버(host:port)마다 따로 간직한다. 다른 서버에 붙어도 원래 서버의 키를 덮어쓰지 않게 하려는 것이다. 같은 PC 의 클라이언트는 PlayerPrefs 를 같이 써서 같은 계정이 된다(그래서 같은 PC 의 두 게스트 클라이언트는 서로를 밀어낸다).
-상태 갱신은 차이로 받아 적용하고, 해시가 다르면 전체 상태를 다시 요청한다. 연결이 끊기면 같은 좌석으로 자동 재접속하고, 경기가 끝나면 같은 대기방으로 돌아간다.
+상태 갱신은 차이로 받아 적용하고, 해시가 다르면 전체 상태를 다시 요청한다. 연결이 끊기면 같은 좌석으로 자동 재접속하고, 경기가 끝나면 같은 대기방으로 돌아간다. 끝난 이유는 토스트가 아니라 결과 화면이 보인다(`ResultText`). 결과 화면의 다시 하기는 그 대기방으로(로컬은 바로 새 경기), 로비로 이동은 방에서도 나가 방 목록으로 간다(`GameSession.ReturnToLobby`).
 오류와 거부는 코드로 오고 문구는 클라이언트가 정한다(`OnlineMatchClient.ErrorText`, `FailReasonText`). 메시지 규칙은 Core README 4장(온라인), 서버 쪽은 `../MiniChess_server` README.
 
 ### 표시 데이터와 이펙트
@@ -164,7 +164,7 @@ Core 의 Protocol 을 먼저 바꾸고(`ProtocolInfo.Version`, Core README 4장)
 ## 6. 디버깅
 - 네트워크 메시지 로그: `GameSession` 인스펙터의 `logNetwork`.
 - 프레임 성능 기록: 에디터는 메뉴 `MiniChess/Debug/Frame Logger` 로 켠다(개발 빌드는 늘 켜짐). F9 로 일시정지, 플레이를 끝내면 요약과 CSV(`Logs/`)를 남긴다.
-- 로컬 경기 설정(선공, 봇 난이도, 테스트 모드)은 로비 설정(톱니)의 로컬 경기 설정이나 경기 종료 화면의 설정 버튼으로 바꾼다. 다음 로컬 경기부터 쓰이고 저장하지 않는다.
+- 로컬 경기 설정(선공, 봇 난이도, 테스트 모드)은 로비 설정(톱니)의 로컬 경기 설정으로 바꾼다. 다음 로컬 경기부터 쓰이고 저장하지 않는다.
 
 ## 7. 이 문서를 고쳐야 할 때
 - 폴더를 추가, 삭제, 이름 변경했을 때(영역 폴더면 `ClientStructureTests` 의 표도)

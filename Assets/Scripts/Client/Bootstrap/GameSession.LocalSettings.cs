@@ -20,7 +20,7 @@ namespace MiniChess.Client.Bootstrap
 
 
         // 인게임 설정 창(LocalSettingsPanelView)이 Inspector 값을 바꾼다. 저장하지 않으므로 앱을 다시 켜면 Inspector 값으로 돌아간다.
-        // 설정 창은 경기가 없을 때(시작 화면, 경기 종료)만 열리고, 바꾼 값은 다음 로컬 경기 시작(StartLocal/StartNewGame)부터 쓰인다.
+        // 설정 창은 경기가 없을 때(로비)만 열리고, 바꾼 값은 다음 로컬 경기 시작(StartLocal/StartNewGame)부터 쓰인다.
 
         public PlayerControl GetControl(Team team)
         {
