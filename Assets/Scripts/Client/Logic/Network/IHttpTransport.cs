@@ -2,7 +2,7 @@ using System;
 
 namespace MiniChess.Client.Network
 {
-    /// <summary>HTTP 요청을 보내고 답을 받는 곳. 계정 API(AccountClient)가 쓴다. Unity 는 UnityHttpTransport, 테스트는 가짜 서버다.</summary>
+    /// <summary>HTTP 요청을 보내고 답을 받는 곳. 계정 API(AccountClient)와 게시된 콘텐츠(ContentClient)가 쓴다. Unity 는 UnityHttpTransport, 테스트는 가짜 서버다.</summary>
     public interface IHttpTransport
     {
         /// <summary>

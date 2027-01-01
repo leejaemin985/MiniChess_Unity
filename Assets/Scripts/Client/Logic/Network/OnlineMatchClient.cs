@@ -51,7 +51,10 @@ namespace MiniChess.Client.Network
         /// <summary>마지막으로 받은 연결 오류 코드. 서버 점검(Maintenance)이면 경기가 끝나도 방으로 돌아가지 않는다.</summary>
         private string _lastErrorCode;
 
-        /// <summary>서버 스냅샷으로 경기를 다시 만들 때 쓰는 경기 설정(서버와 같은 프리셋).</summary>
+        /// <summary>지금 경기에 켜진 캐릭터와 스펠(경기 시작 때 서버가 알려 준다). null 이면 빌드에 든 전부.</summary>
+        private ContentRelease _matchContent;
+
+        /// <summary>서버 스냅샷으로 경기를 다시 만들 때 쓰는 경기 설정(서버와 같은 프리셋에서 _matchContent 만). 경기가 시작될 때마다 새로 만든다.</summary>
         private GameConfig _viewConfig;
 
         /// <summary>서버 결과를 기다리는 내 명령. 없으면 null.</summary>

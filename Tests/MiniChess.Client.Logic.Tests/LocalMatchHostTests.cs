@@ -87,6 +87,26 @@ namespace MiniChess.Client.Tests
             Assert.Equal(GamePhase.Battle, host.CreateView().State.Phase);
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void DisabledContent_IsNotInTheGameOrTheView(bool quickStart)
+        {
+            ContentRelease content = ContentRelease.All();
+            string character = Core.Presets.PrototypeTestPreset.CreateStartingLineup()[0];
+            string spell = content.Spells[0];
+            content.Characters.Remove(character);
+            content.Spells.Remove(spell);
+
+            LocalMatchHost host = Host(new LocalMatchSettings { Content = content, QuickStart = quickStart, Player2IsBot = true });
+
+            GameController view = host.CreateView();
+            Assert.DoesNotContain(host.Authority.GetCharacters(), entry => entry.Id == character);
+            Assert.DoesNotContain(view.GetCharacters(), entry => entry.Id == character);
+            Assert.DoesNotContain(view.GetSpells(), entry => entry.Id == spell);
+            Assert.DoesNotContain(host.Authority.State.AllUnits(), unit => unit.Stats.Base.Id == character);
+        }
+
         private static LocalMatchHost Host(LocalMatchSettings settings) => LocalMatchHost.Create(settings, new TestLog());
 
         private static SelectLineupMessage RandomLineup(LocalMatchHost host, Team team)

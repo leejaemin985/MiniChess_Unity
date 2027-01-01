@@ -71,11 +71,12 @@ namespace MiniChess.Client.Bootstrap
             return team == Team.Player1 ? player1BotSearch : player2BotSearch;
         }
 
-        /// <summary>로컬 경기 설정: 인스펙터(인게임 설정 창이 바꾼 값 포함)의 Quick Start, 조작, 테스트 모드.</summary>
+        /// <summary>로컬 경기 설정: 인스펙터(인게임 설정 창이 바꾼 값 포함)의 Quick Start, 조작, 테스트 모드와 지금 켜진 콘텐츠.</summary>
         private LocalMatchSettings CreateLocalSettings()
         {
             return new LocalMatchSettings
             {
+                Content = _release.Current,
                 QuickStart = quickStart,
                 Player1Lineup = player1Lineup,
                 Player2Lineup = player2Lineup,

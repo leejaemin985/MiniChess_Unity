@@ -37,10 +37,10 @@ namespace MiniChess.Client.Bootstrap
             PrepareContent();
         }
 
-        /// <summary>로비에 있는 동안 캐릭터 정보를 미리 받는다. 덜 받았거나 실패한 것은 경기에 들어갈 때 PrepareStage 가 이어서 받는다.</summary>
+        /// <summary>로비에 있는 동안 켜진 캐릭터의 정보를 미리 받는다(켜진 것이 바뀌면 다시 불려 없는 것만 더 받는다). 덜 받았거나 실패한 것은 경기에 들어갈 때 PrepareStage 가 이어서 받는다.</summary>
         private void PrepareLobby()
         {
-            StartCoroutine(_content.PrepareCharacterInfo(CoreIds.Get(CoreIdKind.Character)));
+            StartCoroutine(_content.PrepareCharacterInfo(_content.MissingCharacterInfo(_release.Current.Characters)));
         }
 
         /// <summary>지금 경기에 필요한데 아직 없는 자원을 받기 시작한다. 이미 받는 중이면 그것이 이어서 받는다.</summary>

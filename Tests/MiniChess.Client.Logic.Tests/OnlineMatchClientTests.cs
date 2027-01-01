@@ -50,6 +50,30 @@ namespace MiniChess.Client.Tests
         }
 
         [Fact]
+        public void MatchStarted_UsesTheContentOfThatMatch()
+        {
+            var h = new OnlineHarness();
+            h.JoinRoom();
+            h.Last.Receive(new GameAssignedMessage { SessionId = OnlineHarness.SessionId, SessionToken = OnlineHarness.SeatToken });
+            h.Tick();
+            ContentRelease content = ContentRelease.All();
+            content.Characters.Remove("WARRIOR");
+            content.Spells.RemoveAt(0);
+            MatchStartedMessage started = h.Started();
+            started.Content = content;
+
+            h.Last.Receive(started);
+            h.Last.Receive(h.Update());
+            h.Tick();
+
+            foreach (GameController game in new[] { Assert.Single(h.Starts).Game, Assert.Single(h.Updates).Game })
+            {
+                Assert.Equal(content.Characters.OrderBy(id => id), game.GetCharacters().Select(character => character.Id).OrderBy(id => id));
+                Assert.Equal(content.Spells.OrderBy(id => id), game.GetSpells().Select(spell => spell.Id).OrderBy(id => id));
+            }
+        }
+
+        [Fact]
         public void JoinRefusedForTheToken_LogsInAgain_AndRejoinsOnceWithTheNewToken()
         {
             var h = new OnlineHarness();

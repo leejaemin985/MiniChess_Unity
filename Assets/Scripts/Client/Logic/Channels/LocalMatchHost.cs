@@ -15,10 +15,13 @@ namespace MiniChess.Client.Channels
     /// <summary>로컬 경기를 만들 때의 설정(GameSession 인스펙터와 인게임 설정 창의 값).</summary>
     public sealed class LocalMatchSettings
     {
+        /// <summary>켜진 캐릭터와 스펠. null 이면 빌드에 든 전부.</summary>
+        public ContentRelease Content { get; set; }
+
         /// <summary>배치 단계를 건너뛰고 라인업을 자동 배치해 바로 Battle 로 시작하는지.</summary>
         public bool QuickStart { get; set; }
 
-        /// <summary>Quick Start 라인업(코어 캐릭터 Id). 빈 칸은 무시하고, 남는 게 없으면 프리셋 기본 구성.</summary>
+        /// <summary>Quick Start 라인업(코어 캐릭터 Id). 빈 칸은 무시하고, 남는 게 없으면 프리셋 기본 구성. 꺼진 캐릭터는 켜진 다른 캐릭터로 바꾼다.</summary>
         public IReadOnlyList<string> Player1Lineup { get; set; }
         public IReadOnlyList<string> Player2Lineup { get; set; }
 
@@ -44,15 +47,19 @@ namespace MiniChess.Client.Channels
         /// <summary>정보를 숨겨 보여 줄 팀(사람이 한 팀, 상대가 봇일 때 사람 팀). 없으면 null.</summary>
         private readonly Team? _hiddenViewer;
 
+        /// <summary>켜진 캐릭터와 스펠(LocalMatchSettings.Content).</summary>
+        private readonly ContentRelease _content;
+
         /// <summary>시점 경기를 다시 만들 때 쓰는 설정. 실제 경기 규칙(테스트 규칙 포함)을 그대로 쓴다.</summary>
         private GameConfig _viewConfig;
 
         /// <summary>코어 오류(경기 무효 처리)를 남길 곳.</summary>
         private readonly IClientLog _log;
 
-        private LocalMatchHost(GameController authority, Team? hiddenViewer, IClientLog log)
+        private LocalMatchHost(GameController authority, ContentRelease content, Team? hiddenViewer, IClientLog log)
         {
             Authority = authority;
+            _content = content;
             _hiddenViewer = hiddenViewer;
             _log = log ?? throw new ArgumentNullException(nameof(log));
         }
@@ -76,7 +83,7 @@ namespace MiniChess.Client.Channels
         /// <param name="log">코어 오류(경기 무효 처리)를 남길 곳.</param>
         public static LocalMatchHost Create(LocalMatchSettings settings, IClientLog log)
         {
-            return new LocalMatchHost(CreateGame(settings), GetHiddenViewer(settings), log);
+            return new LocalMatchHost(CreateGame(settings), settings.Content, GetHiddenViewer(settings), log);
         }
 
         /// <summary>화면에 보일 시점 경기. 숨길 팀이 있으면 그 팀 시점 스냅샷으로 다시 만들고, 없으면 실제 경기 그대로.</summary>
@@ -88,7 +95,7 @@ namespace MiniChess.Client.Channels
             // 실제 경기와 같은 규칙(테스트 규칙 포함)으로 만들어야 칸 표시/버튼 판정이 실제 경기와 맞는다.
             if (_viewConfig == null)
             {
-                _viewConfig = OnlineMatch.CreateConfig();
+                _viewConfig = OnlineMatch.CreateConfig(_content);
                 _viewConfig.Rules = Authority.State.Rules;
             }
 
@@ -137,26 +144,18 @@ namespace MiniChess.Client.Channels
 
         private static GameController CreateGame(LocalMatchSettings settings)
         {
+            GameConfig config = OnlineMatch.CreateConfig(settings.Content);
+            config.Rules = CreateRules(settings);
             if (!settings.QuickStart)
-            {
-                return GameController.Create(new GameConfig
-                {
-                    Rules = CreateRules(settings),
-                    Map = PrototypeTestPreset.CreateTestMap(),
-                    Characters = PrototypeTestPreset.CreateCharacters(),
-                    Skills = PrototypeTestPreset.CreateSkills(),
-                });
-            }
-
-            string[] defaultLineup = PrototypeTestPreset.CreateStartingLineup();
+                return GameController.Create(config);
 
             return QuickBattleFactory.Create(
-                CreateRules(settings),
-                PrototypeTestPreset.CreateTestMap(),
-                PrototypeTestPreset.CreateCharacters(),
-                ToLineup(settings.Player1Lineup, defaultLineup),
-                ToLineup(settings.Player2Lineup, defaultLineup),
-                PrototypeTestPreset.CreateSkills());
+                config.Rules,
+                config.Map,
+                config.Characters,
+                ToLineup(settings.Player1Lineup, config.Characters),
+                ToLineup(settings.Player2Lineup, config.Characters),
+                config.Skills);
         }
 
         /// <summary>로컬 경기 규칙: 프리셋 규칙에 테스트 모드(사람이 조작하는 팀에만)를 얹는다.</summary>
@@ -177,11 +176,18 @@ namespace MiniChess.Client.Channels
             return rules;
         }
 
-        /// <summary>라인업에서 빈 칸("(없음)")을 뺀 구성. 남는 게 없으면 프리셋 기본 구성.</summary>
-        private static IReadOnlyList<string> ToLineup(IReadOnlyList<string> ids, string[] fallback)
+        /// <summary>
+        /// 라인업에서 빈 칸("(없음)")을 뺀 구성. 남는 게 없으면 프리셋 기본 구성.
+        /// 꺼진 캐릭터는 구성에 없는 켜진 캐릭터로 바꾼다(바꿀 것이 없으면 남겨 두고, 없는 Id 로 코어가 거절한다).
+        /// </summary>
+        private static IReadOnlyList<string> ToLineup(IReadOnlyList<string> ids, IReadOnlyList<CharacterDefinition> enabled)
         {
-            List<string> lineup = ids?.Where(id => !string.IsNullOrEmpty(id)).ToList();
-            return lineup == null || lineup.Count == 0 ? fallback : lineup;
+            List<string> lineup = ids?.Where(id => !string.IsNullOrEmpty(id)).ToList() ?? new List<string>();
+            if (lineup.Count == 0)
+                lineup.AddRange(PrototypeTestPreset.CreateStartingLineup());
+
+            var spares = new Queue<string>(enabled.Where(character => character.GetMissingFields().Count == 0).Select(character => character.Id).Except(lineup));
+            return lineup.Select(id => enabled.Any(character => character.Id == id) || spares.Count == 0 ? id : spares.Dequeue()).ToList();
         }
 
         /// <summary>사람이 한 팀, 상대가 봇이면 사람 팀. 한 화면 교대와 봇끼리는 전부 공개라 null.</summary>

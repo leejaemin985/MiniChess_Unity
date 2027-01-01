@@ -51,6 +51,8 @@ namespace MiniChess.Client.Network
         /// </summary>
         private void OnMatchStarted(MatchStartedMessage started)
         {
+            _matchContent = started.Content;
+            _viewConfig = null;
             GameController game = Restore(started.Snapshot);
             if (game == null)
                 return;
@@ -147,7 +149,7 @@ namespace MiniChess.Client.Network
         {
             try
             {
-                _viewConfig = _viewConfig ?? OnlineMatch.CreateConfig();
+                _viewConfig = _viewConfig ?? OnlineMatch.CreateConfig(_matchContent);
                 return OnlineMatch.Restore(_viewConfig, snapshot);
             }
             catch (Exception e)

@@ -42,6 +42,7 @@ namespace MiniChess.Client.Bootstrap
         /// <summary>
         /// 서버 주소(StartOnline 과 같은 형식, 비어 있으면 기본 서버)의 방 목록을 받아 done 에 넘긴다. 실패하면 이유를 안내하고 null 을 넘긴다.
         /// 앞서 받던 목록은 버린다(그 done 은 불리지 않는다). 고른 방에는 StartOnline 의 방 입장으로 들어간다.
+        /// 그 서버의 게시된 콘텐츠도 함께 새로 받는다(ContentClient. 로비가 보일 때마다 최신이 된다).
         /// </summary>
         public void FetchRoomList(string address, Action<RoomListResponse> done)
         {
@@ -53,6 +54,7 @@ namespace MiniChess.Client.Bootstrap
                 return;
             }
 
+            _release.Refresh(url);
             _roomList.Fetch(url, (list, error) =>
             {
                 if (error != null)
