@@ -83,7 +83,7 @@ namespace MiniChess.Client.Board
             };
         }
 
-        public void Draw(Dictionary<Position, Style> cells, Func<Position, Vector3> top, float cellSize, Quaternion boardRotation, int layer)
+        public void Draw(Dictionary<Position, Style> cells, Func<Position, Vector3> top, float cellSize, float lift, Quaternion boardRotation, int layer)
         {
             if (_material == null || cells.Count == 0)
                 return;
@@ -112,8 +112,8 @@ namespace MiniChess.Client.Board
                 float expand = style.Symbol == Marker.GlowCorners ? GlowExpand : 1f;
                 _block.SetFloat(ExpandId, expand);
 
-                // 기울어진 판석에 묻히지 않도록 살짝 띄운다.
-                Matrix4x4 matrix = Matrix4x4.TRS(center + Vector3.up * 0.025f, boardRotation, new Vector3(scale.x * expand, 1f, scale.z * expand));
+                // 바닥면보다 높은 판석 윗면에 묻히지 않도록 띄운다.
+                Matrix4x4 matrix = Matrix4x4.TRS(center + Vector3.up * lift, boardRotation, new Vector3(scale.x * expand, 1f, scale.z * expand));
                 Graphics.DrawMesh(_floor, matrix, _material, layer, null, 0, _block, false, false);
             }
         }

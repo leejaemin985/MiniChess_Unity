@@ -30,6 +30,8 @@ namespace MiniChess.Client.Board
         [SerializeField, Min(1)] private int poolMultiplier = 2;
         [Tooltip("스킬 정의에서 크기를 알 수 없을 때(설치자 사망 후 복원 등)의 풀 크기.")]
         [SerializeField, Min(1)] private int fallbackPoolSize = 8;
+        [Tooltip("타일 위치(바닥면 중심)에서 이펙트를 띄우는 높이. 타일 윗면이 바닥면보다 높아 이펙트가 묻히지 않게 한다.")]
+        [SerializeField] private float surfaceLift = 0.1f;
 
         /// <summary>칸·층마다 지금 깔린 이펙트와 그 구역 Id.</summary>
         private readonly Dictionary<(Position, CellEffectLayer), (int ZoneId, FieldEffect Effect)> _cellEffects =
@@ -159,7 +161,7 @@ namespace MiniChess.Client.Board
             if (_casters == null || _coordinates == null)
                 return;
 
-            Vector3 cellTop = _coordinates.ToWorld(cell);
+            Vector3 cellTop = _coordinates.ToWorld(cell) + Vector3.up * surfaceLift;
             _casters.ForTeam(ownerTeam).GetPool(prefab, poolMultiplier).Get(cellTop).Place(cellTop);
         }
 
@@ -182,7 +184,7 @@ namespace MiniChess.Client.Board
         {
             // 설치자를 모르는 구역(사망한 설치자의 구역을 복원)은 팀 공용 주체에서 꺼낸다.
             EffectCaster caster = zone.Source != null ? _casters.ForUnit(zone.Source) : _casters.ForTeam(zone.OwnerTeam);
-            Vector3 cellTop = _coordinates.ToWorld(cell);
+            Vector3 cellTop = _coordinates.ToWorld(cell) + Vector3.up * surfaceLift;
             FieldEffect effect = caster.GetPool(prefab, GetPoolSize(zone.SkillId)).Get(cellTop);
             effect.Place(cellTop);
             return effect;

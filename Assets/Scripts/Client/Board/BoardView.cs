@@ -22,6 +22,8 @@ namespace MiniChess.Client.Board
 
         [Tooltip("벽 칸 꼭대기 높이(표식/하이라이트를 올리는 높이).")]
         [SerializeField] private float wallHeight = 0.8f;
+        [Tooltip("칸 위치(바닥면 중심)에서 하이라이트와 덫/포격 표식을 띄우는 높이. 판석 윗면이 바닥면보다 높아 묻히지 않게 한다. 장판 이펙트(FieldEffectsView)의 높이와 맞춘다.")]
+        [SerializeField] private float surfaceLift = 0.1f;
 
         [Header("Colors")]
         [Tooltip("바닥 판석 색에 곱하는 색. 판석마다의 톤 차이는 돌 셰이더가 만든다.")]
@@ -152,7 +154,7 @@ namespace MiniChess.Client.Board
                 Vector3 top = view.Top;
                 // 모델(곰덫 등)로 그리는 덫은 표식 없이 모델만 보인다. 드러난 덫(해체 등 위치만 알리는 것)은 표식으로 보인다.
                 bool trapModel = trap != null && HasFieldVisual != null && HasFieldVisual(trap.Kind);
-                view.SetTrapMarker((trap != null && !trapModel) || revealed, trapColor, top, trapMarkerSize * _coordinates.CellSize);
+                view.SetTrapMarker((trap != null && !trapModel) || revealed, trapColor, top + Vector3.up * surfaceLift, trapMarkerSize * _coordinates.CellSize);
 
                 var obstacle = cell.GetEffect(CellEffectLayer.Obstacle) as Obstacle;
                 bool obstacleModel = HasFieldVisual != null && HasFieldVisual(CellEffectKinds.Obstacle);
@@ -217,8 +219,8 @@ namespace MiniChess.Client.Board
                 CellView view = pair.Value;
                 bool marked = strikeTeams.TryGetValue(pair.Key, out Team team);
                 Color color = team == Team.Player1 ? player1StrikeColor : player2StrikeColor;
-                Vector3 top = view.Top;
-                view.SetStrikeMarker(marked, color, top, strikeMarkerSize * _coordinates.CellSize, strikeReticleMaterial);
+                Vector3 markerTop = view.Top + Vector3.up * surfaceLift;
+                view.SetStrikeMarker(marked, color, markerTop, strikeMarkerSize * _coordinates.CellSize, strikeReticleMaterial);
             }
         }
 
@@ -289,7 +291,7 @@ namespace MiniChess.Client.Board
                 _cellTop = position => _cells[position].Top;
             }
 
-            _highlightRenderer.Draw(_highlights, _cellTop, _coordinates.CellSize, transform.rotation, gameObject.layer);
+            _highlightRenderer.Draw(_highlights, _cellTop, _coordinates.CellSize, surfaceLift, transform.rotation, gameObject.layer);
         }
 
         // 칸 안의 표식과 이어지는 영역의 외곽선을 따로 정한다. 범위 안 기준 칸도 범위 외곽선을 끊지 않는다.
