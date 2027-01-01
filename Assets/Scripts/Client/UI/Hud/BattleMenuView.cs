@@ -88,10 +88,14 @@ namespace MiniChess.Client.UI
         }
 
         /// <summary>메뉴를 연다. 배치와 전투 중이 아니면 열지 않는다.</summary>
-        public void Open()
+        /// <param name="right">창의 오른쪽 끝(화면 오른쪽 기준, 왼쪽이 음수). 메뉴 버튼의 자리가 단계마다 달라 버튼에 맞춘다.</param>
+        public void Open(float right)
         {
-            if (!_open && BattleMenuText.CanStayOpen(_session.State))
-                SetOpen(true);
+            if (_open || !BattleMenuText.CanStayOpen(_session.State))
+                return;
+
+            window.anchoredPosition = new Vector2(right, window.anchoredPosition.y);
+            SetOpen(true);
         }
 
         public void Close()

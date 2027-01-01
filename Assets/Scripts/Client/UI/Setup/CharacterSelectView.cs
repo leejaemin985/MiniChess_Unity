@@ -36,9 +36,9 @@ namespace MiniChess.Client.UI
         private static readonly (CharacterRole? Role, string Label)[] TabRoles =
         {
             (null, "전체"),
-            (CharacterRole.Combat, "전투형"),
-            (CharacterRole.Guardian, "수호형"),
-            (CharacterRole.Control, "유틸형"),
+            (CharacterRole.Combat, RoleText.Name(CharacterRole.Combat)),
+            (CharacterRole.Guardian, RoleText.Name(CharacterRole.Guardian)),
+            (CharacterRole.Control, RoleText.Name(CharacterRole.Control)),
         };
 
         [Serializable]

@@ -1,10 +1,10 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using MiniChess.Client.Bootstrap;
 using MiniChess.Client.Common;
 using MiniChess.Client.Interaction;
 using MiniChess.Client.Visuals;
-using MiniChess.Core.Common;
 using MiniChess.Core.Data;
 using TMPro;
 using UnityEngine;
@@ -13,64 +13,53 @@ using UnityEngine.UI;
 namespace MiniChess.Client.UI
 {
     /// <summary>
-    /// 배치 단계 UI. 아래에서부터 [배치 확정] → [편성한 캐릭터 얼굴 버튼 한 줄] → [안내] 순으로 쌓는다.
-    /// 캐릭터를 고르는 일은 캐릭터 선택 화면(CharacterSelectView)이 맡고, 여기서는 편성한 캐릭터만 골라 칸에 놓는다.
+    /// 배치 단계의 화면 아래 패널(프리팹 Resources/UI/PlacementPanel). 위는 보고 있는 캐릭터(얼굴, 이름, 역할)와 놓은 수, 아래는 편성한 캐릭터의 원형 얼굴 한 줄.
+    /// 모양은 프리팹에서 자유롭게 바꾸고, 아래 참조만 유지하면 된다. 얼굴 버튼은 템플릿(비활성 자식)을 복제해 만든다.
+    /// 캐릭터를 고르는 일은 캐릭터 선택 화면(CharacterSelectView)이 맡고, 여기서는 편성한 캐릭터만 골라 칸에 놓는다. 배치 완료 버튼은 상단 바(TopBarView)에 있다.
     /// 입력은 PlacementDraft 에 넘기고, 배치 중인 팀이 없으면 숨는다.
     /// </summary>
     public class PlacementPanelView : MonoBehaviour
     {
-        private static readonly Color AvailableColor = new Color(0.15f, 0.35f, 0.55f, 0.95f);
-        private static readonly Color SelectedColor = HudPalette.Selected;
-        private static readonly Color PlacedColor = new Color(HudPalette.Confirm.r, HudPalette.Confirm.g, HudPalette.Confirm.b, 0.95f);
-        private static readonly Color DimFaceColor = new Color(0.55f, 0.55f, 0.55f, 1f);
+        public const string ResourcePath = "UI/PlacementPanel";
 
-        private const float ButtonWidth = 190f;
-        private const float ButtonHeight = 220f;
-        private const float ButtonSpacing = 210f;
-        private const float NameHeight = 50f;
-        private const float FaceInset = 6f;
-        // 맨 아래는 배치 확정 버튼 자리.
-        private const float BottomMargin = 140f;
+        [Serializable]
+        private struct RoleIcon
+        {
+            public CharacterRole role;
+            public Sprite icon;
+        }
+
+        [Tooltip("패널 바탕. 이 화면의 팀이 배치 중일 때만 보인다.")]
+        [SerializeField] private GameObject bottom;
+
+        [Header("Character (고른 캐릭터, 고르지 않았으면 마지막으로 본 캐릭터)")]
+        [SerializeField] private Image portrait;
+        [SerializeField] private TMP_Text nameText;
+        [SerializeField] private Image roleImage;
+        [SerializeField] private TMP_Text roleText;
+        [SerializeField] private RoleIcon[] roleIcons = Array.Empty<RoleIcon>();
+        [SerializeField] private TMP_Text countText;
+
+        [Header("Tokens")]
+        [SerializeField] private PlacementTokenView tokenTemplate;
+        [SerializeField] private Transform tokenContainer;
 
         private GameSession _session;
         private PlacementDraft _placement;
+        private readonly List<(string CharacterId, PlacementTokenView View)> _tokens = new List<(string, PlacementTokenView)>();
 
-        /// <summary>캐릭터 얼굴과 짧은 이름(로비 자원). 없으면 null.</summary>
+        /// <summary>위쪽에 보이는 캐릭터. 편성이 바뀌면 첫 캐릭터로 돌아간다.</summary>
+        private string _shownId;
+
+        /// <summary>캐릭터 얼굴(로비 자원). 없으면 null.</summary>
         private CharacterVisualCatalog Characters => _session.Content.Lobby.Characters;
 
-        private RectTransform _root;
-        private TextMeshProUGUI _title;
-        private Button _confirmButton;
-        private readonly List<(string CharacterId, Button Button, Image Background, Image Face, TextMeshProUGUI Label)> _buttons =
-            new List<(string, Button, Image, Image, TextMeshProUGUI)>();
-
-        public static PlacementPanelView Create(Transform canvasRoot, GameSession session, PlacementDraft placement)
-        {
-            RectTransform root = UiFactory.CreateRect(canvasRoot, "PlacementPanel");
-            UiFactory.Stretch(root);
-
-            var view = root.gameObject.AddComponent<PlacementPanelView>();
-            view.Build(root);
-            view.Bind(session, placement);
-            return view;
-        }
-
-        private void Build(RectTransform root)
-        {
-            _root = root;
-
-            _title = UiFactory.CreateText(root, "Title", 34f, TextAlignmentOptions.Bottom);
-            _title.enableWordWrapping = true; // 세로 화면에서 안내 문구가 두 줄로 넘어간다
-            UiFactory.Place(_title.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, BottomMargin + ButtonHeight + 10f), new Vector2(1000f, 130f));
-
-            _confirmButton = UiFactory.CreateButton(root, "Confirm", "배치 확정", SelectedColor, () => _placement.Confirm());
-            UiFactory.Place((RectTransform)_confirmButton.transform, new Vector2(0.5f, 0f), new Vector2(0f, 30f), new Vector2(400f, 90f));
-        }
-
-        private void Bind(GameSession session, PlacementDraft placement)
+        public void Bind(GameSession session)
         {
             _session = session;
-            _placement = placement;
+            _placement = session.Placement;
+            KoreanFont.ApplyToDefaultTexts(gameObject);
+            tokenTemplate.gameObject.SetActive(false);
             _placement.Changed += Refresh;
             Refresh();
         }
@@ -83,78 +72,60 @@ namespace MiniChess.Client.UI
 
         private void Refresh()
         {
-            Team? team = _placement.PlacingTeam;
-            bool visible = team.HasValue;
-            _root.gameObject.SetActive(visible);
+            bool visible = _placement.PlacingTeam.HasValue;
+            bottom.SetActive(visible);
             if (!visible)
                 return;
 
-            EnsureButtons();
-            LayoutCharacterButtons();
+            EnsureTokens();
+            foreach ((string id, PlacementTokenView view) in _tokens)
+                view.SetSelected(_placement.SelectedCharacterId == id);
 
-            _title.text = $"{TeamText.Whose(team.Value, _session.SoleLocalTeam)} 배치  ({_placement.Pending.Count}/{_placement.RequiredCount})\n"
-                + "<size=75%>캐릭터를 고르고 하이라이트된 자기 시작 칸을 클릭하세요. 놓인 칸을 다시 클릭하면 뺍니다.</size>";
-
-            _confirmButton.interactable = _placement.CanConfirm;
+            countText.text = PlacementText.Count(_placement.Pending.Count, _placement.RequiredCount);
+            _shownId = _placement.SelectedCharacterId ?? _shownId;
+            RefreshCharacter(Find(_shownId));
         }
 
-        /// <summary>편성한 캐릭터 버튼을 한 줄로 가운데 정렬한다. 고른 캐릭터는 강조, 놓은 캐릭터는 얼굴을 어둡게 한다.</summary>
-        private void LayoutCharacterButtons()
+        private void RefreshCharacter(CharacterDefinition character)
         {
-            for (int i = 0; i < _buttons.Count; i++)
-            {
-                (string characterId, Button button, Image background, Image face, TextMeshProUGUI _) = _buttons[i];
-                float x = (i - (_buttons.Count - 1) * 0.5f) * ButtonSpacing;
-                UiFactory.Place((RectTransform)button.transform, new Vector2(0.5f, 0f), new Vector2(x, BottomMargin), new Vector2(ButtonWidth, ButtonHeight));
-
-                bool placed = _placement.IsPlaced(characterId);
-                background.color = _placement.SelectedCharacterId == characterId ? SelectedColor : placed ? PlacedColor : AvailableColor;
-                face.color = placed ? DimFaceColor : Color.white;
-            }
+            portrait.sprite = character != null ? FindFace(character.Id) : null;
+            portrait.enabled = portrait.sprite != null;
+            nameText.text = character != null ? character.Name : string.Empty;
+            roleText.text = character != null ? RoleText.Name(character.Role) : string.Empty;
+            roleImage.sprite = character != null ? FindRoleIcon(character.Role) : null;
+            roleImage.enabled = roleImage.sprite != null;
         }
 
-        /// <summary>확정한 편성으로 버튼을 만든다. 편성이 바뀌면 다시 만든다.</summary>
-        private void EnsureButtons()
+        /// <summary>확정한 편성으로 얼굴 버튼을 만든다. 편성이 바뀌면 다시 만든다.</summary>
+        private void EnsureTokens()
         {
             IReadOnlyList<string> lineup = _placement.Lineup;
-            if (_buttons.Select(b => b.CharacterId).SequenceEqual(lineup))
+            if (_tokens.Select(token => token.CharacterId).SequenceEqual(lineup))
                 return;
 
-            foreach (var entry in _buttons)
-                Destroy(entry.Button.gameObject);
-            _buttons.Clear();
+            foreach ((string _, PlacementTokenView view) in _tokens)
+                Destroy(view.gameObject);
+            _tokens.Clear();
+            _shownId = lineup.FirstOrDefault();
 
-            IReadOnlyList<CharacterDefinition> characters = _session.Game.GetCharacters();
-            foreach (string characterId in lineup)
+            foreach (string id in lineup)
             {
-                string id = characterId;
-                Button button = UiFactory.CreateButton(_root, $"Character {id}", CharacterName(characters, id), AvailableColor,
-                    () => _placement.SelectCharacter(id));
-
-                Image face = UiFactory.CreatePanel(button.transform, "Face", Color.white);
-                face.raycastTarget = false;
-                face.preserveAspect = true;
-                face.sprite = Characters != null ? Characters.FindFace(id) : null;
-                face.enabled = face.sprite != null;
-                face.rectTransform.anchorMin = Vector2.zero;
-                face.rectTransform.anchorMax = Vector2.one;
-                face.rectTransform.offsetMin = new Vector2(FaceInset, NameHeight);
-                face.rectTransform.offsetMax = new Vector2(-FaceInset, -FaceInset);
-
-                TextMeshProUGUI label = button.GetComponentInChildren<TextMeshProUGUI>();
-                label.fontSize = 28f;
-                label.transform.SetAsLastSibling();
-                label.rectTransform.anchorMin = Vector2.zero;
-                label.rectTransform.anchorMax = new Vector2(1f, 0f);
-                label.rectTransform.pivot = new Vector2(0.5f, 0f);
-                label.rectTransform.offsetMin = Vector2.zero;
-                label.rectTransform.offsetMax = new Vector2(0f, NameHeight);
-
-                _buttons.Add((id, button, (Image)button.targetGraphic, face, label));
+                string characterId = id;
+                CharacterDefinition character = Find(id);
+                PlacementTokenView view = Instantiate(tokenTemplate, tokenContainer);
+                view.name = $"Token {id}";
+                view.gameObject.SetActive(true);
+                view.Set(FindFace(id), character != null ? FindRoleIcon(character.Role) : null);
+                view.Button.onClick.AddListener(() => _placement.SelectCharacter(characterId));
+                _tokens.Add((id, view));
             }
         }
 
-        private static string CharacterName(IReadOnlyList<CharacterDefinition> characters, string characterId) =>
-            characters.FirstOrDefault(c => c.Id == characterId)?.Name ?? characterId;
+        private CharacterDefinition Find(string characterId) =>
+            _session.Game.GetCharacters().FirstOrDefault(c => c.Id == characterId);
+
+        private Sprite FindFace(string characterId) => Characters != null ? Characters.FindFace(characterId) : null;
+
+        private Sprite FindRoleIcon(CharacterRole role) => roleIcons.FirstOrDefault(entry => entry.role == role).icon;
     }
 }

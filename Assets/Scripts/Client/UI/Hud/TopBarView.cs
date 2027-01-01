@@ -13,6 +13,7 @@ namespace MiniChess.Client.UI
 {
     /// <summary>
     /// 화면 위 정보 바(프리팹 Resources/UI/TopBar): 왼쪽에 라운드와 누구 턴인지, 그 아래 남은 턴 시간 게이지, 오른쪽에 메뉴 버튼과 턴 종료 버튼.
+    /// 배치 단계에는 라운드 대신 게임 이름을, 제목 아래에 할 일 안내를, 턴 종료 대신 배치 완료 버튼을 보인다(ApplyPhaseLayout).
     /// 모양은 프리팹에서 자유롭게 바꾸고, 아래 참조만 유지하면 된다.
     /// 팀 AP 는 여기 두지 않는다(내 팀 AP 는 하단 AP 게이지, 상대 AP 는 전투 정보 창).
     /// 시간 게이지는 제한 시간이 있을 때(온라인)만 보이고, 초 숫자는 마지막 lastSeconds 초에만 보인다.
@@ -49,7 +50,24 @@ namespace MiniChess.Client.UI
         [Tooltip("누를 수 없으면 턴 종료 버튼 전체를 흐리게 한다.")]
         [SerializeField] private CanvasGroup endTurnGroup;
 
+        [Header("Setup (배치 단계)")]
+        [Tooltip("배치 단계에만 보이는 것: 깃발, 게임 이름, 제목, 안내 줄, 배치 완료 버튼.")]
+        [SerializeField] private GameObject[] setupOnly = Array.Empty<GameObject>();
+        [Tooltip("배치 단계에는 숨기는 것: 깃발, 라운드와 그 옆 선, 누구 턴인지, 턴 종료 버튼.")]
+        [SerializeField] private GameObject[] hiddenInSetup = Array.Empty<GameObject>();
+        [SerializeField] private TMP_Text setupTitleText;
+        [SerializeField] private TMP_Text setupGuideText;
+        [SerializeField] private Button placeButton;
+        [Tooltip("아직 완료할 수 없으면 배치 완료 버튼 전체를 흐리게 한다.")]
+        [SerializeField] private CanvasGroup placeGroup;
+        [Tooltip("배치 단계의 메뉴 버튼 자리와 크기. 배치 완료 버튼이 턴 종료 버튼보다 커서 거기에 맞춘다.")]
+        [SerializeField] private Vector2 setupMenuPosition = new Vector2(-307f, -26f);
+        [SerializeField] private Vector2 setupMenuSize = new Vector2(81f, 77f);
+
         private GameSession _session;
+        private RectTransform _menuRect;
+        private Vector2 _menuPosition;
+        private Vector2 _menuSize;
 
         /// <summary>상대 닉네임(온라인, 오른쪽 위). 누르면 태그를 보였다 숨긴다.</summary>
         private TextMeshProUGUI _opponentText;
@@ -68,15 +86,25 @@ namespace MiniChess.Client.UI
         /// <summary>메뉴 버튼을 눌렀다.</summary>
         public event Action MenuClicked;
 
+        /// <summary>메뉴 버튼의 오른쪽 끝(화면 오른쪽 기준, 왼쪽이 음수). 메뉴 창을 그 아래에 맞춰 편다.</summary>
+        public float MenuButtonRight => _menuRect.anchoredPosition.x;
+
         public void Bind(GameSession session)
         {
             _session = session;
+
+            _menuRect = (RectTransform)menuButton.transform;
+            _menuPosition = _menuRect.anchoredPosition;
+            _menuSize = _menuRect.sizeDelta;
+            setupTitleText.text = PlacementText.Title;
 
             KoreanFont.ApplyToDefaultTexts(gameObject);
             menuButton.onClick.AddListener(() => MenuClicked?.Invoke());
             SetMenuOpen(false);
             endTurnButton.onClick.AddListener(() => _session.TryEndTurn());
+            placeButton.onClick.AddListener(() => _session.Placement.Confirm());
             BuildOpponentName();
+            _session.Placement.Changed += RefreshSetup;
             _session.StateChanged += Refresh;
             _session.StatusChanged += Refresh;
             Refresh();
@@ -94,6 +122,7 @@ namespace MiniChess.Client.UI
             if (_session == null)
                 return;
 
+            _session.Placement.Changed -= RefreshSetup;
             _session.StateChanged -= Refresh;
             _session.StatusChanged -= Refresh;
         }
@@ -161,6 +190,7 @@ namespace MiniChess.Client.UI
             bool canEndTurn = state != null && state.Phase == GamePhase.Battle && _session.IsLocallyControlled(state.CurrentTeam) && !_session.IsBusy;
             endTurnButton.interactable = canEndTurn;
             endTurnGroup.alpha = canEndTurn ? 1f : 0.45f;
+            ApplyPhaseLayout(state != null && state.Phase == GamePhase.Setup && !state.IsGameOver);
             if (state == null)
                 return;
 
@@ -180,15 +210,40 @@ namespace MiniChess.Client.UI
 
             if (state.Phase == GamePhase.Setup)
             {
-                // 온라인은 각자 동시에 배치하므로, 내 배치를 마치면 상대를 기다린다.
-                Team? placing = _session.GetPlacingTeam(state);
-                roundText.text = "배치";
-                turnText.text = placing.HasValue ? $"{WhoseName(placing.Value)} 배치" : _session.IsOnline ? "상대 배치 대기" : "배치";
+                RefreshSetup();
                 return;
             }
 
             roundText.text = $"{Round(state)} 라운드";
             turnText.text = $"{WhoseName(state.CurrentTeam)} 턴";
+        }
+
+        /// <summary>배치 단계와 그 밖의 단계에서 보이는 것과 자리를 바꾼다.</summary>
+        private void ApplyPhaseLayout(bool setup)
+        {
+            foreach (GameObject item in setupOnly)
+                item.SetActive(setup);
+            foreach (GameObject item in hiddenInSetup)
+                item.SetActive(!setup);
+
+            _menuRect.anchoredPosition = setup ? setupMenuPosition : _menuPosition;
+            _menuRect.sizeDelta = setup ? setupMenuSize : _menuSize;
+        }
+
+        /// <summary>배치 안내와 배치 완료 버튼. 온라인은 각자 동시에 배치하므로, 내 배치를 마치면 상대를 기다린다.</summary>
+        private void RefreshSetup()
+        {
+            GameState state = _session.State;
+            if (state == null || state.Phase != GamePhase.Setup)
+                return;
+
+            Team? placing = _session.GetPlacingTeam(state);
+            bool isLocal = placing.HasValue && _session.IsLocallyControlled(placing.Value);
+            setupGuideText.text = PlacementText.Guide(placing, isLocal, _session.SoleLocalTeam, _session.Placement.RequiredCount);
+
+            bool canConfirm = _session.Placement.CanConfirm && !_session.IsBusy;
+            placeButton.interactable = canConfirm;
+            placeGroup.alpha = canConfirm ? 1f : 0.45f;
         }
 
         /// <summary>게이지는 매 프레임, 숫자는 1초 줄 때마다 다시 쓴다.</summary>
@@ -237,7 +292,7 @@ namespace MiniChess.Client.UI
         /// <summary>표시할 라운드(코어 TurnSystem.RoundOf). 배치 단계에 경기가 끝났으면(라운드 0) 1 라운드로 보인다.</summary>
         private static int Round(GameState state) => Math.Max(1, TurnSystem.RoundOf(state.TurnNumber));
 
-        /// <summary>"내"/"상대" 또는 "PLAYER n"(뒤에 "턴", "배치" 를 붙인다). 온라인이면 상대는 닉네임으로 부른다.</summary>
+        /// <summary>"내"/"상대" 또는 "PLAYER n"(뒤에 "턴" 을 붙인다). 온라인이면 상대는 닉네임으로 부른다.</summary>
         private string WhoseName(Team team)
         {
             MatchPlayer opponent = OpponentPlayer();
