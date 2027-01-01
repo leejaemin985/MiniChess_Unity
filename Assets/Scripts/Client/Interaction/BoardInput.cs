@@ -13,6 +13,7 @@ namespace MiniChess.Client.Interaction
     /// 유닛 몸통(UnitsView.TryPickUnit)도 함께 검사해, 캐릭터 상반신/얼굴을 누르면 그 뒤 칸이 아니라 그 유닛의 칸으로 본다.
     /// 유닛과 그 뒤 바닥 칸이 함께 걸리면 어느 쪽을 쓸지는 ResolveOverlap(BattleSelection)이 지금 할 수 있는 행동을 보고 정한다.
     /// 누른 뒤 거의 움직이지 않고 뗐을 때만 탭으로 본다(DragThreshold 이상 끌면 카메라 조작이라 BoardCameraInput 이 처리).
+    /// 끌 수 있는 칸(CanDragFrom)에서 누르고 끌면 유닛 끌기다(DragStarted, DragEnded). 카메라는 그동안 돌지 않는다(IsHoldingUnit).
     /// 모바일은 첫 손가락 하나만 탭이 되고, 두 손가락이 닿은 터치는 탭이 아니다.
     /// </summary>
     public class BoardInput : MonoBehaviour
@@ -36,6 +37,13 @@ namespace MiniChess.Client.Interaction
             public bool Active;
             public bool Moved;
             public Vector2 Start;
+
+            /// <summary>끌 수 있는 유닛을 눌렀으면 그 칸.</summary>
+            public Position? Unit;
+            public bool Dragging;
+
+            /// <summary>누른 점에서 그 칸 중심까지(픽셀). 몸이나 얼굴을 잡고 끌어도 발밑이 놓일 칸으로 판정하게 더한다.</summary>
+            public Vector2 Grab;
         }
 
         /// <summary>누른 뒤 이만큼(픽셀) 움직이면 탭이 아니라 드래그(카메라 조작)로 본다. 화면 밀도에 맞춰 약 2mm.</summary>
@@ -53,7 +61,22 @@ namespace MiniChess.Client.Interaction
         /// <summary>마우스(또는 마지막으로 누른 손가락)가 가리키는 칸이 바뀌었다. 보드 밖이나 UI 위면 null.</summary>
         public event Action<Position?> HoverChanged;
 
+        /// <summary>끌 수 있는 유닛을 끌기 시작했다(그 유닛의 칸).</summary>
+        public event Action<Position> DragStarted;
+
+        /// <summary>끌던 유닛을 놓았다(놓은 칸). 보드 밖이거나 끌기가 취소되면(두 번째 손가락, 입력 꺼짐) null.</summary>
+        public event Action<Position?> DragEnded;
+
         public bool InputEnabled { get; set; } = true;
+
+        /// <summary>그 칸의 유닛을 끌 수 있는지. 비워 두면 끌기가 없다.</summary>
+        public Predicate<Position> CanDragFrom { get; set; }
+
+        /// <summary>유닛 뷰(UnitsView)가 아닌 몸체(배치 미리보기)에 레이가 맞았는지. 맞으면 그 칸, 아니면 null. 비워 두면 보지 않는다.</summary>
+        public Func<Ray, Position?> PickPreview { get; set; }
+
+        /// <summary>첫 손가락이 끌 수 있는 유닛을 누르고 있는지(끌기 전 포함). 한 손가락 회전을 막는 데 쓴다.</summary>
+        public bool IsHoldingUnit => _touch.Active && _touch.Unit.HasValue;
 
         /// <summary>
         /// 탭이 유닛 몸통(첫 인자: 그 유닛의 칸)과 그 뒤 바닥 칸(둘째 인자)에 함께 걸렸을 때 쓸 칸을 고른다(게임 규칙을 아는 쪽이 정한다).
@@ -82,7 +105,9 @@ namespace MiniChess.Client.Interaction
         {
             if (!InputEnabled || _camera == null || _coordinates == null)
             {
-                _left = _right = _touch = default;
+                Release(ref _left, null);
+                Release(ref _touch, null);
+                _right = default;
                 return;
             }
 
@@ -96,65 +121,98 @@ namespace MiniChess.Client.Interaction
         {
             Vector2 position = Input.mousePosition;
             bool overUi = IsPointerOverUi(-1);
-            SetHovered(overUi ? null : RaycastCell(position));
+            if (Input.GetMouseButtonDown(0))
+                _left = BeginPress(position, overUi);
+            if (_left.Active)
+                TrackMove(ref _left, position);
 
-            if (TrackMouse(ref _left, 0, overUi))
+            Position? pointed = overUi ? null : _left.Dragging ? RaycastDrop(_left, position) : RaycastCell(position);
+            SetHovered(pointed);
+
+            if (_left.Active && Input.GetMouseButtonUp(0) && Release(ref _left, pointed))
                 Tap(position);
-            if (TrackMouse(ref _right, 1, overUi))
+            if (Input.GetMouseButtonDown(1))
+                _right = new Press { Active = !overUi, Start = position };
+            if (_right.Active)
+                TrackMove(ref _right, position);
+            if (_right.Active && Input.GetMouseButtonUp(1) && Release(ref _right, null))
                 CancelClicked?.Invoke();
         }
 
-        /// <summary>버튼을 UI 밖에서 눌렀다가 거의 움직이지 않고 떼면 true.</summary>
-        private static bool TrackMouse(ref Press press, int button, bool overUi)
+        /// <summary>누르기 시작. 끌 수 있는 유닛을 눌렀으면 함께 기억한다.</summary>
+        private Press BeginPress(Vector2 position, bool overUi)
         {
-            Vector2 position = Input.mousePosition;
-            if (Input.GetMouseButtonDown(button))
-                press = new Press { Active = !overUi, Start = position };
+            var press = new Press { Active = !overUi, Start = position };
+            if (overUi || CanDragFrom == null)
+                return press;
 
-            if (!press.Active)
-                return false;
+            Position? cell = RaycastCell(position);
+            if (cell.HasValue && CanDragFrom(cell.Value))
+            {
+                press.Unit = cell;
+                press.Grab = (Vector2)_camera.WorldToScreenPoint(_coordinates.ToWorld(cell.Value)) - position;
+            }
 
-            if ((position - press.Start).sqrMagnitude > DragThreshold * DragThreshold)
-                press.Moved = true;
+            return press;
+        }
 
-            if (!Input.GetMouseButtonUp(button))
-                return false;
+        /// <summary>DragThreshold 넘게 움직였으면 탭이 아니다. 끌 수 있는 유닛을 눌렀으면 그때 끌기를 시작한다.</summary>
+        private void TrackMove(ref Press press, Vector2 position)
+        {
+            if (press.Moved || (position - press.Start).sqrMagnitude <= DragThreshold * DragThreshold)
+                return;
 
-            bool tap = !press.Moved;
+            press.Moved = true;
+            if (!press.Unit.HasValue)
+                return;
+
+            press.Dragging = true;
+            DragStarted?.Invoke(press.Unit.Value);
+        }
+
+        /// <summary>누르기를 끝낸다. 끌던 중이면 dropped 에 놓은 것으로 알린다. 거의 움직이지 않고 뗐으면(탭) true.</summary>
+        private bool Release(ref Press press, Position? dropped)
+        {
+            Press ended = press;
             press = default;
-            return tap;
+            if (ended.Dragging)
+                DragEnded?.Invoke(dropped);
+            return ended.Active && !ended.Moved;
         }
 
         private void UpdateTouch()
         {
             if (Input.touchCount == 0)
             {
-                _touch = default;
+                Release(ref _touch, null);
                 return;
             }
 
             Touch finger = Input.GetTouch(0);
             if (finger.phase == TouchPhase.Began)
-                _touch = new Press { Active = !IsPointerOverUi(finger.fingerId), Start = finger.position };
+                _touch = BeginPress(finger.position, IsPointerOverUi(finger.fingerId));
 
             if (!_touch.Active)
                 return;
 
-            // 두 손가락(확대/이동)이 닿았거나 끌었으면 탭이 아니다
-            if (Input.touchCount > 1 || (finger.position - _touch.Start).sqrMagnitude > DragThreshold * DragThreshold)
-                _touch.Moved = true;
+            // 두 손가락(확대/이동)이 닿으면 탭도 끌기도 아니다
+            if (Input.touchCount > 1)
+            {
+                Release(ref _touch, null);
+                _touch = new Press { Active = true, Moved = true };
+            }
 
-            SetHovered(RaycastCell(finger.position));
+            TrackMove(ref _touch, finger.position);
+            Position? pointed = _touch.Dragging ? RaycastDrop(_touch, finger.position) : RaycastCell(finger.position);
+            SetHovered(pointed);
 
             if (finger.phase == TouchPhase.Canceled)
             {
-                _touch = default;
+                Release(ref _touch, null);
             }
             else if (finger.phase == TouchPhase.Ended)
             {
-                bool tap = !_touch.Moved;
-                _touch = default;
-                if (tap)
+                if (Release(ref _touch, pointed))
                     Tap(finger.position);
             }
         }
@@ -195,7 +253,7 @@ namespace MiniChess.Client.Interaction
         private Position? RaycastCell(Vector2 screenPosition)
         {
             Ray ray = _camera.ScreenPointToRay(screenPosition);
-            Position? unitCell = _units != null && _units.TryPickUnit(ray, out Position picked) ? picked : (Position?)null;
+            Position? unitCell = _units != null && _units.TryPickUnit(ray, out Position picked) ? picked : PickPreview?.Invoke(ray);
             Position? floorCell = RaycastFloor(ray);
 
             if (unitCell.HasValue && floorCell.HasValue && !unitCell.Value.Equals(floorCell.Value) && ResolveOverlap != null)
@@ -203,6 +261,9 @@ namespace MiniChess.Client.Interaction
 
             return unitCell ?? floorCell;
         }
+
+        /// <summary>끄는 유닛을 지금 놓으면 들어갈 칸(다른 유닛의 몸은 보지 않는다). 보드 밖이면 null.</summary>
+        private Position? RaycastDrop(Press press, Vector2 position) => RaycastFloor(_camera.ScreenPointToRay(position + press.Grab));
 
         /// <summary>레이와 판 평면(칸 윗면 높이)이 만나는 칸. 보드 밖이면 null.</summary>
         private Position? RaycastFloor(Ray ray)

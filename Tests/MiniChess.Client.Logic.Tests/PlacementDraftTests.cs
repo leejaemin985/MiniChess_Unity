@@ -15,7 +15,7 @@ using Xunit;
 namespace MiniChess.Client.Tests
 {
     /// <summary>
-    /// 편성과 배치 단계: 편성 고르기와 확정, 상대 기다리기, 시작 칸 클릭(놓기, 빼기, 옮기기, 안내), 칠할 칸, 확정 뒤 다음 팀으로 넘어가기.
+    /// 편성과 배치 단계: 편성 고르기와 확정, 상대 기다리기, 시작 칸 클릭(놓기, 옮기기, 맞바꾸기, 안내), 끌기, 칠할 칸, 확정 뒤 다음 팀으로 넘어가기.
     /// 경기는 실제 로컬 경기(편성 단계부터)이고, 팀 조작은 _player1, _player2 로 정한다.
     /// </summary>
     public class PlacementDraftTests
@@ -173,54 +173,192 @@ namespace MiniChess.Client.Tests
             Assert.Equal(Team.Player2, draft.PickingTeam);
         }
 
-        [Fact]
-        public void CellClicks_PlaceRemoveAndMove_AndExplainWhatCannotBeDone()
+        /// <summary>배치 단계로 가서 편성의 앞 count 명을 시작 칸 앞에서부터 놓는다.</summary>
+        private (PlacementDraft Draft, List<string> Ids, IReadOnlyList<Position> Cells) StartPlacing(int count)
         {
             PlacementDraft draft = Start();
-            List<CharacterDefinition> picks = ConfirmBothLineups(draft);
-            Team team = draft.PlacingTeam.Value;
-            IReadOnlyList<Position> cells = Game.GetPlacementCells(team);
+            List<string> ids = ConfirmBothLineups(draft).Select(c => c.Id).ToList();
+            IReadOnlyList<Position> cells = Game.GetPlacementCells(draft.PlacingTeam.Value);
+            for (int i = 0; i < count; i++)
+            {
+                draft.SelectCharacter(ids[i]);
+                draft.OnCellClicked(cells[i]);
+            }
 
-            draft.OnCellClicked(Game.GetPlacementCells(TurnSystem.GetOpponent(team))[0]);
+            return (draft, ids, cells);
+        }
+
+        private Position OutsideCell(PlacementDraft draft) => Game.GetPlacementCells(TurnSystem.GetOpponent(draft.PlacingTeam.Value))[0];
+
+        [Fact]
+        public void CellClicks_PlacePickUpAndMove_AndExplainWhatCannotBeDone()
+        {
+            (PlacementDraft draft, List<string> ids, IReadOnlyList<Position> cells) = StartPlacing(0);
+
+            draft.OnCellClicked(OutsideCell(draft));
             draft.OnCellClicked(cells[0]);
             Assert.Equal(new[] { "자기 영역(시작 칸)에만 배치할 수 있습니다", "배치할 캐릭터를 먼저 고르세요" }, _host.Failures);
             Assert.Empty(draft.Pending);
 
-            draft.SelectCharacter(picks[0].Id);
+            draft.SelectCharacter(ids[0]);
             draft.OnCellClicked(cells[0]);
-            Assert.Equal(picks[0].Id, draft.Pending[cells[0]]);
+            Assert.Equal(ids[0], draft.Pending[cells[0]]);
             Assert.Null(draft.SelectedCharacterId);
 
-            // 놓인 캐릭터를 다른 칸에 놓으면 자리를 옮긴다.
-            draft.SelectCharacter(picks[0].Id);
+            // 놓인 칸을 누르면 그 자리에 둔 채 고르고, 다시 누르면 푼다.
+            draft.OnCellClicked(cells[0]);
+            Assert.Equal(ids[0], draft.SelectedCharacterId);
+            Assert.Equal(cells[0], draft.SelectedCell);
+            Assert.Equal(ids[0], draft.Pending[cells[0]]);
+            draft.OnCellClicked(cells[0]);
+            Assert.Null(draft.SelectedCharacterId);
+            Assert.Equal(ids[0], draft.Pending[cells[0]]);
+
+            // 고른 뒤 다른 칸을 누르면 옮긴다.
+            draft.OnCellClicked(cells[0]);
             draft.OnCellClicked(cells[1]);
             Assert.Equal(new[] { cells[1] }, draft.Pending.Keys);
+            Assert.Null(draft.SelectedCharacterId);
 
-            // 놓인 칸을 누르면 빼고 그 캐릭터를 다시 고른 상태가 된다.
             draft.OnCellClicked(cells[1]);
-            Assert.Empty(draft.Pending);
-            Assert.Equal(picks[0].Id, draft.SelectedCharacterId);
-
             draft.OnCancelClicked();
+            Assert.Null(draft.SelectedCharacterId);
+            Assert.Equal(ids[0], draft.Pending[cells[1]]);
+        }
+
+        [Fact]
+        public void ClickingAnotherPlacedCharacter_SwapsPlaces()
+        {
+            (PlacementDraft draft, List<string> ids, IReadOnlyList<Position> cells) = StartPlacing(2);
+
+            draft.OnCellClicked(cells[0]);
+            draft.OnCellClicked(cells[1]);
+
+            Assert.Equal(ids[1], draft.Pending[cells[0]]);
+            Assert.Equal(ids[0], draft.Pending[cells[1]]);
+            Assert.Equal(2, draft.Pending.Count);
+            Assert.Null(draft.SelectedCharacterId);
+        }
+
+        // 아직 놓지 않은 캐릭터로 놓인 캐릭터의 칸을 누르면 자리를 넘겨받고, 밀려난 캐릭터를 이어서 놓을 수 있다.
+        [Fact]
+        public void PlacingANewCharacterOnAnOccupiedCell_PicksUpTheOneThatWasThere()
+        {
+            (PlacementDraft draft, List<string> ids, IReadOnlyList<Position> cells) = StartPlacing(1);
+
+            draft.SelectCharacter(ids[1]);
+            draft.OnCellClicked(cells[0]);
+
+            Assert.Equal(ids[1], draft.Pending[cells[0]]);
+            Assert.False(draft.IsPlaced(ids[0]));
+            Assert.Equal(ids[0], draft.SelectedCharacterId);
+        }
+
+        [Fact]
+        public void Drag_MovesOrSwaps_AndDroppingElsewhereKeepsThePlace()
+        {
+            (PlacementDraft draft, List<string> ids, IReadOnlyList<Position> cells) = StartPlacing(2);
+            Assert.True(draft.CanDrag(cells[0]));
+            Assert.False(draft.CanDrag(cells[2]));
+
+            draft.BeginDrag(cells[0]);
+            Assert.Equal(ids[0], draft.SelectedCharacterId);
+            draft.EndDrag(cells[2]);
+            Assert.Equal(ids[0], draft.Pending[cells[2]]);
+            Assert.False(draft.Pending.ContainsKey(cells[0]));
+            Assert.Null(draft.SelectedCharacterId);
+
+            draft.BeginDrag(cells[2]);
+            draft.EndDrag(cells[1]);
+            Assert.Equal(ids[0], draft.Pending[cells[1]]);
+            Assert.Equal(ids[1], draft.Pending[cells[2]]);
+
+            // 시작 칸 밖, 판 밖(끌기 취소), 제자리에 놓으면 그대로이고 고른 상태로 남는다.
+            foreach (Position? dropped in new Position?[] { OutsideCell(draft), null, cells[1] })
+            {
+                draft.BeginDrag(cells[1]);
+                draft.OnHoverChanged(cells[0]);
+                draft.EndDrag(dropped);
+                Assert.Equal(ids[0], draft.Pending[cells[1]]);
+                Assert.Equal(ids[0], draft.SelectedCharacterId);
+                Assert.Null(draft.TargetCell);
+            }
+
+            Assert.Empty(_host.Failures);
+        }
+
+        // 끄는 동안 제한 시간이 끝나 배치가 확정되면, 뒤늦게 놓아도 다음 팀 배치에 영향이 없다.
+        [Fact]
+        public void Drag_EndingAfterThePlacementIsOver_DoesNothing()
+        {
+            (PlacementDraft draft, List<string> _, IReadOnlyList<Position> cells) = StartPlacing(4);
+            draft.BeginDrag(cells[0]);
+            draft.Confirm();
+            draft.OnStateChanged();
+
+            draft.EndDrag(Game.GetPlacementCells(draft.PlacingTeam.Value)[0]);
+            Assert.Empty(draft.Pending);
             Assert.Null(draft.SelectedCharacterId);
         }
 
         [Fact]
-        public void Highlights_ShowStartCells_AndPlacedCellsAsSelected_OnlyWhilePlacing()
+        public void Target_FollowsThePointerOverStartCells_OnlyWhileACharacterIsSelected()
         {
-            PlacementDraft draft = Start();
-            Assert.Empty(draft.Highlights);
+            (PlacementDraft draft, List<string> ids, IReadOnlyList<Position> cells) = StartPlacing(2);
+            int redraws = 0;
+            draft.HighlightsChanged += () => redraws++;
 
-            List<CharacterDefinition> picks = ConfirmBothLineups(draft);
-            Team team = draft.PlacingTeam.Value;
-            Position first = Game.GetPlacementCells(team)[0];
-            draft.SelectCharacter(picks[0].Id);
-            draft.OnCellClicked(first);
+            draft.OnHoverChanged(cells[3]);
+            Assert.Null(draft.TargetCell);
+            Assert.Equal(0, redraws);
+
+            draft.OnCellClicked(cells[0]);
+            Assert.Null(draft.TargetCell); // 고르기 전에 가리키던 칸은 쓰지 않는다
+            draft.OnHoverChanged(cells[3]);
+            Assert.Equal(cells[3], draft.TargetCell);
+            Assert.False(draft.IsSwapTarget);
+            draft.OnHoverChanged(cells[1]);
+            Assert.True(draft.IsSwapTarget);
+            draft.OnHoverChanged(cells[0]);
+            Assert.Null(draft.TargetCell);
+            draft.OnHoverChanged(OutsideCell(draft));
+            Assert.Null(draft.TargetCell);
+
+            // 아직 놓지 않은 캐릭터는 놓을 칸만 보이고 맞바꾸기가 아니다.
+            draft.SelectCharacter(ids[2]);
+            draft.OnHoverChanged(cells[1]);
+            Assert.Equal(cells[1], draft.TargetCell);
+            Assert.Null(draft.SelectedCell);
+            Assert.False(draft.IsSwapTarget);
+        }
+
+        [Fact]
+        public void ResolveOverlap_PrefersTheBody_ExceptTheSelectedOneCoveringAStartCell()
+        {
+            (PlacementDraft draft, List<string> _, IReadOnlyList<Position> cells) = StartPlacing(2);
+            Assert.Equal(cells[0], draft.ResolveOverlap(cells[0], cells[3]));
+
+            draft.OnCellClicked(cells[0]);
+            Assert.Equal(cells[3], draft.ResolveOverlap(cells[0], cells[3]));
+            Assert.Equal(cells[0], draft.ResolveOverlap(cells[0], OutsideCell(draft)));
+            Assert.Equal(cells[1], draft.ResolveOverlap(cells[1], cells[3]));
+        }
+
+        [Fact]
+        public void Highlights_TellApartEmptyPlacedSelectedAndTargetCells_OnlyWhilePlacing()
+        {
+            Assert.Empty(Start().Highlights);
+
+            (PlacementDraft draft, List<string> _, IReadOnlyList<Position> cells) = StartPlacing(2);
+            draft.OnCellClicked(cells[0]);
+            draft.OnHoverChanged(cells[2]);
 
             List<(Position Cell, CellHighlight Kind)> highlights = draft.Highlights.ToList();
-            Assert.Equal(Game.GetPlacementCells(team), highlights.Select(h => h.Cell));
-            Assert.Equal(CellHighlight.Selected, highlights.Single(h => h.Cell == first).Kind);
-            Assert.All(highlights.Where(h => h.Cell != first), h => Assert.Equal(CellHighlight.Move, h.Kind));
+            Assert.Equal(cells, highlights.Select(h => h.Cell));
+            Assert.Equal(
+                new[] { CellHighlight.Selected, CellHighlight.Placed, CellHighlight.PlaceTarget },
+                highlights.Take(3).Select(h => h.Kind));
+            Assert.All(highlights.Skip(3), h => Assert.Equal(CellHighlight.Move, h.Kind));
         }
 
         [Fact]

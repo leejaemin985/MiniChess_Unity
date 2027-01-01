@@ -41,5 +41,11 @@ namespace MiniChess.Client.Board
 
         /// <summary>팀 스펠로 고른 칸(지정 없는 스펠이면 적용될 아군).</summary>
         SpellChosen,
+
+        /// <summary>배치 단계에서 캐릭터를 놓은 시작 칸.</summary>
+        Placed,
+
+        /// <summary>배치 단계에서 고른 캐릭터를 놓거나 옮길 칸(미리보기).</summary>
+        PlaceTarget,
     }
 }

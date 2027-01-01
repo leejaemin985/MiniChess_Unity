@@ -28,9 +28,6 @@ namespace MiniChess.Client.Board
         [SerializeField] private Color groundColor = Color.white;
         [SerializeField] private Color wallColor = new Color(0.86f, 0.83f, 0.86f);
         [SerializeField] private Color captureColor = new Color(0.95f, 0.78f, 0.25f);
-        [SerializeField] private Color spawnPlayer1Tint = new Color(0.55f, 0.7f, 0.95f);
-        [SerializeField] private Color spawnPlayer2Tint = new Color(0.95f, 0.6f, 0.55f);
-        [SerializeField, Range(0f, 1f)] private float spawnTintStrength = 0.35f;
 
         [Header("Highlight (영역 외곽선과 칸별 표식)")]
         [SerializeField] private Color selectedColor = new Color(0.54f, 0.79f, 1f);
@@ -46,6 +43,9 @@ namespace MiniChess.Client.Board
         [SerializeField] private Color candidateColor = new Color(1f, 0.81f, 0.48f);
         [Tooltip("팀 스펠의 대상 칸. 평타 대상과 같은 모양에 이 색만 쓴다.")]
         [SerializeField] private Color spellColor = new Color(0.69f, 0.36f, 1f);
+
+        [Tooltip("배치 단계에서 고른 캐릭터를 놓거나 옮길 칸.")]
+        [SerializeField] private Color placeTargetColor = new Color(0.62f, 1f, 0.95f);
 
         [Header("Cell Effects")]
         [SerializeField] private Color healFieldColor = new Color(0.35f, 0.9f, 0.45f);
@@ -76,7 +76,6 @@ namespace MiniChess.Client.Board
         private Position? _firstChosenCell;
         private CellHighlightRenderer _highlightRenderer;
         private System.Func<Position, Vector3> _cellTop;
-        private readonly Dictionary<Position, Color> _spawnTints = new Dictionary<Position, Color>();
         private readonly List<(Position Cell, Team Team, float Until)> _revealedTraps = new List<(Position, Team, float)>();
         private readonly List<(IReadOnlyList<Position> Cells, Team Team, float Until)> _revealedStrikes = new List<(IReadOnlyList<Position>, Team, float)>();
         private BoardCoordinates _coordinates;
@@ -90,9 +89,6 @@ namespace MiniChess.Client.Board
         /// 칸 효과 종류를 이펙트로 그리는지. 그리는 장판은 칸 색조를 쓰지 않고, 그리는 덫은 표식 없이 모델만 보인다. null 이면 모두 색조/표식.
         /// </summary>
         public System.Predicate<string> HasFieldVisual { get; set; }
-
-        /// <summary>시작 칸에 팀 색조를 섞을지. 배치 단계에만 켠다(전투 중에는 판석 본래 색). 바꾸면 다음 Build/SyncEffects 부터 반영된다.</summary>
-        public bool ShowSpawnTint { get; set; }
 
         private void Update()
         {
@@ -136,7 +132,7 @@ namespace MiniChess.Client.Board
                 CellView view = pair.Value;
 
                 if (!cell.IsWall)
-                    view.SetTerrainColor(GetTerrainColor(pair.Key, cell));
+                    view.SetTerrainColor(GetGroundColor(cell));
 
                 ICellEffect area = cell.GetEffect(CellEffectLayer.AreaEffect);
                 bool tinted = area != null && (HasFieldVisual == null || !HasFieldVisual(area.Kind));
@@ -319,6 +315,9 @@ namespace MiniChess.Client.Board
                 case CellHighlight.SpellTarget: return new Style(kind, spellColor, occupied ? Marker.Target : Marker.None, 0.68f, 0.14f);
                 case CellHighlight.SpellChosen: return new Style(kind, spellColor, occupied ? Marker.Target : Marker.Destination, 0.94f, 0.3f);
                 case CellHighlight.Landing: return new Style(kind, moveColor, Marker.Footprints, 0.64f, 0.08f);
+                // 시작 칸(Move)과 한 영역으로 이어 그린다.
+                case CellHighlight.Placed: return new Style(CellHighlight.Move, moveColor, Marker.None, 0.64f, 0.08f);
+                case CellHighlight.PlaceTarget: return new Style(CellHighlight.Move, placeTargetColor, Marker.DashedFrame, 0.64f, 0.16f);
                 default: return default;
             }
         }
@@ -333,7 +332,7 @@ namespace MiniChess.Client.Board
 
         /// <summary>
         /// 맵 씬의 칸 오브젝트들을 코어 보드의 칸과 잇는다(칸을 새로 만들지 않는다). 맵 씬은 MapLoader 가 불러와 코어 보드와 검사해 둔 것이다.
-        /// 칸 색(지형/시작 위치/점령 칸)을 칠하고, 이후 SyncEffects/SyncStrikes/Highlight 가 이 칸들에 그린다.
+        /// 칸 색(지형/점령 칸)을 칠하고, 이후 SyncEffects/SyncStrikes/Highlight 가 이 칸들에 그린다.
         /// </summary>
         public void Build(CoreBoard board, BoardCoordinates coordinates, MapSceneSettings map)
         {
@@ -341,17 +340,13 @@ namespace MiniChess.Client.Board
             _coordinates = coordinates;
             _cellTints = new BoardCellTints(board.Width, board.Height);
 
-            _spawnTints.Clear();
-            foreach (Position p in board.GetSpawnPositions(Team.Player1)) _spawnTints[p] = spawnPlayer1Tint;
-            foreach (Position p in board.GetSpawnPositions(Team.Player2)) _spawnTints[p] = spawnPlayer2Tint;
-
             foreach (MapSceneSettings.CellEntry entry in map.Cells)
             {
                 var position = new Position(entry.position.x, entry.position.y);
                 BoardCell cell = board.GetCell(position);
                 _cells[position] = cell.IsWall
                     ? CellView.Attach(entry.cell.gameObject, position, wallHeight, wallColor, _cellTints)
-                    : CellView.Attach(entry.cell.gameObject, position, 0f, GetTerrainColor(position, cell), _cellTints);
+                    : CellView.Attach(entry.cell.gameObject, position, 0f, GetGroundColor(cell), _cellTints);
             }
         }
 
@@ -381,16 +376,7 @@ namespace MiniChess.Client.Board
             _highlightRenderer?.Dispose();
         }
 
-        /// <summary>바닥 칸의 기본 색(바닥 / 점령 칸, 배치 단계에는 시작 위치 색조를 섞음).</summary>
-        private Color GetTerrainColor(Position position, BoardCell cell)
-        {
-            Color color = GetGroundColor(cell);
-            if (ShowSpawnTint && _spawnTints.TryGetValue(position, out Color tint))
-                color = Color.Lerp(color, tint, spawnTintStrength);
-
-            return color;
-        }
-
+        /// <summary>바닥 칸의 기본 색(바닥 / 점령 칸).</summary>
         private Color GetGroundColor(BoardCell cell)
         {
             return cell.IsCaptureTile ? captureColor : groundColor;

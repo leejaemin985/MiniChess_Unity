@@ -23,6 +23,7 @@ namespace MiniChess.Client.Board
             Push = 7,
             Blocked = 8,
             Footprints = 9,
+            DashedFrame = 10,
         }
 
         public readonly struct Style

@@ -88,6 +88,27 @@ namespace MiniChess.Client.Interaction
             }
         }
 
+        /// <summary>레이가 맞는 몸체 중 가장 가까운 것의 칸(판정은 UnitView 와 같은 몸통 원기둥). 없으면 null.</summary>
+        public Position? Pick(Ray ray)
+        {
+            Position? picked = null;
+            BoardCoordinates coordinates = _coordinates();
+            if (_ghosts.Count == 0 || coordinates == null)
+                return null;
+
+            float nearest = float.PositiveInfinity;
+            float scale = _unitScale();
+            foreach (Position cell in _placement.Pending.Keys)
+            {
+                float before = nearest;
+                BodyPick.Cylinder(ray, coordinates.ToWorld(cell), BodyPick.Radius * scale, scale, ref nearest);
+                if (nearest < before)
+                    picked = cell;
+            }
+
+            return picked;
+        }
+
         private GameObject CreateGhost(string label, GhostLook look)
         {
             var root = new GameObject($"Placement {label}");

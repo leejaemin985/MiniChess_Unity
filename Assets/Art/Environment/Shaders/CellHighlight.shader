@@ -49,6 +49,7 @@ Shader "MiniChess/CellHighlight"
             #define MC_PUSH 7
             #define MC_BLOCKED 8
             #define MC_FOOTPRINTS 9
+            #define MC_DASHED_FRAME 10
 
             struct Attributes
             {
@@ -114,6 +115,13 @@ Shader "MiniChess/CellHighlight"
                     float toes = length(float2(sole.x, (sole.y - 0.039) * 0.67)) - 0.064;
                     float heel = length(sole + float2(0.0, 0.109)) - 0.046;
                     return min(toes, heel);
+                }
+                if (_Marker == MC_DASHED_FRAME)
+                {
+                    // 모서리에서 이어지는 점선 네모와 가운데 점. 변의 길이(0.84)에 점선이 6번 들어간다.
+                    float dash = abs(frac(minor / 0.14 + 0.5) - 0.5) * 0.14 - 0.045;
+                    float frame = max(abs(major - 0.42) - 0.015, major - minor < 0.03 ? -1.0 : dash);
+                    return min(frame, length(p) - 0.051);
                 }
                 return 1.0;
             }

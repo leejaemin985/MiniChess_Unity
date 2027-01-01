@@ -9,7 +9,7 @@ namespace MiniChess.Client.Interaction
     ///   - 모바일: 한 손가락 드래그 = 판 둘레로 회전(좌우) / 기울기(위아래). 두 손가락 = 벌리기·오므리기로 확대(손가락 사이 지점을 향해) + 같이 끌어 이동.
     ///   - 에디터/PC: 오른쪽 드래그 = 회전/기울기, 휠 = 확대(마우스 위치를 향해), 가운데 드래그 = 이동.
     ///   - 판 바깥 빈 곳 두 번 탭(BoardInput.EmptyDoubleTapped) = 기본 시점.
-    /// 회전은 BoardInput.DragThreshold 이상 끌어야 시작한다(탭과 구분). UI 위에서 시작한 동작은 카메라를 움직이지 않는다.
+    /// 회전은 BoardInput.DragThreshold 이상 끌어야 시작한다(탭과 구분). 끌 수 있는 유닛을 누른 손가락(BoardInput.IsHoldingUnit)으로는 회전하지 않는다. UI 위에서 시작한 동작은 카메라를 움직이지 않는다.
     /// 두 손가락 조작 뒤 남은 한 손가락으로는 다 뗄 때까지 회전하지 않는다(확대하다 갑자기 돌지 않게).
     /// </summary>
     public class BoardCameraInput : MonoBehaviour
@@ -155,6 +155,8 @@ namespace MiniChess.Client.Interaction
 
             // 한 손가락: 두 손가락 조작이 있었던 터치면 다 뗄 때까지 회전하지 않는다
             _pinching = false;
+            if (_boardInput != null && _boardInput.IsHoldingUnit)
+                _orbitPressed = false;
             if (!_pinchedThisTouch && _orbitPressed && (first.phase == TouchPhase.Moved || first.phase == TouchPhase.Stationary))
                 DragOrbit(first.position);
 

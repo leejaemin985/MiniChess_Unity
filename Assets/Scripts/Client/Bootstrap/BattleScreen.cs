@@ -128,7 +128,6 @@ namespace MiniChess.Client.Bootstrap
 
             // 보드는 칸 효과를 그릴 때 장판 이펙트가 있는 종류인지 장판 뷰에 묻는다(HasFieldVisual). 그래서 장판 뷰를 먼저 준비한다.
             fieldEffectsView.Build(coordinates, battle.FieldEffects);
-            boardView.ShowSpawnTint = state.Phase == GamePhase.Setup;
             boardView.Build(state.Board, coordinates, mapLoader.Current);
             boardView.SyncEffects(state.Board);
             boardView.SyncStrikes(state);
@@ -170,7 +169,6 @@ namespace MiniChess.Client.Bootstrap
                 unitsView.Rebind(state);
 
             unitsView.Sync();
-            boardView.ShowSpawnTint = state.Phase == GamePhase.Setup;
             boardView.SyncEffects(state.Board);
             boardView.SyncStrikes(state);
             fieldEffectsView.Sync(state);
