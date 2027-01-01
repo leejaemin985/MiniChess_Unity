@@ -54,7 +54,8 @@ namespace MiniChess.Client.UI
 
         private void Apply()
         {
-            if (_sprite == null)
+            // 씬을 떠날 때는 그림의 묶음이 먼저 풀려 스프라이트만 남을 수 있다.
+            if (_sprite == null || _sprite.texture == null)
             {
                 Target.texture = null;
                 return;
