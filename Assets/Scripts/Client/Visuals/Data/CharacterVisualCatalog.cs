@@ -1,12 +1,11 @@
 using System.Collections.Generic;
-using MiniChess.Client.Visuals.Effects;
 using UnityEngine;
 
 namespace MiniChess.Client.Visuals
 {
     /// <summary>
-    /// 전체 캐릭터 시각 데이터 목록. 코어 캐릭터 Id 로 찾는다.
-    /// GameSession 에 직접 연결하거나, Resources/CharacterVisualCatalog 에 두면 자동으로 불러온다.
+    /// 전체 캐릭터 정보와 행동 아이콘 목록. 코어 캐릭터 Id 로 찾는다. Resources/CharacterVisualCatalog 에 둔다(기본 앱에 들어간다).
+    /// 경기 화면은 여기에 전투 자원을 더한 BattleCharacterCatalog 를 쓴다.
     /// </summary>
     [CreateAssetMenu(menuName = "MiniChess/Character Visual Catalog", fileName = "CharacterVisualCatalog")]
     public class CharacterVisualCatalog : ScriptableObject
@@ -27,26 +26,7 @@ namespace MiniChess.Client.Visuals
         [Tooltip("스킬 시전 때 시전자 얼굴 위에 잠깐 띄우는 아이콘(모든 스킬 공통).")]
         [SerializeField] private Sprite skillCastIcon;
 
-        [Header("Action Effects")]
-        [Tooltip("기본 공격(유닛/장애물) 때 맞은 자리에서 공격 방향으로 재생하는 이펙트(모든 캐릭터 공통).")]
-        [SerializeField] private HitEffect basicAttackEffect;
-
         public IReadOnlyList<CharacterVisual> Visuals => visuals;
-
-        /// <summary>기본 공격 타격 이펙트. 지정하지 않았으면 null(재생 안 함).</summary>
-        public HitEffect BasicAttackEffect => basicAttackEffect;
-
-        /// <summary>
-        /// 그 캐릭터의 기본 공격 타격 이펙트: 캐릭터 시각 데이터에 따로 있으면 그것, 없으면 공용.
-        /// 투사체(화살 등)를 쓰는 캐릭터는 명중 연출을 투사체가 맡으므로 따로 지정하지 않았으면 공용도 쓰지 않는다(null).
-        /// </summary>
-        public HitEffect FindBasicAttackEffect(string characterId)
-        {
-            CharacterVisual visual = Find(characterId);
-            if (visual != null && visual.BasicAttackEffect != null)
-                return visual.BasicAttackEffect;
-            return visual != null && visual.BasicAttackProjectile != null ? null : basicAttackEffect;
-        }
 
         /// <summary>얼굴 마스크 모양. 지정하지 않았으면 null(FaceBadge 가 원을 쓴다).</summary>
         public Sprite FaceMask => faceMask;

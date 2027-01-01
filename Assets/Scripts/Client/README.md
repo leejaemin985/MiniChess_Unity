@@ -12,14 +12,14 @@
 |---|---|
 | `Assets/Scripts/Client/` | 런타임 코드(`MiniChess.Client.asmdef`). 이 문서의 대부분 |
 | `Assets/Scripts/Client/Logic/` | Unity 를 모르는 클라이언트 로직(`MiniChess.Client.Logic.asmdef`, Unity 참조 금지): 경기 진행(진행 창구, 명령, 조작 팀, 대기방 상태), 온라인 연결과 서버 주소, 계정 로그인(아이디/비밀번호, 게스트), 전투 선택과 배치(클릭 판단과 하이라이트), 화면 문구(실패, 팀, 대기방, 점령), 연출이 읽는 이벤트 해석(스킬 이벤트 묶기, 이동 경로), 표시 데이터가 쓰는 코어 Id 목록. `MiniChess.Client` 가 참조하고, `Tests/` 에서 Unity 없이 테스트한다 |
-| `Assets/Scripts/Client/Editor/` | 에디터 메뉴와 도구(`MiniChess.Client.Editor.asmdef`): 캐릭터와 상태 표시 데이터 만들기, 몸체 프리팹, 맵 메시와 텍스처 굽기, WebGL 빌드 |
+| `Assets/Scripts/Client/Editor/` | 에디터 메뉴와 도구(`MiniChess.Client.Editor.asmdef`): 캐릭터와 상태 표시 데이터 만들기, 몸체 프리팹, 맵 메시와 텍스처 굽기, 따로 받는 자원의 묶음과 빌드, WebGL 빌드 |
 | `Assets/Scripts/Bot/` | 로컬 대전 봇(`MiniChess.Bot`). Core 만 참조하고, `Players/BotDriver` 가 부른다 |
 | `Tests/` | .NET 테스트. `MiniChess.Client.Logic`, `MiniChess.Bot` 이 Logic 폴더와 봇 소스를 Unity 와 같은 조건(netstandard2.1, C# 9)으로 컴파일하고, `*.Tests` 가 테스트한다 |
 | `.github/workflows/ci.yml` | main 에 push 하면 클라이언트 로직과 봇을 빌드(경고도 실패)하고 테스트한다. 표시 데이터(카탈로그, 캐릭터와 상태 표시 에셋)가 가리키는 코어 Id 와 3장의 폴더·참조 규칙(`ClientStructureTests`)도 확인한다. Unity 가 필요한 나머지 클라이언트 코드의 컴파일은 확인하지 못한다(개인용 Unity 라이선스는 CI 에서 활성화가 불안정하다). 그것은 push 전 hook 이 이 PC 에서 확인한다 |
 | `.githooks/pre-push` | push 전 확인: 클라이언트 컴파일(Unity 가 만든 csproj, 에디터 어셈블리 포함)과 CI 와 같은 로직·봇 빌드·테스트. 저장소를 받은 뒤 한 번 `git config core.hooksPath .githooks` 로 켠다 |
 | `Assets/Scenes/Login.unity` | 시작 씬(빌드 씬 목록의 맨 앞). 로그인 화면과 `LoginEntry` 만 있고, 로그인하면 경기 씬으로 바꾼다 |
 | `Assets/Scenes/Battle.unity` | 경기 씬. `GameSession` 하나가 나머지를 만든다. 에디터에서 이 씬으로 바로 플레이하면 로그인을 건너뛰고 마지막 닉네임의 게스트 계정으로 들어간다 |
-| `Assets/Scenes/RuinsMap.unity` | 맵 씬(판, 섬, 석조물, 하늘, 조명). `MapLoader` 가 additive 로 불러온다(어느 씬인지는 `Battle` 씬의 `GameSession` 이 정한다). `Scenes/Test/` 는 시험용 |
+| `Assets/Scenes/RuinsMap.unity` | 맵 씬(판, 섬, 석조물, 하늘, 조명). 빌드 씬 목록에 넣지 않고 따로 받는 자원(4장 경기 자원 받기)으로 둔다. `MapLoader` 가 additive 로 불러온다(어느 씬인지는 `Battle` 씬의 `GameSession` 이 정한다). `Scenes/Test/` 는 시험용 |
 | `Assets/Resources/` | 표시 데이터 카탈로그(캐릭터, 스킬 이펙트, 칸 효과, 상태, 스킬 설명, 스펠), `GameOptions`, UI 프리팹, 토큰 프리팹, 한글 폰트. 카탈로그와 전투 프리팹은 `GameContent` 만 불러온다(3장 9번) |
 | `Assets/Art/` | 모델, 애니메이션(`Animations/AC_Unit` 과 캐릭터별 오버라이드), 이펙트(`Effects/{이름}/`), 환경, UI(`UI/Brand` 게임 문양과 워드마크, `UI/Icons`, `UI/Frames` 흰색 9-slice 프레임 그림(늘어날 구간은 Sprite Editor 의 Border, 색은 Image Color, 그림 2픽셀 = UI 1, 더 둥글게 쓰려면 Pixels Per Unit Multiplier 를 낮춘다. `RoundedFrame` 과 함께 붙이지 않는다. 지금은 스펠 선택 창과 스펠 칸이 쓴다), `UI/Popup` 확인 창 장식 그림(창 색과 테두리는 `UI/Frames` 를 쓰고, 흰 그림의 색은 Image Color), `UI/Result` 결과 화면의 글자 그림과 버튼 빛, `UI/Placement` 배치 화면의 얼굴 고리와 배지(색이 들어 있음), 알약 모양 칸, 옅어지는 선, 아래 배경(시안에서 자름), `UI/Login` 로그인 화면 프리팹, `UI/Lobby` 로비의 맵 그림(시안에서 자른 임시)과 그라데이션, `UI/Reference` 디자인 시안). 로비 프리팹은 HUD 가 불러오므로 `Resources/UI` 에 있다 |
 
@@ -50,47 +50,60 @@
 4. **공용 코드는 캐릭터를 모른다.** `Characters/` 아래 타입은 같은 캐릭터 폴더와 그 캐릭터의 프리팹에서만 쓴다. 공용 코드(연출, 유닛, 보드, 공용 이펙트 종류)가 캐릭터 전용 동작을 불러야 하면 공용 종류 클래스의 가상 멤버나 인터페이스로 연다(예: `WarpEffect.BeginWalk`, `LineEffect.ArriveTime`/`SetTargetFacing`, `IWorldSpacePart`). `ClientStructureTests` 가 확인한다.
 5. **캐릭터 전용 코드는 `Characters/{캐릭터}/`** 에 둔다(`Visuals/Characters/` 는 부품, `Visuals/Effects/Characters/` 는 이펙트). 폴더 이름은 `Assets/Art/Characters/{캐릭터}` 와 같다.
 6. **크기.** 파일이 400줄을 넘으면 기능별 partial 파일(`타입.기능.cs`, 예: `UnitBody.Blink.cs`, `BattlePresenter.Events.cs`)이나 별도 클래스로 나눈다. 본 파일의 요약 주석이 부분 파일을 안내하므로, 한 기능을 고칠 때는 그 부분 파일만 읽으면 된다. 메서드는 60줄을 넘지 않게 단계별로 나눈다. MonoBehaviour 의 직렬화 필드는 인스펙터 순서가 바뀌지 않게 본 파일에 둔다. `ClientStructureTests` 가 런타임 코드(`Editor/` 밖)를 확인한다. 에디터 도구는 한 번 돌려 에셋을 만드는 생성 코드(메시, 텍스처 굽기)가 많아 이 기준에서 뺀다.
-7. **이름 끝말.** `View`(상태를 그리는 MonoBehaviour, 판단 없음), `Controller`(입력을 받아 Logic 에 넘기는 연결), `Catalog`(Resources 의 표시 데이터 목록), `Effect`(풀링 이펙트), `Text`(화면 문구 만들기, Logic), `Menu`/`Builder`/`Baker`(에디터 도구).
+7. **이름 끝말.** `View`(상태를 그리는 MonoBehaviour, 판단 없음), `Controller`(입력을 받아 Logic 에 넘기는 연결), `Catalog`(표시 데이터 목록), `Effect`(풀링 이펙트), `Text`(화면 문구 만들기, Logic), `Menu`/`Builder`/`Baker`(에디터 도구).
 8. **공용 수식은 `Common/` 의 도우미를 쓴다.** 이징(`Ease`), 렌더러 기본 색 적용(`RendererColor`), 곡선(`Spline`), 팀 고리(`TeamRing`) 같은 것을 파일마다 다시 쓰지 않는다. UI 색은 `HudPalette`.
-9. **게임 내용 자원은 `GameContent` 만 불러온다.**
-   - 대상: 카탈로그(캐릭터, 스킬 이펙트, 칸 효과, 상태, 스킬 설명, 스펠)와 전투 공용 프리팹(실드 막, 토큰, 스폰 빛). `Bootstrap/GameContent` 가 불러온다. 로비 자원은 UI 가 `GameSession.Content` 로 읽고, 전투 자원은 `BattleScreen` 이 뷰마다 필요한 것만 넘긴다. 뷰는 넘겨받은 것만 쓰고 `Resources` 에서 직접 꺼내지 않는다.
-   - 로비 자원(`LobbyContent`: 이름, 그림, 아이콘, 설명)은 앱을 켤 때 준비되고, 캐릭터 선택과 HUD 가 읽는다. 전투 자원(`BattleContent`: 몸체, 이펙트, 토큰)은 경기 화면을 열 때(`PrepareBattle`) 준비되고, 경기 화면의 뷰가 `Build` 에서 받는다. 캐릭터와 상태 카탈로그는 지금 한 에셋이라 양쪽이 같은 에셋을 가리킨다.
-   - 늘 앱에 들어 있는 기본 자원(글꼴, 재질, UI 프리팹, `GameOptions`)은 쓰는 곳이 바로 불러온다.
-   - 나중에 원격(S3)에서 받게 되면 `GameContent` 만 바꾸고, 경기 화면은 맵처럼 준비가 끝난 뒤에 연다. `ClientStructureTests` 가 확인한다.
+9. **기본 앱은 가볍게 두고, 게임 내용 자원은 `GameContent` 만 불러온다.**
+   - 기본 앱(`Resources`, 빌드 씬)에는 로비와 캐릭터 선택에 필요한 것만 둔다: 이름, 그림, 아이콘, 설명(`LobbyContent`), UI 프리팹, 글꼴, 판 표시 재질(`Art/Common/Board`), `GameOptions`. 늘 들어 있는 기본 자원은 쓰는 곳이 바로 불러온다.
+   - 경기에서만 쓰는 것은 따로 받는다(Addressables): 맵 씬, 전투 공용 자원(`BattleCommonAssets`: 칸 효과, 상태 이펙트, 실드 막, 토큰, 스폰 빛), 캐릭터별 전투 자원(`CharacterBattleVisual`: 몸체, 무기, 기본 공격과 스킬 이펙트). 에셋은 `Art/Battle`, `Art/CharacterVisuals/Battle` 에 있다.
+   - 기본 앱의 에셋이 따로 받는 에셋을 가리키지 않는다. 한 곳이라도 가리키면 그 자원이 통째로 기본 앱에도 들어간다. `ClientStructureTests` 가 확인한다.
+   - Addressables 는 `Common/ContentLoader` 에서만 부르고, 주소는 `ContentAddress` 로 만든다. 무엇을 언제 받고 풀지는 `GameContent`(자원)와 `MapLoader`(맵)가 정한다. 늘 코루틴으로 받는다(웹은 기다려서 바로 얻을 수 없다).
+   - UI 는 로비 자원을 `GameSession.Content` 로 읽고, 전투 자원은 `BattleScreen` 이 뷰마다 필요한 것만 넘긴다. 뷰는 넘겨받은 것만 쓴다.
+   - 앱에 넣을지 서버에서 받을지는 빌드가 정한다(`ContentBuildProcessor`). 실행 중 코드는 둘을 구분하지 않는다.
 10. **서버 주소와 네트워크 값은 `Logic/Network/NetworkSettings` 한 곳에 둔다.** 기본 서버(호스트, 포트, 스킴)와 클라이언트가 정하는 시간(연결, HTTP, 명령 결과, 재접속)은 여기서만 정하고, 쓰는 곳은 이 값을 읽는다. 인스펙터나 파일마다 주소와 시간을 따로 두지 않는다. 서버와 같아야 하는 값(경로, Ping 간격, 연결 감시 시간)은 Core 의 `ProtocolInfo` 에 있다.
 
 ### 폴더 지도
 
 | 폴더 | 책임 | 먼저 볼 타입 |
 |---|---|---|
-| `Bootstrap/`, `Logic/Bootstrap/` | 앱과 경기의 진입점. 로그인 씬에서 로그인 화면을 잇고 아이디/비밀번호로 로그인하면 로그인한 것과 닉네임을 넘긴 뒤(`LoginProfile`) 경기 씬을 불러오며(`LoginEntry`), 경기 진행과 조작을 잇고(`GameSession`: 인스펙터 설정, 경기 화면을 열고 결과를 반영하는 때, 선택·배치·HUD·봇, 앱 생명주기), 경기 화면의 뷰를 만들어 잇고(`BattleScreen`: 맵, 판·유닛·이펙트 뷰, 연출, 카메라, 판 입력), 게임 내용 자원을 불러 넘기고(`GameContent`: 로비, 전투), 경기 방식(로컬, 온라인)을 시작하고 명령을 보낸다. 진행 창구 고르기, 명령 만들기(봇 행동 포함), 보이는 경기와 경기 번호, 조작 팀과 화면을 볼 팀, 배치 순서, 대기방 상태는 Logic(`MatchSession`) | `GameSession`, `BattleScreen`, `GameContent`, `MatchSession` |
+| `Bootstrap/`, `Logic/Bootstrap/` | 앱과 경기의 진입점. 로그인 씬에서 로그인 화면을 잇고 아이디/비밀번호로 로그인하면 로그인한 것과 닉네임을 넘긴 뒤(`LoginProfile`) 경기 씬을 불러오며(`LoginEntry`), 경기 진행과 조작을 잇고(`GameSession`: 인스펙터 설정, 경기 화면을 열고 결과를 반영하는 때, 선택·배치·HUD·봇, 앱 생명주기), 경기 화면의 뷰를 만들어 잇고(`BattleScreen`: 맵, 판·유닛·이펙트 뷰, 연출, 카메라, 판 입력), 게임 내용 자원을 불러 넘기고(`GameContent`: 로비, 전투), 경기 자원을 받을 때까지 경기 시작과 연출을 미루고(`GameSession.Content`. 필요한 캐릭터와 기다릴 단계는 Logic 의 `MatchCharacters`), 경기 방식(로컬, 온라인)을 시작하고 명령을 보낸다. 진행 창구 고르기, 명령 만들기(봇 행동 포함), 보이는 경기와 경기 번호, 조작 팀과 화면을 볼 팀, 배치 순서, 대기방 상태는 Logic(`MatchSession`) | `GameSession`, `BattleScreen`, `GameContent`, `MatchSession` |
 | `Logic/Channels/` | 경기를 진행하는 쪽의 공통 창구. 로컬은 실제 경기(`Authority`)를 바로 실행한다 | `IMatchChannel`, `LocalMatchHost` |
 | `Logic/Network/`, `Network/` | 네트워크 설정(기본 서버 주소, 시간 값), 서버 연결, 대기방, 재접속, 상태 차이 적용, 서버 주소와 닉네임 검사, 계정 로그인(아이디/비밀번호 가입과 로그인, 다른 씬으로 넘기기, 게스트 계정 만들기, 게스트 키로 로그인, 닉네임 맞추기, 접속 토큰)과 아이디/비밀번호 입력 검사(`LoginInput`)는 Logic. Unity 쪽은 HTTP 요청(UnityWebRequest), 게스트 키 저장(PlayerPrefs, 서버마다), 방 목록 | `NetworkSettings`, `OnlineMatchClient`, `AccountClient`, `IServerConnection`, `ServerConnection`, `ServerAddress`, `UnityHttpTransport`, `RoomListClient` |
 | `Interaction/`, `Logic/Interaction/` | 입력: 칸 선택, 후보 고르기와 확정, 배치(놓기, 탭이나 끌기로 옮기기, 맞바꾸기)와 배치 미리보기(전투 시작 전에는 모델 대신 얼굴 토큰 `PlacementToken`), 카메라 조작. 전투 선택과 배치(편성, 스펠, 확정 전 배치)의 판단과 칠할 칸은 Logic(`BattleSelection`, `PlacementDraft`, 경기 쪽은 `ISelectionHost`, `IPlacementHost`), Unity 쪽은 입력 연결과 그리기(`SelectionController`, `PlacementController`) | `BattleSelection`, `PlacementDraft`, `SelectionController`, `PlacementController`, `BoardInput`, `BoardCameraInput` |
 | `Players/` | 봇 팀 조작 | `BotDriver` |
-| `UI/`, `Logic/UI/` | `Hud/`(전투 중 HUD, 유닛 정보 패널, 상단 바, 전투 메뉴와 기권 확인 창, 결과 화면), `Setup/`(캐릭터 선택과 스펠 선택 창, 편성 남은 시간, 대진 화면, 배치 패널), `Lobby/`(로그인 화면과 진행 중인 경기 알림, 로비: 방 목록·대기방·개발용 설정, 로컬 설정), `Widgets/`(UI 부품, 팔레트). 화면 문구(실패, 팀 이름, 로비, 점령, 결과), 방 목록 거르기, 대진 화면을 보일 때(`VersusReveal`)는 Logic | `HudView`, `UnitInfoPanel`, `LobbyScreenView`, `LoginScreenView`, `FailReasonText`, `LobbyText` |
+| `UI/`, `Logic/UI/` | `Hud/`(전투 중 HUD, 유닛 정보 패널, 상단 바, 전투 메뉴와 기권 확인 창, 결과 화면), `Setup/`(캐릭터 선택과 스펠 선택 창, 편성 남은 시간, 대진 화면, 배치 패널, 경기 자원을 받는 로딩 화면), `Lobby/`(로그인 화면과 진행 중인 경기 알림, 로비: 방 목록·대기방·개발용 설정, 로컬 설정), `Widgets/`(UI 부품, 팔레트). 화면 문구(실패, 팀 이름, 로비, 점령, 결과), 방 목록 거르기, 대진 화면을 보일 때(`VersusReveal`)는 Logic | `HudView`, `UnitInfoPanel`, `LobbyScreenView`, `LoginScreenView`, `FailReasonText`, `LobbyText` |
 | `Presentation/`, `Logic/Presentation/` | 이벤트 연출과 타격 시점 반영, 한 번 재생하는 연출(스킬·상태 이펙트, 기본 공격 이펙트, 피해 숫자, 전투 시작 스폰). 이벤트 해석(스킬 사용별 묶기, 유닛별 이동 경로, 덫과 호위 이벤트 찾기)은 Logic | `BattlePresenter`, `SkillEffectsView`, `StatusEffectsView`, `AttackEffectsView`, `DamageNumbersView`, `UnitSpawnView`, `SkillCastGroup`, `MovePath` |
 | `Board/`, `Logic/Board/` | 맵 씬 불러오기, 칸 표시와 하이라이트(종류 `CellHighlight` 는 Logic), 경기 상태를 따라 그리는 칸 효과 이펙트, 토큰 | `MapLoader`, `MapSceneSettings`, `BoardView`, `FieldEffectsView`, `TokensView` |
 | `Units/`, `Logic/Units/` | 유닛 표시와 이동 연출(방식 `UnitMoveStyle` 은 Logic). 유닛 하나는 `UnitView` 가 바깥 창구이고 같은 오브젝트의 세 부분을 묶는다: 몸체(`UnitBody`: 모델, 동작, 재질 연출), 붙는 표시(`UnitOverhead`: 팀 고리, 얼굴 배지, HP 바, 상태 배지, 실드 막, 행동 아이콘), 움직임(`UnitMotion`: 칸 이동, 대시, 관문, 몸 돌리기) | `UnitsView`, `UnitView`, `UnitBody`, `UnitOverhead`, `UnitMotion` |
-| `Visuals/` | `Data/`(캐릭터, 상태, 스킬 설명, 스펠의 표시 데이터와 카탈로그), `Animation/`(동작 종류, 클립 이벤트), `Rig/`(무기, 손, 무기 궤적, 설치 자세, 머리카락·옷자락 흔들림 뼈), `Characters/{캐릭터}/`(캐릭터 전용 부품), `Props/`(맵 소품 동작) | `CharacterVisualCatalog`, `CharacterVisual`, `StatusVisualCatalog`, `SkillDescriptionCatalog`, `SpellVisualCatalog` |
-| `Visuals/Effects/` | `Pooling/`(이펙트 기반과 풀, 시전자), `Catalogs/`(스킬과 칸 효과의 이펙트 카탈로그), `Kinds/`(공용 종류: 타격, 시전, 장판, 투사체, 선, 밀기, 워프 등), `Characters/{캐릭터}/`(캐릭터 전용 이펙트) | `EffectBase`, `EffectPool`, `EffectPoolSystem`, `EffectCaster`, `SkillEffectCatalog`, `FieldEffectCatalog` |
-| `Common/`, `Logic/Common/` | 좌표 변환, 카메라 리그, 표시 옵션, 한글 폰트, 성능 기록, 로그(Logic 의 `IClientLog` 와 Unity 구현 `UnityClientLog`), 코어 Id 목록(Logic 의 `CoreIds`), 화면 쪽과 앱 쪽이 같이 쓰는 그리기 도구(`UiFactory`, `RoundedSprite`, `BlurredScene`, `UnitHpBar`, `TeamRing`), 공용 수식(`Ease`, `Spline`, `RendererColor`) | `BoardCoordinates`, `BoardCameraRig`, `GameOptions`, `FrameLogger`, `IClientLog`, `CoreIds` |
-| `Editor/` | 메뉴 도구(`MiniChess/...`): `Characters/`(표시 데이터, 몸체 프리팹), `ModelImport/`(모델 가져오기 후처리), `Data/`(Id 드롭다운, 상태 표시 데이터), `Board/`(토큰 메시), `Build/`(WebGL), `Environment/`(맵 메시와 텍스처) | `CharacterVisualMenu`, `CharacterBodyPrefabMenu`, `StatusVisualMenu`, `WebGLBuildMenu` |
+| `Visuals/` | `Data/`(캐릭터, 상태, 스킬 설명, 스펠의 표시 데이터와 카탈로그, 따로 받는 캐릭터 전투 자원), `Animation/`(동작 종류, 클립 이벤트), `Rig/`(무기, 손, 무기 궤적, 설치 자세, 머리카락·옷자락 흔들림 뼈), `Characters/{캐릭터}/`(캐릭터 전용 부품), `Props/`(맵 소품 동작) | `CharacterVisualCatalog`, `CharacterVisual`, `CharacterBattleVisual`, `StatusVisualCatalog`, `SkillDescriptionCatalog`, `SpellVisualCatalog` |
+| `Visuals/Effects/` | `Pooling/`(이펙트 기반과 풀, 시전자), `Catalogs/`(스킬, 칸 효과, 상태의 이펙트 카탈로그), `Kinds/`(공용 종류: 타격, 시전, 장판, 투사체, 선, 밀기, 워프 등), `Characters/{캐릭터}/`(캐릭터 전용 이펙트) | `EffectBase`, `EffectPool`, `EffectPoolSystem`, `EffectCaster`, `SkillEffectCatalog`, `FieldEffectCatalog` |
+| `Common/`, `Logic/Common/` | 따로 받는 자원의 주소와 불러오기, 좌표 변환, 카메라 리그, 표시 옵션, 한글 폰트, 성능 기록, 로그(Logic 의 `IClientLog` 와 Unity 구현 `UnityClientLog`), 코어 Id 목록(Logic 의 `CoreIds`), 화면 쪽과 앱 쪽이 같이 쓰는 그리기 도구(`UiFactory`, `RoundedSprite`, `BlurredScene`, `UnitHpBar`, `TeamRing`), 공용 수식(`Ease`, `Spline`, `RendererColor`) | `ContentLoader`, `ContentAddress`, `BoardCoordinates`, `BoardCameraRig`, `GameOptions`, `FrameLogger`, `IClientLog`, `CoreIds` |
+| `Editor/` | 메뉴 도구(`MiniChess/...`): `Characters/`(표시 데이터, 몸체 프리팹), `ModelImport/`(모델 가져오기 후처리), `Data/`(Id 드롭다운, 상태 표시 데이터), `Board/`(토큰 메시), `Build/`(WebGL), `Content/`(따로 받는 자원의 묶음과 빌드), `Environment/`(맵 메시와 텍스처) | `CharacterVisualMenu`, `CharacterBodyPrefabMenu`, `StatusVisualMenu`, `ContentGroupsMenu`, `ContentBuildProcessor`, `WebGLBuildMenu` |
 
 ## 4. 처리 흐름
 
 ### 시작
 앱은 로그인 씬(`Login`)에서 시작한다. `LoginEntry` 가 로그인 화면(`LoginScreenView`)을 잇는다. 화면은 서버를 모르고, 입력이 규칙(`LoginInput`)에 맞으면 `LogInRequested`, `SignUpRequested` 만 알린다. `LoginEntry` 가 기본 서버(`NetworkSettings.ServerUrl`)에 아이디/비밀번호로 로그인하거나 가입하고(`AccountClient`, 답을 기다리는 동안 화면을 막고 실패하면 안내를 띄운다), 로그인한 것(`AccountSession`)과 닉네임을 `LoginProfile` 에 넘긴 뒤 경기 씬(`Battle`)을 불러와 로그인 씬과 바꾼다. 회원가입(아이디, 비밀번호, 비밀번호 확인)은 로고는 그대로 두고 입력 묶음만 바뀐다. 로그인은 기기에 기억하지 않는다(앱을 켤 때마다 로그인한다).
 로그인했는데 이 계정의 경기가 진행 중이면(다른 곳에서 하던 경기, 앱을 껐다 켬. 서버가 `AccountClient.RejoinTimeLeft` 로 남은 시간을 알린다) 로그인 화면 위에 진행 중인 경기 알림(`MatchInProgressPopupView`, 로그인 화면 프리팹 안)을 띄운다. 확인을 누르면 `LoginProfile.RejoinMatch` 를 켜고 경기 씬을 불러오며, 경기 씬은 시작하자마자 로비를 거치지 않고 그 경기에 다시 들어간다(`GameSession.RejoinIfAsked` → `MatchMode.Rejoin`). 닫기나 X 는 앱을 끈다(에디터는 플레이를 멈추고, 웹은 탭을 닫을 수 없어 로그인 화면으로 돌아간다).
-경기 씬에서는 `GameSession` 이 `Awake` 에서 로비 자원을 불러오고(`GameContent.Load`) 경기 화면(`BattleScreen`, 그 아래 판·유닛·이펙트 뷰와 연출, 카메라)과 조작(선택, 배치, HUD, 봇)을 만들어(인스펙터 참조가 비어 있으면 자식으로 만든다) `Start` 에서 서로 잇는다. 맵 씬은 시작 화면에서부터 미리 불러 둔다.
-그 위를 로비(`LobbyScreenView`)가 덮는다. 방 목록에서 방 만들기, 빠른 입장, 방 입장을 고르면 온라인(`StartOnline`)으로, 위쪽 톱니의 개발용 설정(서버 주소, 로컬 플레이)에서 로컬 플레이를 고르면 로컬(`StartLocal`)로 경기를 만든다. 아이디로 로그인했으면 서버는 로그인한 서버(`GameSession.LoginServerUrl`)이고 설정의 서버 주소는 보이기만 한다. 게스트(에디터에서 경기 씬을 바로 실행)면 설정의 서버 주소를 쓰고, 비워 두면 기본 서버(`NetworkSettings.ServerUrl`)를 쓴다. 로비의 뒤로 가기는 방에서 나가거나(대기방) 로그아웃하고 로그인 씬으로 돌아간다(방 목록). `BeginGame` 은 맵 씬의 칸이 코어 보드와 맞는지 보고(`MapSceneSettings.Validate`) 전투 자원을 준비한 뒤(`GameContent.PrepareBattle`) 경기 화면을 연다(`BattleScreen.Open`: 뷰를 지으며 전투 자원을 넘긴다).
+경기 씬에서는 `GameSession` 이 `Awake` 에서 로비 자원을 불러오고(`GameContent.Load`) 경기 화면(`BattleScreen`, 그 아래 판·유닛·이펙트 뷰와 연출, 카메라)과 조작(선택, 배치, HUD, 봇)을 만들어(인스펙터 참조가 비어 있으면 자식으로 만든다) `Start` 에서 서로 잇는다. 맵과 전투 자원은 이때 받지 않는다.
+그 위를 로비(`LobbyScreenView`)가 덮는다. 방 목록에서 방 만들기, 빠른 입장, 방 입장을 고르면 온라인(`StartOnline`)으로, 위쪽 톱니의 개발용 설정(서버 주소, 로컬 플레이)에서 로컬 플레이를 고르면 로컬(`StartLocal`)로 경기를 만든다. 아이디로 로그인했으면 서버는 로그인한 서버(`GameSession.LoginServerUrl`)이고 설정의 서버 주소는 보이기만 한다. 게스트(에디터에서 경기 씬을 바로 실행)면 설정의 서버 주소를 쓰고, 비워 두면 기본 서버(`NetworkSettings.ServerUrl`)를 쓴다. 로비의 뒤로 가기는 방에서 나가거나(대기방) 로그아웃하고 로그인 씬으로 돌아간다(방 목록). 경기가 정해지면 `BeginGame` 이 경기 자원을 받고, `OpenMatch` 가 맵 씬의 칸이 코어 보드와 맞는지 본 뒤(`MapSceneSettings.Validate`) 경기 화면을 연다(`BattleScreen.Open`: 뷰를 지으며 전투 자원을 넘긴다).
+
+### 경기 자원 받기
+`GameSession.Content` 가 경기 상태를 보고 없는 것만 받는다.
+1. 경기가 정해지면 맵과 전투 공용 자원을 받는다. 다 받을 때까지 로딩 화면(`LoadingView`)이 덮고, 받은 뒤 캐릭터 선택 화면을 연다.
+2. 두 팀의 편성이 공개되면(`Setup`) 그 경기에 나온 캐릭터의 전투 자원을 뒤에서 받는다. 대진 화면과 배치는 얼굴만 쓰므로 그동안 진행된다.
+3. `Battle` 이 시작됐는데 덜 받았으면 그 갱신부터 순서대로 미뤄 두고(`IsPreparing`) 로딩 화면을 보인다. 다 받으면 미룬 것부터 이어서 연출한다. 온라인이면 서버의 제한 시간은 그동안에도 흐른다.
+4. 받지 못하면 몇 번 다시 해 보고, 그래도 안 되면 로딩 화면이 다시 시도와 로비로 이동을 보인다.
+5. 맵과 직전 경기의 캐릭터는 로비로 나가도 남겨 두고(다시 하기), 다음 경기를 열 때 그 경기에 없는 캐릭터를 푼다.
+
+빌드할 때 `ContentBuildProcessor` 가 묶음을 새로 만든다. 웹이 아닌 빌드(Steam)는 모두 앱에 넣는다. 웹은 `NetworkSettings.ContentUrl` 이 비어 있으면 페이지와 같은 곳(`StreamingAssets`)에 두고, 주소가 있으면 앱에서 빼 `ServerData/WebGL` 에 만든다(이 폴더를 그 주소 아래 `WebGL` 로 올린다). 둘 다 첫 화면 데이터에는 들지 않고 경기 때 받는다.
+에디터에서는 묶음 없이 에셋을 바로 읽는다. 실제 묶음으로 확인하려면 메뉴 `MiniChess/Content/Build Content (Active Platform)` 을 돌리고 Addressables Groups 창의 Play Mode Script 를 Use Existing Build 로 바꾼다.
 
 ### 편성과 배치
 경기가 만들어지면 코어의 단계(`GamePhase`)를 따라 화면이 바뀐다. 두 단계의 확정 전 입력은 `PlacementDraft` 가 맡고, 확정한 편성은 경기 상태에서 읽는다.
 1. `Lineup`: 캐릭터 선택 화면(`CharacterSelectView`)에서 캐릭터와 스펠을 골라 확정한다(`TrySelectLineup`). 상대가 아직이면 고른 것을 잠그고 기다린다. 한 화면 교대는 선공 팀부터 차례로 고르고, 봇은 사람을 기다리지 않고 고른다. 상대 편성은 두 팀이 모두 확정할 때까지 코어가 숨긴다.
 2. `Setup` 시작: 대진 화면(`VersusView`)이 두 팀의 편성과 스펠을 경기마다 한 번 보인다. 버튼을 누르거나 시간이 지나면 닫힌다. 배치 제한 시간은 그동안에도 흐른다.
 3. `Setup`: 배치 패널(`PlacementPanelView`)과 보드로 자리를 정하고(놓은 캐릭터는 고른 뒤 다른 칸을 누르거나 끌어서 옮기고, 다른 캐릭터의 칸이면 맞바꾼다. 놓은 캐릭터에서 시작한 한 손가락 끌기는 카메라를 돌리지 않는다), 상단 바(`TopBarView`)의 배치 완료 버튼으로 확정한다(`TryPlaceUnits`). 확정한 팀도 전투가 시작될 때까지는 모델 대신 얼굴 토큰으로 보인다(`PlacementTokens`). 두 팀이 모두 확정하면 `Battle` 이 시작된다.
-4. `Battle` 시작: 토큰이 걷히고, 유닛이 두 팀 동시에, 팀마다 배치한 순서대로 한 명씩(`SpawnOrder`) 빛줄기와 함께 나타난다(`UnitSpawnView`, 모습과 시간은 `Resources/Effects/FX_SpawnLight`). 다 나타날 때까지 행동 연출처럼 입력과 다음 갱신을 막는다(`BattlePresenter.Hold`). 이미 전투 중인 경기를 열면(재접속, 자동 배치) 하지 않는다.
+4. `Battle` 시작: 토큰이 걷히고, 유닛이 두 팀 동시에, 팀마다 배치한 순서대로 한 명씩(`SpawnOrder`) 빛줄기와 함께 나타난다(`UnitSpawnView`, 모습과 시간은 `Art/Battle/Effects/FX_SpawnLight`). 다 나타날 때까지 행동 연출처럼 입력과 다음 갱신을 막는다(`BattlePresenter.Hold`). 이미 전투 중인 경기를 열면(재접속, 자동 배치) 하지 않는다.
 
 ### 명령 하나
 1. `BattleSelection`(입력은 `SelectionController` 가 넘기고, 칠할 칸도 그것이 보드에 그린다): 클릭 → 후보 → 확정 → `GameSession.TryMove` / `TryAttack` / `TryUseSkill` / `TryCastSpell` 등. 팀 스펠은 유닛 선택과 무관한 지정 모드다(`BattleSelection.Spell`, `PendingSpell`)
@@ -123,10 +136,11 @@
 오류와 거부는 코드로 오고 문구는 클라이언트가 정한다(`OnlineMatchClient.ErrorText`, `FailReasonText`). 메시지 규칙은 Core README 4장(온라인), 서버 쪽은 `../MiniChess_server` README.
 
 ### 표시 데이터와 이펙트
-- 표시 데이터는 카탈로그에서 코어 Id 로 찾는다. 카탈로그는 `GameContent` 가 `Resources` 에서 불러 넘긴다(3장 9번).
-  - 캐릭터(`CharacterVisual`): 몸체 프리팹, 애니메이터, 무기, 기본 공격 이펙트
-  - 스킬(`SkillEffectCatalog`): 범위 라인, 시전, 손 시전(한 손 또는 양손), 이동, 칸별 타격 같은 이펙트 종류
-  - 칸 효과(`FieldEffectCatalog`), 상태(`StatusVisualCatalog`: 아이콘, 몸체 머티리얼과 굳기/깨지기, 걸린 동안 애니메이션 멈춤, 걸릴 때/풀릴 때 이펙트), 스킬 설명과 아이콘(`SkillDescriptionCatalog`), 스펠 아이콘과 색, 설명(`SpellVisualCatalog`)
+- 표시 데이터는 카탈로그에서 코어 Id 로 찾는다. `GameContent` 가 불러 넘긴다(3장 9번).
+  - 캐릭터 정보(`CharacterVisual`, 기본 앱): 한 줄 소개, 일러스트, 얼굴 영역
+  - 캐릭터 전투 자원(`CharacterBattleVisual`, 캐릭터마다 따로 받음): 몸체 프리팹, 애니메이터, 무기, 기본 공격 이펙트, 그 캐릭터 스킬의 이펙트
+  - 스킬 이펙트(`SkillEffectCatalog`): 불러온 캐릭터들의 스킬 이펙트를 스킬 Id 로 찾는다. 범위 라인, 시전, 손 시전(한 손 또는 양손), 이동, 칸별 타격 같은 이펙트 종류
+  - 칸 효과(`FieldEffectCatalog`), 상태 정보(`StatusVisualCatalog`: 이름, 아이콘, 색, 설명)와 상태 연출(`StatusEffectCatalog`: 몸체 머티리얼과 굳기/깨지기, 걸린 동안 애니메이션 멈춤, 걸릴 때/풀릴 때 이펙트), 스킬 설명과 아이콘(`SkillDescriptionCatalog`), 스펠 아이콘과 색, 설명(`SpellVisualCatalog`)
   - 코어 Id 필드는 인스펙터에서 코어 목록 드롭다운(`[CoreId]`, 목록은 Logic 의 `CoreIds`)으로 고른다. 코어에 없는 Id 는 클라이언트 로직 테스트(`VisualCatalogTests`)가 잡는다.
 - 이펙트는 시전자(`EffectCaster`)의 풀에서 꺼내 재생하고, 끝나면 풀로 돌아간다. 유닛에 붙인 이펙트(`HitEffect.Attach`, `HandCastEffect.Attach`)는 유닛이 꺼지면 풀 시스템이 다음 `LateUpdate` 에 거둔다.
 - 연출 타이밍은 애니메이션 클립의 이벤트(Hit, Release, MoveStart, Land) 시간을 코드가 미리 읽어 정한다(`UnitAnimationEvents` 는 받기만 한다). 같은 시점을 이펙트에 따로 적지 않는다.
@@ -139,11 +153,16 @@
 ### 새 캐릭터의 화면
 1. 모델 `Art/Characters/{이름}/Model/{이름}.fbx` → 메뉴 `MiniChess/Build Character Body Prefabs`(몸체 프리팹)
    - 머리카락이나 옷자락을 흔들려면 모델에 뼈 줄기를 심는다. 이름은 `Hair_{줄기}_{번호}`, `Cloak_{줄기}_{번호}`(1번부터, 끝은 `_End`), 부모는 머리카락은 머리(등까지 내려오는 긴 머리는 윗가슴에 달고 목에서 머리와 섞는다. 머리에 달면 숙일 때 위로 뻗는다), 허리 망토는 골반, 어깨 망토는 어깨(쇄골)(등 전체를 덮는 한 장짜리는 윗가슴. 그 위에 얹힌 땋은 머리는 줄기를 따로 심지 말고 망토 가운데 줄기에 묶는다. 따로 흔들면 망토를 뚫는다), 목도리는 윗가슴, 소매(`Cloak_S…`)는 팔이다. 메뉴가 찾아 `SpringBones` 를 붙이고, 세기는 몸체 프리팹에서 조정한다(다시 만들어도 이어받는다).
-2. 메뉴 `MiniChess/Create Missing Character Visuals` → `CharacterVisual` 에셋에 일러스트, 얼굴 영역, 무기, 기본 공격 이펙트를 채운다
+2. 메뉴 `MiniChess/Create Missing Character Visuals` → 정보 에셋(`CharacterVisual`)에 일러스트와 얼굴 영역, 전투 에셋(`CharacterBattleVisual`)에 무기와 기본 공격 이펙트를 채운다
 3. 애니메이션: `AC_Unit` 의 오버라이드 컨트롤러(`AOC_{이름}`). 맞는 순간이 있는 클립에는 Hit 이벤트를 둔다
-4. 스킬: `SkillEffectCatalog` 과 `SkillDescriptionCatalog` 에 스킬 Id 로 등록
+4. 스킬: 이펙트는 그 캐릭터의 `CharacterBattleVisual`, 설명과 아이콘은 `SkillDescriptionCatalog` 에 스킬 Id 로 등록
 5. 새 상태이상이 있으면 메뉴 `MiniChess/Create Missing Status Visuals`
 6. 그 캐릭터만 쓰는 코드는 `Visuals/Characters/{이름}/`(부품), `Visuals/Effects/Characters/{이름}/`(이펙트)에 둔다. 공용 코드에 그 타입을 적지 않는다(3장 4번)
+7. 묶음은 빌드할 때 자동으로 만든다. 먼저 보려면 메뉴 `MiniChess/Content/Update Content Groups`
+
+### 새 맵
+1. `Assets/Scenes/{이름}Map.unity` 로 만든다(이름이 `Map` 으로 끝나는 씬을 맵으로 묶는다). 빌드 씬 목록에는 넣지 않는다.
+2. `MapSceneSettings` 를 두고 칸을 코어 보드에 맞춘다.
 
 ### 새 스펠의 화면
 - `SpellVisualCatalog` 에 스펠 Id 로 아이콘(흰색 투명), 색, 설명, 전투 안내 문구(고를 칸마다 하나, 지정 없는 스펠은 하나)를 등록한다(빠지면 `VisualCatalogTests` 가 잡는다). 이름, 해금 라운드는 코어 값을 쓴다. 스펠 선택 창은 코어의 스펠 목록을 그대로 보인다. 전투 하단 패널은 아이콘을 카탈로그 색 대신 HUD 보라색으로 칠한다(`UnitInfoPanel.Spell`).
@@ -151,11 +170,11 @@
 ### 새 이펙트
 - 이펙트 시험 프로젝트(`../MiniChess_EffectTest`)에서 만들고, 완성한 것과 필요한 의존성만 `Assets/Art/Effects/{이름}/` 으로 옮긴다.
 - 기준은 모바일이다. 이펙트 메시는 `CharacterToon` 대신 Unlit 이나 파티클 셰이더를 쓰고 그림자를 끈다. 큰 반투명 면이 겹치는 것(overdraw)과 머티리얼, 텍스처 수를 줄인다(모바일 텍스처 1K 안팎). 캐릭터별로 묶어 둔다.
-- 스크립트는 종류에 맞는 `EffectBase` 파생을 붙이고 카탈로그에 등록한다. 파티클만으로 되는 타격, 시전, 장판, 투사체는 `HitEffect`, `CastEffect`, `FieldEffect`, `ProjectileEffect` 를 그대로 붙인다(투사체의 꼬리, 빛, 도는 부분은 `ProjectileEffect` 의 선택 필드). 따로 하는 일(조준, 기 모으기 등)이 있을 때만 파생 클래스를 만든다. `LineEffect` 처럼 놓는 방법을 파생이 정하는 종류는 늘 파생 클래스가 필요하다. 공용 종류는 `Visuals/Effects/Kinds/`, 한 캐릭터만 쓰는 파생은 `Visuals/Effects/Characters/{캐릭터}/` 에 둔다.
+- 스크립트는 종류에 맞는 `EffectBase` 파생을 붙이고, 캐릭터의 스킬이면 그 `CharacterBattleVisual`, 칸 효과와 상태면 `Art/Battle` 의 카탈로그에 등록한다. `Resources` 에 두거나 기본 앱 에셋에서 가리키지 않는다(3장 9번). 파티클만으로 되는 타격, 시전, 장판, 투사체는 `HitEffect`, `CastEffect`, `FieldEffect`, `ProjectileEffect` 를 그대로 붙인다(투사체의 꼬리, 빛, 도는 부분은 `ProjectileEffect` 의 선택 필드). 따로 하는 일(조준, 기 모으기 등)이 있을 때만 파생 클래스를 만든다. `LineEffect` 처럼 놓는 방법을 파생이 정하는 종류는 늘 파생 클래스가 필요하다. 공용 종류는 `Visuals/Effects/Kinds/`, 한 캐릭터만 쓰는 파생은 `Visuals/Effects/Characters/{캐릭터}/` 에 둔다.
 
 ### 새 카탈로그나 전투 공용 프리팹
-1. 정보(이름, 그림, 아이콘, 설명)면 `LobbyContent`, 경기 화면이 쓰는 모델과 이펙트면 `BattleContent` 에 속성을 더한다.
-2. `GameContent` 의 `Load`(로비) 또는 `PrepareBattle`(전투)에서 불러온다.
+1. 정보(이름, 그림, 아이콘, 설명)면 `LobbyContent`, 경기 화면이 쓰는 모델과 이펙트면 `BattleCommonAssets`(에셋 `Art/Battle/BattleCommon`)와 `BattleContent` 에 속성을 더한다.
+2. 로비 자원은 `GameContent` 가 `Resources` 에서 불러온다. 전투 공용 자원은 `BattleCommon` 에 이어 두면 함께 받는다.
 3. 쓰는 곳에 넘긴다. 로비 자원은 UI 가 `GameSession.Content.Lobby` 로 읽고, 전투 자원은 `BattleScreen.Open` 이 뷰의 `Build` 로 넘긴다. 뷰에서 `Resources` 로 직접 불러오지 않는다(3장 9번).
 
 ### 서버와 주고받는 것을 바꿀 때
@@ -168,6 +187,7 @@ Core 의 Protocol 을 먼저 바꾸고(`ProtocolInfo.Version`, Core README 4장)
 - 로컬 경기 설정(선공, 봇 난이도, 테스트 모드)은 로비 설정(톱니)의 로컬 경기 설정으로 바꾼다. 다음 로컬 경기부터 쓰이고 저장하지 않는다.
 
 ## 7. 이 문서를 고쳐야 할 때
+- 기본 앱과 따로 받는 자원의 경계, 받는 때, 빌드별 위치가 바뀌었을 때(3장 9번, 4장)
 - 폴더를 추가, 삭제, 이름 변경했을 때(영역 폴더면 `ClientStructureTests` 의 표도)
 - 3장의 규칙을 바꿨을 때(`ClientStructureTests` 가 확인하는 규칙이면 테스트도)
 - 2장의 규칙이나 4장의 흐름(명령, 연출, 로컬, 온라인)이 바뀌었을 때

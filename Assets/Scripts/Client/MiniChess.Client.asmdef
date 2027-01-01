@@ -6,6 +6,8 @@
         "MiniChess.Bot",
         "MiniChess.Client.Logic",
         "MiniChess.Protocol",
+        "Unity.Addressables",
+        "Unity.ResourceManager",
         "Unity.TextMeshPro"
     ],
     "includePlatforms": [],

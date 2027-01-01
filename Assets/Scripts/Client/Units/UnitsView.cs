@@ -23,8 +23,9 @@ namespace MiniChess.Client.Units
         private readonly Dictionary<int, UnitView> _views = new Dictionary<int, UnitView>();
         private BoardCoordinates _coordinates;
         private GameState _state;
-        private CharacterVisualCatalog _visuals;
+        private BattleCharacterCatalog _visuals;
         private StatusVisualCatalog _statusVisuals;
+        private StatusEffectCatalog _statusEffects;
         private SharedShield _sharedShield;
         /// <summary>팀마다 몸체가 바라볼 방향(도). 비어 있으면 0(+z).</summary>
         private System.Func<Team, float> _facingYaw;
@@ -98,12 +99,12 @@ namespace MiniChess.Client.Units
         }
 
         /// <summary>소환물의 소환물 데이터(자기 캐릭터 데이터에 없으면 소환자 캐릭터 것). 소환물이 아니거나 없으면 null.</summary>
-        public CharacterVisual FindSummonVisual(Unit unit)
+        public CharacterBattleVisual FindSummonVisual(Unit unit)
         {
             if (_visuals == null || unit == null || !unit.IsSummon)
                 return null;
 
-            CharacterVisual own = _visuals.Find(unit.Stats.Base.Id);
+            CharacterBattleVisual own = _visuals.Find(unit.Stats.Base.Id);
             if (own != null && own.SummonBodyMaterial != null)
                 return own;
 
@@ -111,29 +112,31 @@ namespace MiniChess.Client.Units
         }
 
         /// <summary>소환자(ownerId)의 캐릭터 데이터 중 소환물 데이터가 있는 것. 없으면 null. 소환물 뷰가 아직 없을 때(소환 순간) 쓴다.</summary>
-        public CharacterVisual FindSummonVisualByOwner(int ownerId)
+        public CharacterBattleVisual FindSummonVisualByOwner(int ownerId)
         {
             if (_visuals == null || !TryGetView(ownerId, out UnitView owner))
                 return null;
 
-            CharacterVisual visual = _visuals.Find(owner.Unit.Stats.Base.Id);
+            CharacterBattleVisual visual = _visuals.Find(owner.Unit.Stats.Base.Id);
             return visual != null && visual.SummonBodyMaterial != null ? visual : null;
         }
 
         /// <param name="visuals">캐릭터 몸체와 얼굴 데이터(전투 자원). null 이면 얼굴 없이 캡슐로 그린다.</param>
-        /// <param name="statusVisuals">상태 이름/색/아이콘(유닛 머리 위 상태 아이콘)과 몸체 재질. null 이면 기본 색과 이름 글자로 그린다.</param>
+        /// <param name="statusVisuals">상태 이름/색/아이콘(유닛 머리 위 상태 아이콘). null 이면 기본 색과 이름 글자로 그린다.</param>
+        /// <param name="statusEffects">상태에 걸린 동안의 몸체 재질. null 이면 몸체를 바꾸지 않는다.</param>
         /// <param name="sharedShield">실드가 있는 동안 유닛을 감싸는 공용 막. null 이면 막 없이 HP 바로만 실드를 보인다.</param>
         /// <param name="unitScale">몸 크기 배율. 유닛 뷰를 만들 때 읽는다.</param>
         /// <param name="facingYaw">팀마다 몸체가 바라볼 방향(도, 상대 진영 쪽). null 이면 모두 +z.</param>
         public void Build(
-            GameState state, BoardCoordinates coordinates, CharacterVisualCatalog visuals, StatusVisualCatalog statusVisuals,
-            SharedShield sharedShield, System.Func<float> unitScale, System.Func<Team, float> facingYaw = null)
+            GameState state, BoardCoordinates coordinates, BattleCharacterCatalog visuals, StatusVisualCatalog statusVisuals,
+            StatusEffectCatalog statusEffects, SharedShield sharedShield, System.Func<float> unitScale, System.Func<Team, float> facingYaw = null)
         {
             Clear();
             _coordinates = coordinates;
             _state = state;
             _visuals = visuals;
             _statusVisuals = statusVisuals;
+            _statusEffects = statusEffects;
             _sharedShield = sharedShield;
             _unitScale = unitScale;
             _builtScale = unitScale();
@@ -142,7 +145,7 @@ namespace MiniChess.Client.Units
             Sync();
         }
 
-        /// <summary>모든 유닛 뷰를 현재 코어 상태로 맞춘다. 뷰가 없는 유닛(새 소환물)은 뷰를 만든다.</summary>
+        /// <summary>모든 유닛 뷰를 현재 코어 상태로 맞춘다. 뷰가 없는 유닛(새 소환물)은 뷰를 만든다. 숨겨 둘 유닛의 몸체를 아직 받는 중이면 다음으로 미룬다.</summary>
         public void Sync()
         {
             if (_state == null)
@@ -150,7 +153,7 @@ namespace MiniChess.Client.Units
 
             foreach (Unit unit in _state.AllUnits())
             {
-                if (!_views.ContainsKey(unit.Id))
+                if (!_views.ContainsKey(unit.Id) && !IsWaitingForBody(unit))
                     _views[unit.Id] = CreateView(unit);
             }
 
@@ -327,10 +330,10 @@ namespace MiniChess.Client.Units
             float facing = _facingYaw?.Invoke(unit.Team) ?? 0f;
             UnitView view = UnitView.Create(
                 transform, unit, _builtScale, color, actedColor, ringColor, ringActedColor, facing,
-                FindFace(unit), _visuals?.FaceMask, _visuals?.FaceFrame, _statusVisuals, statusBadge, FindBodyPrefab(unit), _sharedShield);
+                FindFace(unit), _visuals?.Info?.FaceMask, _visuals?.Info?.FaceFrame, _statusVisuals, _statusEffects, statusBadge, FindBodyPrefab(unit), _sharedShield);
 
             // 소환물: 소환자 캐릭터의 소환물 모습(분신 → 그림자). 방금 소환된 것이면 바닥에서 솟아오른다.
-            CharacterVisual summonVisual = FindSummonVisual(unit);
+            CharacterBattleVisual summonVisual = FindSummonVisual(unit);
             view.ApplySummonLook(summonVisual);
             if (HideNewUnits)
                 view.AwaitSpawn();
@@ -340,6 +343,12 @@ namespace MiniChess.Client.Units
                 view.PlayAppear(appearDelay ?? summonVisual.SummonAppearDelay, summonVisual.SummonAppearTime);
 
             return view;
+        }
+
+        /// <summary>전투 전이라 아직 보이지 않을 유닛이고, 그 캐릭터의 전투 자원을 받는 중인지. 지금 만들면 캡슐이 된다.</summary>
+        private bool IsWaitingForBody(Unit unit)
+        {
+            return HideNewUnits && _visuals != null && !unit.IsSummon && !_visuals.IsLoaded(unit.Stats.Base.Id);
         }
 
         /// <summary>유닛의 몸체 모델 프리팹. 소환물은 자기 데이터가 없으면 소환자의 것을 쓴다. 없으면 null(캡슐).</summary>
@@ -358,12 +367,12 @@ namespace MiniChess.Client.Units
         /// <summary>유닛의 얼굴. 소환물은 자기 데이터가 없으면 소환자의 얼굴을 쓴다.</summary>
         private Sprite FindFace(Unit unit)
         {
-            if (_visuals == null)
+            if (_visuals?.Info == null)
                 return null;
 
-            Sprite face = _visuals.FindFace(unit.Stats.Base.Id);
+            Sprite face = _visuals.Info.FindFace(unit.Stats.Base.Id);
             if (face == null && unit.IsSummon && unit.SummonOwner != null)
-                face = _visuals.FindFace(unit.SummonOwner.Stats.Base.Id);
+                face = _visuals.Info.FindFace(unit.SummonOwner.Stats.Base.Id);
 
             return face;
         }

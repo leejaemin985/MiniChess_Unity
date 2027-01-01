@@ -27,6 +27,12 @@ namespace MiniChess.Client.Network
         /// <summary>기본 서버의 로비 주소(ws://Host:Port/LobbyPath). 로그인, 계정 API, 방 목록, 인게임 주소를 모두 이 주소에서 만든다.</summary>
         public static string ServerUrl => $"{Scheme}://{Host}:{Port}/{ProtocolInfo.LobbyPath}";
 
+        /// <summary>
+        /// 웹 빌드가 맵과 캐릭터 자원을 받는 주소(예: https://cdn.example.com/minichess). 이 아래에 ServerData 의 WebGL 폴더를 올린다.
+        /// 비우면 페이지와 같은 곳에서 받는다. 웹 말고는 자원이 모두 앱에 들어 있어 쓰지 않는다. 빌드할 때 읽는다(ContentBuildProcessor).
+        /// </summary>
+        public const string ContentUrl = "";
+
         /// <summary>서버 주소 입력 안내에 보이는 예시(같은 망의 다른 PC 의 서버).</summary>
         public static string AddressExample => $"192.168.100.23:{Port}";
 

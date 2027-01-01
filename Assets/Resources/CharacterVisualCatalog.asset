@@ -29,4 +29,3 @@ MonoBehaviour:
   faceFrame: {fileID: 0}
   basicAttackIcon: {fileID: 2302544442501315784, guid: 6ac4eabc7b871954aa7c2ce7117eb9d3, type: 3}
   skillCastIcon: {fileID: 21300000, guid: 0ced61aa1ddb16347b1de76ea2dc3da5, type: 3}
-  basicAttackEffect: {fileID: 2180478952364729171, guid: 74196e2ddc0552d4da604df8f17c894d, type: 3}

@@ -62,6 +62,14 @@ namespace MiniChess.Client.Tests
         /// <summary>LobbyContent, BattleContent 의 자원 속성(자동 속성). 타입 이름을 잡는다.</summary>
         private static readonly Regex ContentProperty = new Regex(@"^        public (\w+) \w+ \{ get; \}", RegexOptions.Multiline);
 
+        /// <summary>경기 때 따로 받는 자원이 있는 폴더.</summary>
+        private static readonly string[] Downloaded =
+        {
+            "/Art/Battle/", "/Art/CharacterVisuals/Battle/", "/Art/Effects/", "/Art/Maps/", "/Prefabs/P_",
+        };
+
+        private static readonly string[] YamlAssets = { ".asset", ".prefab", ".unity", ".mat", ".controller", ".overrideController", ".anim" };
+
         private static readonly Regex ResourcesLoad = new Regex(@"Resources\.Load<(\w+)>");
 
         /// <summary>클래스 바로 안(들여쓰기 8칸)의 메서드, 생성자, 속성 선언 줄. 이름을 잡는다.</summary>
@@ -130,8 +138,8 @@ namespace MiniChess.Client.Tests
         private static bool IsCharacterCode(SourceFile file) => file.Folder.Split('/').Contains("Characters");
 
         /// <summary>
-        /// 게임 내용 자원(LobbyContent, BattleContent 에 있는 자원 타입)을 Resources 에서 바로 불러오는 곳은 GameContent 뿐이다.
-        /// 원격에서 받게 되면 이곳만 바꾸므로, 뷰는 GameSession 이 넘긴 것만 쓴다. 타입으로 가릴 수 없는 GameObject(토큰)는 보지 않는다.
+        /// 게임 내용 자원(LobbyContent, BattleContent 에 있는 자원 타입)을 Resources 에서 바로 불러오는 곳은 GameContent 뿐이고, 따로 받는 자원(Addressables)은 ContentLoader 만 부른다.
+        /// 뷰는 넘겨받은 것만 쓴다. 타입으로 가릴 수 없는 GameObject(토큰)는 보지 않는다.
         /// </summary>
         [Fact]
         public void ContentAssets_AreLoadedOnlyByGameContent()
@@ -145,13 +153,58 @@ namespace MiniChess.Client.Tests
             Assert.Contains("SharedShield", contentTypes);
 
             var problems = new List<string>();
-            foreach (SourceFile file in files.Where(file => file.Path != "Bootstrap/GameContent.cs"))
+            foreach (SourceFile file in files)
             {
-                foreach (Match load in ResourcesLoad.Matches(file.CodeWithoutComments).Where(load => contentTypes.Contains(load.Groups[1].Value)))
+                string code = file.CodeWithoutComments;
+                foreach (Match load in ResourcesLoad.Matches(code).Where(load => file.Path != "Bootstrap/GameContent.cs" && contentTypes.Contains(load.Groups[1].Value)))
                     problems.Add($"{file.Path}: {load.Groups[1].Value} 를 Resources 에서 바로 불러온다(GameContent 가 불러 GameSession 이 넘긴다)");
+                if (file.Path != "Common/ContentLoader.cs" && Regex.IsMatch(code, @"\bAddressables\b"))
+                    problems.Add($"{file.Path}: Addressables 를 바로 부른다(ContentLoader 를 쓴다)");
             }
 
             Assert.True(problems.Count == 0, string.Join("\n", problems));
+        }
+
+        /// <summary>
+        /// 기본 앱에 들어가는 에셋(Resources, 빌드 씬)은 따로 받는 자원을 가리키지 않는다. 하나라도 가리키면 그 자원이 통째로 기본 앱에도 들어가 크기가 늘어난다.
+        /// 에셋 파일의 guid 를 따라가며 확인한다. 모델(fbx)의 머티리얼 연결은 보지 않는다.
+        /// </summary>
+        [Fact]
+        public void BaseApp_DoesNotReferenceDownloadedContent()
+        {
+            string assets = Path.Combine(RepositoryPaths.Root, "Assets");
+            var guidLine = new Regex(@"guid: ([0-9a-f]{32})");
+            Dictionary<string, string> paths = Directory.EnumerateFiles(assets, "*.meta", SearchOption.AllDirectories)
+                .Select(meta => (Guid: guidLine.Match(File.ReadAllText(meta)).Groups[1].Value, Path: meta.Substring(0, meta.Length - ".meta".Length)))
+                .Where(entry => entry.Guid.Length > 0 && File.Exists(entry.Path))
+                .ToDictionary(entry => entry.Guid, entry => entry.Path.Replace('\\', '/'));
+
+            string buildScenes = File.ReadAllText(Path.Combine(RepositoryPaths.Root, "ProjectSettings/EditorBuildSettings.asset"));
+            var open = new Queue<string>(Directory.EnumerateFiles(Path.Combine(assets, "Resources"), "*", SearchOption.AllDirectories)
+                .Where(path => !path.EndsWith(".meta"))
+                .Select(path => path.Replace('\\', '/'))
+                .Concat(guidLine.Matches(buildScenes).Select(match => paths[match.Groups[1].Value])));
+            var seen = new HashSet<string>(open);
+            var problems = new List<string>();
+            while (open.Count > 0)
+            {
+                string path = open.Dequeue();
+                if (Downloaded.Any(folder => path.Contains(folder)))
+                {
+                    problems.Add(path);
+                    continue;
+                }
+
+                if (!YamlAssets.Contains(Path.GetExtension(path)))
+                    continue;
+                foreach (Match match in guidLine.Matches(File.ReadAllText(path)))
+                {
+                    if (paths.TryGetValue(match.Groups[1].Value, out string next) && seen.Add(next))
+                        open.Enqueue(next);
+                }
+            }
+
+            Assert.True(problems.Count == 0, "기본 앱이 따로 받는 자원을 가리킨다:\n" + string.Join("\n", problems));
         }
 
         [Fact]

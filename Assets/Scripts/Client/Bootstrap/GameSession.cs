@@ -28,7 +28,7 @@ namespace MiniChess.Client.Bootstrap
     /// 상대에게 숨겨진 정보(상대 덫, 포격 조준 칸)는 시점 경기에 없으므로 이 클라이언트도 알 수 없다.
     /// 결과(시점 경기 + 이벤트)는 BattleScreen 의 BattlePresenter 가 연출하고, 타격 시점에 화면을 새 시점 경기로 바꾼다(ApplyView).
     /// 부분 파일: 로컬 경기 설정 접근자는 GameSession.LocalSettings, 온라인 접속과 대기방은 GameSession.Online,
-    /// 경기 화면을 여는 때와 결과 반영(연출 → ApplyView)은 GameSession.MatchView.
+    /// 경기 화면을 여는 때와 결과 반영(연출 → ApplyView)은 GameSession.MatchView, 맵과 전투 자원을 받고 기다리는 것은 GameSession.Content.
     /// </summary>
     public partial class GameSession : MonoBehaviour, ISelectionHost, IPlacementHost
     {
@@ -87,7 +87,7 @@ namespace MiniChess.Client.Bootstrap
         /// <summary>경기 진행(진행 창구, 명령, 보이는 경기, 조작 팀, 대기방 상태). Awake 에서 만든다.</summary>
         private MatchSession _match;
 
-        /// <summary>게임 내용 자원(로비, 전투). Awake 에서 로비 자원을 불러오고, 전투 자원은 경기 화면을 열 때 준비한다.</summary>
+        /// <summary>게임 내용 자원(로비, 전투). Awake 에서 로비 자원을 불러오고, 전투 자원은 경기가 정해지면 받는다.</summary>
         private GameContent _content;
 
         /// <summary>방 목록 조회(HTTP). 로비 연결과 따로 돈다.</summary>
@@ -98,9 +98,6 @@ namespace MiniChess.Client.Bootstrap
 
         /// <summary>앱이 백그라운드로 간 시각(UTC). 돌아왔을 때 멈춰 있던 시간을 잰다(Unity 시간은 멈춘 동안 흐르지 않을 수 있다).</summary>
         private DateTime _pausedAt;
-
-        /// <summary>맵 씬이 올라오기를 기다리는 경기(맵을 불러오는 중에 경기가 시작된 경우). 없으면 null.</summary>
-        private GameController _pendingBegin;
 
         /// <summary>로컬 경기의 실제 경기(판정 전용, 서버 역할). 온라인이면 null. MatchSession.Authority 참고.</summary>
         public GameController Authority => _match?.Authority;
@@ -152,8 +149,8 @@ namespace MiniChess.Client.Bootstrap
         /// <summary>서버를 기다리는 중인지(보낸 명령의 결과, 또는 끊긴 연결의 재접속). 기다리는 동안은 새 입력을 받지 않는다.</summary>
         public bool IsAwaitingServer => _match != null && _match.IsAwaitingServer;
 
-        /// <summary>행동 연출(공격 모션 → 타격)을 재생하는 중인지. 그동안 화면은 이전 상태를 보여 주므로 새 입력을 받지 않는다.</summary>
-        public bool IsPresenting => screen != null && screen.IsPresenting;
+        /// <summary>행동 연출(공격 모션 → 타격)을 재생하거나 자원을 기다리는 중인지. 그동안 화면은 이전 상태를 보여 주므로 새 입력을 받지 않는다.</summary>
+        public bool IsPresenting => IsPreparing || (screen != null && screen.IsPresenting);
 
         /// <summary>새 입력을 받지 않는 중인지(서버 결과 대기 또는 행동 연출 중).</summary>
         public bool IsBusy => IsAwaitingServer || IsPresenting;
@@ -227,9 +224,7 @@ namespace MiniChess.Client.Bootstrap
             screen.PresentingStarted += () => StatusChanged?.Invoke();
             screen.PresentingEnded += () => StatusChanged?.Invoke();
 
-            // 맵 씬은 시작 화면에서부터 미리 불러 둔다(배경으로 보이고, 경기 시작을 기다리게 하지 않게).
-            screen.LoadMap(mapScene, OnMapLoaded);
-
+            // 맵과 전투 자원은 기본 앱에 없고 경기가 정해지면 받는다(GameSession.Content).
             // 경기는 시작 화면의 접속 패널에서 방식을 고르면 시작한다(StartOnline / StartLocal).
             StatusChanged?.Invoke();
             RejoinIfAsked();
@@ -266,6 +261,7 @@ namespace MiniChess.Client.Bootstrap
             _match?.Online.Dispose();
             _roomList.Dispose();
             _http.Dispose();
+            _content?.Dispose();
         }
 
         /// <summary>

@@ -86,7 +86,7 @@ namespace MiniChess.Client.Presentation
             float hitTime = _units.GetHitTime(attackerId, UnitAction.Attack) ?? defaultHitDelay;
             if (target.HasValue)
                 hitTime += LaunchBasicAttackProjectile(attackerId, target.Value, hitTime);
-            ShowActionIcon(attackerId, _characterVisuals?.BasicAttackIcon);
+            ShowActionIcon(attackerId, _characterVisuals?.Info?.BasicAttackIcon);
 
             if (target.HasValue)
             {
@@ -157,7 +157,7 @@ namespace MiniChess.Client.Presentation
             if (_coordinates != null && used.Targets != null && used.Targets.Count > 0)
                 _units.FaceTowards(used.CasterId, _coordinates.ToWorld(used.Targets[0]));
             _units.PlayAction(used.CasterId, action);
-            ShowActionIcon(used.CasterId, _characterVisuals?.SkillCastIcon);
+            ShowActionIcon(used.CasterId, _characterVisuals?.Info?.SkillCastIcon);
             _skillEffects.PlayHandCast(used.CasterId, used.SkillId);
             if (_skillEffects.CastsOnMotionStart(used.SkillId))
                 _skillEffects.PlayCast(used.CasterId, used.SkillId);

@@ -40,7 +40,7 @@ namespace MiniChess.Client.Presentation
         private StatusEffectsView _statusEffects;
         private AttackEffectsView _attackEffects;
         private DamageNumbersView _damageNumbers;
-        private CharacterVisualCatalog _characterVisuals;
+        private BattleCharacterCatalog _characterVisuals;
         private Func<GameState> _state;
         private BoardCoordinates _coordinates;
 
@@ -107,7 +107,7 @@ namespace MiniChess.Client.Presentation
         }
 
         /// <param name="characterVisuals">캐릭터별 기본 공격 이펙트와 행동 아이콘(전투 자원). null 이면 그 연출만 빠진다.</param>
-        public void Build(BoardCoordinates coordinates, CharacterVisualCatalog characterVisuals)
+        public void Build(BoardCoordinates coordinates, BattleCharacterCatalog characterVisuals)
         {
             _coordinates = coordinates;
             _characterVisuals = characterVisuals;

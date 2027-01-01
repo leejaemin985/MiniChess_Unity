@@ -1,0 +1,435 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: Shared
+  m_EditorClassIdentifier: 
+  m_GroupName: Shared
+  m_Data:
+    m_SerializedData: []
+  m_GUID: 90c69ecec960dee468230ac3d526c92c
+  m_SerializeEntries:
+  - m_GUID: 05839f1a8049db445b449455d3793590
+    m_Address: Assets/KriptoFX/Realistic Effects Pack v4/Effects/Textures/Fire4.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0b531407e0f738c4d9a4db0a15901f11
+    m_Address: Assets/Art/Common/PNG (Black background)/light_01.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0c4da5b854c93244b96fc0ae24e9b103
+    m_Address: Assets/OrdosFX/Magic Slashes FX/Shaders/SlashShader.shader
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 0d5f08d2ba10b234bac38e4d3815dd98
+    m_Address: Assets/Art/Effects/BearTrap/BearTrap_Model.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 1369439435d4b9840b9e095f98a26099
+    m_Address: Assets/Art/Effects/Guard/Textures/T_Warrior_Noise.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 146aab4380f7e384e9c93010e2f34cbd
+    m_Address: Assets/Art/Effects/Guard/Textures/fx_guard_shield.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 1618e4ef4eb856b4b806f1541c36a8b1
+    m_Address: Assets/Art/Effects/BearTrap/Textures/T_BearTrap_Jaw_MetallicSmoothness.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 18cc8fe7d50c89741b56c1ae6a5baa66
+    m_Address: Assets/KriptoFX/Realistic Effects Pack v4/Effects/Shaders/RFX4_UberParticleShader.shader
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 1a59814e0d25c5f4594b43a112286690
+    m_Address: Assets/Art/Effects/Guard/Materials/FX_Guard_Glow.mat
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 204b306d6ca7fb449adebd165e5acb70
+    m_Address: Assets/Art/Effects/GardenerHandCast/Textures/Fire2.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 23b672701dcec25429ca3cbb224de49e
+    m_Address: Assets/OrdosFX/Magic Slashes FX/Meshes/SlashMesh1.fbx
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 264e7e2ae7de25947b10b5bdab01ca88
+    m_Address: Assets/Art/Animations/Idle_Wait_A.anim
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 27519e7ae6b1c6d4d8e0c70e50494d65
+    m_Address: Assets/OrdosFX/Magic Slashes FX/Meshes/SlashMesh5.fbx
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2abe731c0514d2c45b9a6dd691412dfa
+    m_Address: Assets/Art/Effects/ScytheSlash/Materials/M_ScytheSlash_Flecks.mat
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 2d360bbe3353c654294f3c6b924246bd
+    m_Address: Assets/Art/Effects/BearTrap/Textures/T_BearTrap_Jaw_Normal.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 324e2eef2facb0f41847920894a68726
+    m_Address: Assets/Art/Effects/BearTrap/Textures/T_BearTrap_Base_Normal.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 32915613d122667428b59fdf26339aa3
+    m_Address: Assets/Art/Effects/AssassinKunai/Textures/T_Kunai_Glow.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 36b6d7238c119354685ed7d2355b1ab9
+    m_Address: Assets/Art/Effects/BearTrap/Materials/M_BearTrap_Base.mat
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 39cdf0ddadd8a9244bc2296598b7534c
+    m_Address: Assets/Art/Effects/JudgmentImpact/Textures/T_JudgmentImpact_Star.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3b5eaa5a09e6b204085004ea02b03e38
+    m_Address: Assets/KriptoFX/Realistic Effects Pack v4/Effects/Shaders/RFX4_UberDistortion.shader
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3d58bedb1da3a8b4a9c051ed508acb9a
+    m_Address: Assets/Art/Effects/SculptorHit/Meshes/SculptorShards.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3eff46ca1df308e42a2357b47d18e16d
+    m_Address: Assets/Art/Effects/BearTrap/Textures/T_BearTrap_Jaw_BaseColor.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 3f293bfaa26b4fb43b588ac5f00678a0
+    m_Address: Assets/Art/Effects/WeaponTrail/Shaders/WeaponTrailDistortion.shader
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 426a8d487583e874fb34134539a91015
+    m_Address: Assets/Art/Animations/Dash.anim
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 441e489e835181c44a7569bde23bbcab
+    m_Address: Assets/Art/Animations/Slot_IdleAlt.anim
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 44f47db5199ce90438b38b64a3bcdce3
+    m_Address: Assets/Art/Effects/GardenerHandCast/Textures/Particle1.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 467c1d03b33f73145819cf2a4d305b25
+    m_Address: Assets/Art/Animations/Slot_Install.anim
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 46f583b8cccc65846baafb99cf541e56
+    m_Address: Assets/OrdosFX/Magic Slashes FX/Textures/ParticleRow.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 471af43248b68f942a1d24892d2bd096
+    m_Address: Assets/Art/Effects/BearTrap/Materials/M_BearTrap_Rim.mat
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 4921f43fba8996e4cb33b04364bf0fa4
+    m_Address: Assets/Art/Effects/GardenerHit/Materials/M_GardenerHit_ImpactRing.mat
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 4dd93a3590640d74fb7f33d976d3cf6d
+    m_Address: Assets/Art/Effects/BearTrap/Models/BearTrap_BaseBar.fbx
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 597304da21c7ed84e943eb995b64c184
+    m_Address: Assets/Art/Common/PNG (Transparent)/smoke_04.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 5d6e03760a32c994f8e85732fedf6526
+    m_Address: Assets/Art/Shared/Materials/M_CharacterToon_Base.mat
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 604ad2d0b02c7ef4d81e9a711740e8b7
+    m_Address: Assets/Art/MagicStone/M_MagicStone.mat
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 669f71bedbe30de42b88995b8aa6006b
+    m_Address: Assets/KriptoFX/Realistic Effects Pack v4/Effects/Textures/SmokeLoop1.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 6cb6d6cb93fcd2e4eb67f0c8028c8b4c
+    m_Address: Assets/OrdosFX/Magic Slashes FX/Textures/Slash2.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 73301f90c922ca2408680afcdcdc08c9
+    m_Address: Assets/OrdosFX/Magic Slashes FX/Textures/Slash1.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 745dfc8bb8ee4bc4aa44c640a17e8aa6
+    m_Address: Assets/Art/Effects/AimedShot/Materials/M_AimedShot_ImpactRing.mat
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 75e0d8ea0540ae9469735612757b2327
+    m_Address: Assets/Art/Effects/ArcherArrow/Textures/T_ArcherArrow_Spark.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 768ea339e4a34c44c91f88f2fddb72c3
+    m_Address: Assets/Art/Effects/BearTrap/Materials/M_BearTrap_Pan.mat
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7b0068ac5abc78841812e3c272c7099e
+    m_Address: Assets/Art/Effects/WarriorSmash/Materials/M_WarriorSmash_ImpactRing.mat
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7badf87401cca5b449f7233270c8995e
+    m_Address: Assets/KriptoFX/Realistic Effects Pack v4/Effects/Textures/TeleportParticles2.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7e671e89f590cef458d0a2d232ccb988
+    m_Address: Assets/OrdosFX/Magic Slashes FX/Shaders/SlashParticles.shader
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7eb52535c41d7e143b5fa6f550614090
+    m_Address: Assets/Art/Animations/Slot_Skill2.anim
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 8305102fb0f315d44a687bd8fdd44ee8
+    m_Address: Assets/Art/Effects/WeaponTrail/Shaders/WeaponTrail.shader
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 856e3b1a70ac15a41b3654231cb6d43d
+    m_Address: Assets/Art/Effects/BearTrap/Textures/T_BearTrap_Pan_Normal.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 88db5bf01afcef44ebbbacfd5b8e82c9
+    m_Address: Assets/Art/Effects/Guard/Materials/FX_Guard_Spark.mat
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 88eed2a5df14a2b489f87e0cf7a5419b
+    m_Address: Assets/Art/Effects/WarriorHit/Shaders/ShockwaveDistortion.shader
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 8bacd6c6f124ceb47a5d902284f40617
+    m_Address: Assets/Art/Effects/BearTrap/Textures/T_BearTrap_Pan_MetallicSmoothness.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 8bbe2dfbc4a435944ad27a3627d6fc46
+    m_Address: Assets/Art/Animations/Slot_Attack.anim
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 91165df292374a449aa2861e8982a7bb
+    m_Address: Assets/KriptoFX/Realistic Effects Pack v4/Effects/Textures/Distortion3.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 939d470edfbac5d4ea0b3ff4caafd409
+    m_Address: Assets/Art/Effects/SculptorSealHand/Materials/M_SculptorSealHand_Distortion.mat
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 99c8779115368f94fa70de5bf90d318e
+    m_Address: Assets/Art/Effects/WarriorSmash/Shaders/ShockConeDistortion.shader
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a055c390f7bfd854696f65bd1a36b0fc
+    m_Address: Assets/Art/Animations/Slot_Block.anim
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a252e2c9df95e954cb44db6cac3ff979
+    m_Address: Assets/Art/Battle/Tokens/Meshes/SM_TokenGem.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: a7a10476aa243c84aa3f2397f1b98804
+    m_Address: Assets/Art/Effects/BearTrap/Materials/M_BearTrap_Jaw.mat
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ab9a9976c50dc43449e5b348adc7066b
+    m_Address: Assets/Art/Effects/BearTrap/Textures/T_BearTrap_Pan_BaseColor.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b1c4838ca128ad441b92b13e4300dcf6
+    m_Address: Assets/OrdosFX/Magic Slashes FX/Textures/Noise.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: bc8d694c291068a46a826bdba9922113
+    m_Address: Assets/KriptoFX/Realistic Effects Pack v4/Effects/Textures/Trail4.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c098fe8a666c4c04e89a3806760d1d11
+    m_Address: Assets/KriptoFX/Realistic Effects Pack v4/Effects/Textures/rock_diff_cutout.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c229093f8fc2b3c4fbb021a83e7061bf
+    m_Address: Assets/Art/Common/PNG (Black background)/spark_01.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c54135388185d024c9a5c256d510e8be
+    m_Address: Assets/Art/Effects/BearTrap/Textures/T_BearTrap_Base_BaseColor.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c5495e46b5a4131498ff3c898f84c50c
+    m_Address: Assets/KriptoFX/Realistic Effects Pack v4/Effects/Textures/Distortion4.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c8622dec520534148bcb4c2fff5ad8ff
+    m_Address: Assets/Art/Effects/BearTrap/Models/BearTrap_Pan.fbx
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: cbd8866e1ef295840a93b6e60c08f5c7
+    m_Address: Assets/Art/Effects/BearTrap/Meshes/BearTrap_Jaw.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: cd6539125a2ae9c4aa7d270d5552b530
+    m_Address: Assets/Art/Animations/Slot_Uninstall.anim
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d0b3ceb93cc122d45be2571d48f34f05
+    m_Address: Assets/Art/Effects/AimedShot/Textures/T_AimedShot_ImpactRing.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d0fa429a2deb6634383d2dd3d0cc01f7
+    m_Address: Assets/Art/Common/PNG (Black background)/circle_03.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d1dbab53726ac374ebc09d773f1f3624
+    m_Address: Assets/Art/Effects/AimedShot/Textures/T_AimedShot_Spark.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d2b00d9048fd285409f5113e5bcc74f1
+    m_Address: Assets/Art/Effects/Guard/Materials/FX_Guard_Emblem.mat
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d67b20024488f3e418f32397c57bbb08
+    m_Address: Assets/KriptoFX/Realistic Effects Pack v4/Effects/Textures/TeleportParticles.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d77151c2509df40438948d3e83fece27
+    m_Address: Assets/Art/Animations/AC_Unit.controller
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d9db5347acf2efa4e869c17930c57f96
+    m_Address: Assets/Art/Effects/SculptorSealHand/Materials/M_SculptorSealHand_Fog.mat
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: dd74f5facda14f049a4d6ba94df55aeb
+    m_Address: Assets/Art/Effects/Guard/Shaders/WeaponGhostRim.shader
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e0693708a3590954bb24f1ad6a5789c1
+    m_Address: Assets/Art/Effects/BearTrap/Textures/T_BearTrap_Base_MetallicSmoothness.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ebcae51cedc9e32439e87a6086e3453b
+    m_Address: Assets/Art/Animations/AM_DashBody.mask
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: edf40793540affd4f8362b74b5032bf0
+    m_Address: Assets/Art/Animations/Slot_Skill1.anim
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f0ae0219b5fc17c4ab0f4c8ea6686170
+    m_Address: Assets/Art/Shared/Shaders/CharacterToon.shader
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f0cc3507fdaaae7439978fa970280edb
+    m_Address: Assets/Art/Common/PNG (Black background)/star_06.png
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f8150b58974f7b24389ed999e73f6dd9
+    m_Address: Assets/Art/MagicStone/MagicStone.shader
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f9712c24d4bc38e44b68eae31a0df070
+    m_Address: Assets/Art/Effects/JudgmentImpact/Materials/M_JudgmentImpact_Ring.mat
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: f9b69bd42c84e2d4a96110300c91da2a
+    m_Address: Assets/Art/Effects/JudgmentImpact/Materials/M_JudgmentImpact_Star.mat
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: c5978b8ccd998f6499aa7c39bedd16e9, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: d75aa61cdc1fcbe449041dbfad4eba1d, type: 2}
+    - {fileID: 11400000, guid: 640c75f6794e5834caf7c1bbac928e23, type: 2}

@@ -1,0 +1,68 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ee818994a54b9e5fe695f56a8b59646e, type: 3}
+  m_Name: ASSASSIN
+  m_EditorClassIdentifier: 
+  characterId: ASSASSIN
+  bodyPrefab: {fileID: 9111547358898651505, guid: 61fe50e6b0fa62e4d88d4ea485867259, type: 3}
+  animatorController: {fileID: 22100000, guid: ddc61a87c66b93a4798de88e66cc7aed, type: 2}
+  weaponPrefab: {fileID: 4218174725033435824, guid: 803a4ce002f16a343a148c7adb79fbc3, type: 3}
+  offHandWeaponPrefab: {fileID: 4218174725033435824, guid: 3168f49ef34390f4e9c30bb0b53ff9fe, type: 3}
+  companions: []
+  installStance:
+    enabled: 0
+    stowBone: 0
+    stowPosition: {x: 0, y: 0, z: 0}
+    stowEulerAngles: {x: 0, y: 0, z: 0}
+    deployPrefab: {fileID: 0}
+    deployPosition: {x: 0, y: 0, z: 0}
+    deployEulerAngles: {x: 0, y: 0, z: 0}
+    bodyPosition: {x: 0, y: 0, z: 0}
+    bodyYaw: 0
+  basicAttackEffect: {fileID: 2468013579246801357, guid: 314535b4b992ade4fa5ab89938d8ca11, type: 3}
+  basicAttackProjectile: {fileID: 0}
+  summonBodyMaterial: {fileID: 0}
+  summonAura: {fileID: 0}
+  summonSpawnEffect: {fileID: 0}
+  summonAppearDelay: 0.25
+  summonAppearTime: 0.35
+  summonVanishEffect: {fileID: 0}
+  summonBasicAttackEffect: {fileID: 0}
+  skillEffects:
+  - skillId: ASSASSIN_CHAIN_SLASH
+    prefab: {fileID: 0}
+    castEffect: {fileID: 0}
+    castOnMotionStart: 0
+    hitEffect: {fileID: 0}
+    projectileEffect: {fileID: 0}
+    throwToAreaCenter: 0
+    pathEffect: {fileID: 0}
+    travelEffect: {fileID: 0}
+    strikeEffect: {fileID: 0}
+    warpEffect: {fileID: 0}
+    pushEffect: {fileID: 0}
+    chainStrikeEffect: {fileID: 1342942935608503998, guid: ec9be3de64bca734ba751d4aae11519d, type: 3}
+    handCastEffect: {fileID: 0}
+  - skillId: ASSASSIN_SHURIKEN
+    prefab: {fileID: 0}
+    castEffect: {fileID: 0}
+    castOnMotionStart: 0
+    hitEffect: {fileID: 0}
+    projectileEffect: {fileID: 7720915533180264003, guid: 5ad2b1c429f43bb40b43633192769bbd, type: 3}
+    throwToAreaCenter: 0
+    pathEffect: {fileID: 0}
+    travelEffect: {fileID: 0}
+    strikeEffect: {fileID: 0}
+    warpEffect: {fileID: 0}
+    pushEffect: {fileID: 0}
+    chainStrikeEffect: {fileID: 0}
+    handCastEffect: {fileID: 0}

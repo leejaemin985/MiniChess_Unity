@@ -1,0 +1,82 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ee818994a54b9e5fe695f56a8b59646e, type: 3}
+  m_Name: SCYTHE
+  m_EditorClassIdentifier: 
+  characterId: SCYTHE
+  bodyPrefab: {fileID: 6905493466218555885, guid: 523d31fe78c2a5849bbd9a6f164cbbc6, type: 3}
+  animatorController: {fileID: 22100000, guid: ccb1a34a18bf9e242af1d3ea2efddb7b, type: 2}
+  weaponPrefab: {fileID: 6679782776711041027, guid: 4f5e9ea2ea781794fbc2ed43f7fddb16, type: 3}
+  offHandWeaponPrefab: {fileID: 0}
+  companions: []
+  installStance:
+    enabled: 0
+    stowBone: 0
+    stowPosition: {x: 0, y: 0, z: 0}
+    stowEulerAngles: {x: 0, y: 0, z: 0}
+    deployPrefab: {fileID: 0}
+    deployPosition: {x: 0, y: 0, z: 0}
+    deployEulerAngles: {x: 0, y: 0, z: 0}
+    bodyPosition: {x: 0, y: 0, z: 0}
+    bodyYaw: 0
+  basicAttackEffect: {fileID: 2468013579246801357, guid: b0d0899ad649dd441b43f842ce697bc6, type: 3}
+  basicAttackProjectile: {fileID: 0}
+  summonBodyMaterial: {fileID: 2100000, guid: c030161f27dc6e6469a54a0e00dc64a7, type: 2}
+  summonAura: {fileID: 7974265882471180318, guid: d25ea68fdbb399249a4e598e20290a6e, type: 3}
+  summonSpawnEffect: {fileID: 8268960800848127791, guid: 24165d0e5b9cf1e4fa7c95b48b02d718, type: 3}
+  summonAppearDelay: 0.25
+  summonAppearTime: 0.35
+  summonVanishEffect: {fileID: 7593671798575732043, guid: 91fade79fc19271408734252ac4e1ff5, type: 3}
+  summonBasicAttackEffect: {fileID: 7929370044664345516, guid: 9db018b5c968ba140aa2c5071e013f25, type: 3}
+  skillEffects:
+  - skillId: SCYTHE_SLASH
+    prefab: {fileID: 1700942929423879358, guid: 54b8fda904deac147ba8d5670dc26240, type: 3}
+    castEffect: {fileID: 0}
+    castOnMotionStart: 0
+    hitEffect: {fileID: 0}
+    projectileEffect: {fileID: 0}
+    throwToAreaCenter: 0
+    pathEffect: {fileID: 0}
+    travelEffect: {fileID: 0}
+    strikeEffect: {fileID: 0}
+    warpEffect: {fileID: 0}
+    pushEffect: {fileID: 0}
+    chainStrikeEffect: {fileID: 0}
+    handCastEffect: {fileID: 0}
+  - skillId: SCYTHE_CLONE_SWAP
+    prefab: {fileID: 0}
+    castEffect: {fileID: 0}
+    castOnMotionStart: 0
+    hitEffect: {fileID: 0}
+    projectileEffect: {fileID: 0}
+    throwToAreaCenter: 0
+    pathEffect: {fileID: 0}
+    travelEffect: {fileID: 0}
+    strikeEffect: {fileID: 0}
+    warpEffect: {fileID: 3169119360114960061, guid: 5c445d31802452443a257e024c54dadd, type: 3}
+    pushEffect: {fileID: 0}
+    chainStrikeEffect: {fileID: 0}
+    handCastEffect: {fileID: 0}
+  - skillId: SCYTHE_CLONE_BLINK
+    prefab: {fileID: 0}
+    castEffect: {fileID: 0}
+    castOnMotionStart: 0
+    hitEffect: {fileID: 0}
+    projectileEffect: {fileID: 0}
+    throwToAreaCenter: 0
+    pathEffect: {fileID: 0}
+    travelEffect: {fileID: 0}
+    strikeEffect: {fileID: 0}
+    warpEffect: {fileID: 3169119360114960061, guid: 5c445d31802452443a257e024c54dadd, type: 3}
+    pushEffect: {fileID: 0}
+    chainStrikeEffect: {fileID: 0}
+    handCastEffect: {fileID: 0}

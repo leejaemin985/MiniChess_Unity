@@ -9,13 +9,11 @@ namespace MiniChess.Client.Visuals.Effects
     /// 코어 칸 효과 종류(CellEffectKinds) → 칸 이펙트 프리팹. 목록에 없는 종류는 칸 색조/표식으로만 표시한다.
     ///   - 상주(prefab): 칸 효과가 있는 동안 깔려 있다(장판, 설치된 덫).
     ///   - 발동(triggerEffect): 칸 효과가 발동한 순간 그 칸에서 한 번 재생한다(덫이 닫힘 등). 숨겨진 상대 덫도 발동은 보인다.
-    /// GameSession 에 직접 연결하거나, Resources/FieldEffectCatalog 에 두면 자동으로 불러온다.
+    /// 전투 공용 자원(BattleCommonAssets)에 들어 있어 경기에 들어갈 때 받는다.
     /// </summary>
     [CreateAssetMenu(menuName = "MiniChess/Field Effect Catalog", fileName = "FieldEffectCatalog")]
     public class FieldEffectCatalog : ScriptableObject
     {
-        public const string ResourcePath = "FieldEffectCatalog";
-
         [Serializable]
         private class Entry
         {

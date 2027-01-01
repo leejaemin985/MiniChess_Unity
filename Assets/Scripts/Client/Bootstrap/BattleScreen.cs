@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using MiniChess.Client.Board;
 using MiniChess.Client.Common;
@@ -114,10 +115,10 @@ namespace MiniChess.Client.Bootstrap
             boardView.HasFieldVisual = fieldEffectsView.HasVisual;
         }
 
-        /// <summary>맵 씬을 불러온다(비우면 MapLoader 의 기본 맵). 끝나면 loaded 에 등록표를 넘긴다(불러오지 못했으면 null).</summary>
-        public void LoadMap(string sceneName, Action<MapSceneSettings> loaded)
+        /// <summary>맵 씬을 받아 불러온다(비우면 MapLoader 의 기본 맵). 불러오지 못했으면 IsMapLoaded 가 false 로 남는다.</summary>
+        public IEnumerator LoadMap(ContentLoader loader, string sceneName)
         {
-            StartCoroutine(mapLoader.Load(sceneName, loaded));
+            return mapLoader.Load(loader, sceneName, null);
         }
 
         /// <summary>맵 씬의 칸이 game 의 판과 맞는지 보고 판 좌표를 만든다. 맞지 않으면(칸/벽 위치 등) 보이는 판과 판정이 어긋나므로 false.</summary>
@@ -147,14 +148,20 @@ namespace MiniChess.Client.Bootstrap
             tokensView.Sync(state);
             unitSpawnView.Build(state, battle.SpawnLight);
             // 몸체는 자기 시작 구역에서 상대 쪽(보드 중심 방향)을 본다 = 그 팀 화면의 카메라 방향.
-            unitsView.Build(state, coordinates, battle.Characters, battle.Statuses, battle.SharedShield, () => options.UnitScale, GetViewYaw);
+            unitsView.Build(state, coordinates, battle.Characters, battle.Statuses, battle.StatusEffects, battle.SharedShield, () => options.UnitScale, GetViewYaw);
             attackEffectsView.Build(coordinates);
             skillEffectsView.Build(coordinates, battle.SkillEffects);
-            statusEffectsView.Build(battle.Statuses);
+            statusEffectsView.Build(battle.StatusEffects);
             presenter.Build(coordinates, battle.Characters);
             cameraRig.Frame(coordinates, cameraSettings, cameraSettings.FaceLocalTeam ? GetViewYaw(viewTeam) : 0f);
             cameraInput.Initialize(cameraRig, cameraSettings, boardInput);
             boardInput.Initialize(cameraRig.Camera, coordinates, unitsView);
+        }
+
+        /// <summary>캐릭터 전투 자원을 더 받은 뒤: 그동안 미룬 유닛 뷰를 만든다(전투가 시작될 때까지 숨겨 둔다).</summary>
+        public void CreateWaitingUnits()
+        {
+            unitsView.Sync();
         }
 
         /// <summary>이벤트를 연출하고, 타격 시점(없으면 바로)에 apply 를 부른다. 연출 중에 온 것은 차례를 기다린다.</summary>

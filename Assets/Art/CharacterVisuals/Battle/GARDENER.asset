@@ -1,0 +1,68 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ee818994a54b9e5fe695f56a8b59646e, type: 3}
+  m_Name: GARDENER
+  m_EditorClassIdentifier: 
+  characterId: GARDENER
+  bodyPrefab: {fileID: 7186889496348794747, guid: 6a7b7c6a774824c4eac077c5046209d8, type: 3}
+  animatorController: {fileID: 22100000, guid: 909d9ff939c94e3f86709082caba4e9c, type: 2}
+  weaponPrefab: {fileID: 7053869342652293654, guid: cb282fffbe2b16f4dae737cdd4a907ce, type: 3}
+  offHandWeaponPrefab: {fileID: 0}
+  companions: []
+  installStance:
+    enabled: 0
+    stowBone: 0
+    stowPosition: {x: 0, y: 0, z: 0}
+    stowEulerAngles: {x: 0, y: 0, z: 0}
+    deployPrefab: {fileID: 0}
+    deployPosition: {x: 0, y: 0, z: 0}
+    deployEulerAngles: {x: 0, y: 0, z: 0}
+    bodyPosition: {x: 0, y: 0, z: 0}
+    bodyYaw: 0
+  basicAttackEffect: {fileID: 7800850799082314259, guid: f7194f32dd1ecd04d9c2863386c43f29, type: 3}
+  basicAttackProjectile: {fileID: 0}
+  summonBodyMaterial: {fileID: 0}
+  summonAura: {fileID: 0}
+  summonSpawnEffect: {fileID: 0}
+  summonAppearDelay: 0.25
+  summonAppearTime: 0.35
+  summonVanishEffect: {fileID: 0}
+  summonBasicAttackEffect: {fileID: 0}
+  skillEffects:
+  - skillId: GARDENER_SINGLE_SHIELD
+    prefab: {fileID: 0}
+    castEffect: {fileID: 0}
+    castOnMotionStart: 0
+    hitEffect: {fileID: 1876635879352326416, guid: 341402efcbc98b145a4695d655016997, type: 3}
+    projectileEffect: {fileID: 0}
+    throwToAreaCenter: 0
+    pathEffect: {fileID: 0}
+    travelEffect: {fileID: 0}
+    strikeEffect: {fileID: 0}
+    warpEffect: {fileID: 0}
+    pushEffect: {fileID: 0}
+    chainStrikeEffect: {fileID: 0}
+    handCastEffect: {fileID: 1728049088316190302, guid: 7cec8798a4cb7caca6ae12b96b0f21de, type: 3}
+  - skillId: GARDENER_HEALING_MEADOW
+    prefab: {fileID: 0}
+    castEffect: {fileID: 0}
+    castOnMotionStart: 0
+    hitEffect: {fileID: 0}
+    projectileEffect: {fileID: 0}
+    throwToAreaCenter: 0
+    pathEffect: {fileID: 0}
+    travelEffect: {fileID: 0}
+    strikeEffect: {fileID: 0}
+    warpEffect: {fileID: 0}
+    pushEffect: {fileID: 0}
+    chainStrikeEffect: {fileID: 0}
+    handCastEffect: {fileID: 8645194598895337227, guid: f39e55bc256e4468a8529707330de8e3, type: 3}

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using MiniChess.Client.Common;
 using MiniChess.Client.Visuals;
+using MiniChess.Client.Visuals.Effects;
 using MiniChess.Core.State;
 using MiniChess.Core.Statuses;
 using UnityEngine;
@@ -27,9 +28,9 @@ namespace MiniChess.Client.Units
         private UnitBody _body;
         private UnitOverhead _overhead;
         private UnitMotion _motion;
-        private StatusVisualCatalog _statusVisuals;
+        private StatusEffectCatalog _statusEffects;
         /// <summary>지금 몸체 머티리얼을 정한 상태 표시(없으면 null). 바뀔 때 굳기/깨지기 연출 시간을 여기서 읽는다.</summary>
-        private StatusVisual _bodyStatus;
+        private StatusEffectEntry _bodyStatus;
         private Color _teamColor;
         private Color _actedColor;
 
@@ -45,6 +46,7 @@ namespace MiniChess.Client.Units
         /// <param name="faceMask">얼굴 마스크 모양. null 이면 원.</param>
         /// <param name="frameShape">얼굴 테두리 모양. null 이면 원.</param>
         /// <param name="statusVisuals">상태 이름/색/아이콘. null 이면 상태를 기본 색과 이름 글자로 그린다.</param>
+        /// <param name="statusEffects">상태에 걸린 동안의 몸체 재질. null 이면 몸체를 바꾸지 않는다.</param>
         /// <param name="statusStyle">상태 배지 모양(UnitsView 인스펙터 값, 공유). null 이면 기본값.</param>
         /// <param name="bodyPrefab">캐릭터 모델 프리팹. null 이면 캡슐.</param>
         /// <param name="sharedShield">실드가 있는 동안 몸을 감싸는 공용 막 프리팹. null 이면 막 없이 HP 바로만 실드를 보인다.</param>
@@ -54,7 +56,7 @@ namespace MiniChess.Client.Units
         public static UnitView Create(
             Transform parent, Unit unit, float unitScale, Color teamColor, Color actedColor, Color ringColor, Color ringActedColor, float facingYaw,
             Sprite face, Sprite faceMask = null, Sprite frameShape = null,
-            StatusVisualCatalog statusVisuals = null, StatusBadgeStyle statusStyle = null, GameObject bodyPrefab = null, SharedShield sharedShield = null)
+            StatusVisualCatalog statusVisuals = null, StatusEffectCatalog statusEffects = null, StatusBadgeStyle statusStyle = null, GameObject bodyPrefab = null, SharedShield sharedShield = null)
         {
             var root = new GameObject($"Unit {unit.Id} {unit.Team} {unit.Stats.Base.Id}");
             root.transform.SetParent(parent, false);
@@ -63,7 +65,7 @@ namespace MiniChess.Client.Units
             view.Unit = unit;
             view._teamColor = teamColor;
             view._actedColor = actedColor;
-            view._statusVisuals = statusVisuals;
+            view._statusEffects = statusEffects;
             float scale = unit.IsSummon ? SummonScale : 1f;
             // 이동은 유닛 루트, 방향 전환은 몸체가 담당하므로 피격 반동은 그 사이의 전용 축에서 한다.
             view._recoil = new GameObject("Recoil").transform;
@@ -82,7 +84,7 @@ namespace MiniChess.Client.Units
         /// 소환물 모습을 소환자 캐릭터의 소환물 데이터로 바꾼다(분신 → 그림자 몸, 발밑 연기, 보라빛 얼굴).
         /// 기본 몸체 머티리얼이 있으면 팀 색 대신 그 머티리얼로 그린다(팀은 발밑 고리로 구분). 데이터가 없으면 그대로(옅은 팀 색).
         /// </summary>
-        public void ApplySummonLook(CharacterVisual visual)
+        public void ApplySummonLook(CharacterBattleVisual visual)
         {
             if (visual == null || visual.SummonBodyMaterial == null)
                 return;
@@ -213,7 +215,7 @@ namespace MiniChess.Client.Units
         /// </summary>
         private void SyncBodyMaterial()
         {
-            StatusVisual next = FindBodyStatus();
+            StatusEffectEntry next = FindBodyStatus();
             if (next == _bodyStatus)
                 return;
 
@@ -229,14 +231,14 @@ namespace MiniChess.Client.Units
         }
 
         /// <summary>걸린 상태 중 몸체 머티리얼이 지정된 첫 상태(먼저 걸린 상태 우선). 없으면 null(원래 머티리얼).</summary>
-        private StatusVisual FindBodyStatus()
+        private StatusEffectEntry FindBodyStatus()
         {
-            if (_statusVisuals == null)
+            if (_statusEffects == null)
                 return null;
 
             foreach (StatusEffect status in Unit.Statuses)
             {
-                StatusVisual visual = _statusVisuals.Find(status.Definition.Id);
+                StatusEffectEntry visual = _statusEffects.Find(status.Definition.Id);
                 if (visual != null && visual.BodyMaterial != null)
                     return visual;
             }

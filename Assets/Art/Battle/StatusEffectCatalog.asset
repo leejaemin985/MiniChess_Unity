@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a14a5721f74d2aeeba1f0eb3b46caf79, type: 3}
+  m_Name: StatusEffectCatalog
+  m_EditorClassIdentifier: 
+  entries:
+  - statusId: GUARD
+    bodyMaterial: {fileID: 0}
+    bodyApplyTime: 0
+    bodyRemoveTime: 0
+    applyEffect: {fileID: 0}
+    removeEffect: {fileID: 0}
+    reactionEffect: {fileID: 7019827799979852942, guid: 929dde982abe5914eaf1e00fffc41a20, type: 3}
+  - statusId: SEALED
+    bodyMaterial: {fileID: 2100000, guid: 604ad2d0b02c7ef4d81e9a711740e8b7, type: 2}
+    bodyApplyTime: 0.45
+    bodyRemoveTime: 0.6
+    freezeAnimation: 1
+    applyEffect: {fileID: 1028595833780061505, guid: 411f4b93c0414344982e6207309651dd, type: 3}
+    removeEffect: {fileID: 538572997766474710, guid: 3a9d60b3186d3b94b84ac3c6263483c1, type: 3}
+    reactionEffect: {fileID: 0}

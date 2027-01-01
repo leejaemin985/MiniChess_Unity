@@ -5,7 +5,7 @@ using UnityEngine;
 namespace MiniChess.Client.Editor
 {
     /// <summary>
-    /// 토큰 보석(팔각 마름모) 메시를 에셋으로 저장한다(TokensView 가 Resources 에서 불러 쓴다).
+    /// 토큰 보석(팔각 마름모) 메시를 에셋으로 저장한다(토큰 프리팹이 쓴다).
     /// 모양은 시안 3면도(정면/측면/윗면) 비율: 윗면은 네 모서리를 깎은 정사각형(팔각형), 위아래로 꼭짓점이 뾰족하게 모인다.
     ///   - 폭 1(가로·세로 같음), 높이 Height. 중심 = 원점(적도 높이).
     ///   - 정면에서 큰 삼각형 면(긴 변)이 앞을 보고, 양옆에 깎인 모서리 면이 좁게 보인다. 측면도 같다.
@@ -13,7 +13,7 @@ namespace MiniChess.Client.Editor
     /// </summary>
     public static class TokenGemMeshBuilder
     {
-        public const string MeshPath = "Assets/Resources/Tokens/Meshes/SM_TokenGem.asset";
+        public const string MeshPath = "Assets/Art/Battle/Tokens/Meshes/SM_TokenGem.asset";
 
         /// <summary>높이 / 폭(시안 정면 524 / 360).</summary>
         private const float Height = 1.46f;

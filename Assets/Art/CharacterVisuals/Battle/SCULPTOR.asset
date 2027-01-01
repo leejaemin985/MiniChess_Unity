@@ -1,0 +1,73 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ee818994a54b9e5fe695f56a8b59646e, type: 3}
+  m_Name: SCULPTOR
+  m_EditorClassIdentifier: 
+  characterId: SCULPTOR
+  bodyPrefab: {fileID: 1235320653863351724, guid: 854e6104138a78548b3ba02cbaea6c3d, type: 3}
+  animatorController: {fileID: 22100000, guid: e95180d7bb58b5448acaafc14b9684d4, type: 2}
+  weaponPrefab: {fileID: 6767238191932605198, guid: cc62992dc1986894996af2c9a4aea87a, type: 3}
+  offHandWeaponPrefab: {fileID: 1419798557382917141, guid: 58d96a9a0555fcf42866a5a44309585b, type: 3}
+  companions:
+  - prefab: {fileID: 4020667378622185995, guid: 5fcc5bd7e19ee6fbe9528e839b9ca405, type: 3}
+    localPosition: {x: 0, y: 0, z: 0}
+    localEulerAngles: {x: 0, y: 0, z: 0}
+    followBone: 0
+    bone: 0
+  installStance:
+    enabled: 0
+    stowBone: 0
+    stowPosition: {x: 0, y: 0, z: 0}
+    stowEulerAngles: {x: 0, y: 0, z: 0}
+    deployPrefab: {fileID: 0}
+    deployPosition: {x: 0, y: 0, z: 0}
+    deployEulerAngles: {x: 0, y: 0, z: 0}
+    bodyPosition: {x: 0, y: 0, z: 0}
+    bodyYaw: 0
+  basicAttackEffect: {fileID: 7800850799082314259, guid: cbd8bcee20986a16d56602dda5d16399, type: 3}
+  basicAttackProjectile: {fileID: 0}
+  summonBodyMaterial: {fileID: 0}
+  summonAura: {fileID: 0}
+  summonSpawnEffect: {fileID: 0}
+  summonAppearDelay: 0.25
+  summonAppearTime: 0.35
+  summonVanishEffect: {fileID: 0}
+  summonBasicAttackEffect: {fileID: 0}
+  skillEffects:
+  - skillId: SCULPTOR_CORRECTION
+    prefab: {fileID: 0}
+    castEffect: {fileID: 5720093845202715559, guid: a3f4252117bf3d8499e3738c4e683c57, type: 3}
+    castOnMotionStart: 0
+    hitEffect: {fileID: 0}
+    projectileEffect: {fileID: 0}
+    throwToAreaCenter: 0
+    pathEffect: {fileID: 0}
+    travelEffect: {fileID: 0}
+    strikeEffect: {fileID: 0}
+    warpEffect: {fileID: 0}
+    pushEffect: {fileID: 7308400959056003178, guid: 50403b8c7f396bb47aa5a294878fc213, type: 3}
+    chainStrikeEffect: {fileID: 0}
+    handCastEffect: {fileID: 0}
+  - skillId: SCULPTOR_SEAL
+    prefab: {fileID: 0}
+    castEffect: {fileID: 0}
+    castOnMotionStart: 0
+    hitEffect: {fileID: 0}
+    projectileEffect: {fileID: 0}
+    throwToAreaCenter: 0
+    pathEffect: {fileID: 0}
+    travelEffect: {fileID: 0}
+    strikeEffect: {fileID: 0}
+    warpEffect: {fileID: 0}
+    pushEffect: {fileID: 0}
+    chainStrikeEffect: {fileID: 0}
+    handCastEffect: {fileID: 5296578751883087239, guid: eb17905a7bdc7f64597bd1906828fa6a, type: 3}

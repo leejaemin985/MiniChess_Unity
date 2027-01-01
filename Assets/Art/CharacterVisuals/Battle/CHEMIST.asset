@@ -1,0 +1,68 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ee818994a54b9e5fe695f56a8b59646e, type: 3}
+  m_Name: CHEMIST
+  m_EditorClassIdentifier: 
+  characterId: CHEMIST
+  bodyPrefab: {fileID: 2201780198458267048, guid: e8e58c5bf29308742b608badd8aaca47, type: 3}
+  animatorController: {fileID: 22100000, guid: ad50497ef55a5414ca8b1b861a5557ba, type: 2}
+  weaponPrefab: {fileID: 5943696220370149369, guid: 04b0b82ce05fe514fa0a68e701241a71, type: 3}
+  offHandWeaponPrefab: {fileID: 0}
+  companions: []
+  installStance:
+    enabled: 0
+    stowBone: 0
+    stowPosition: {x: 0, y: 0, z: 0}
+    stowEulerAngles: {x: 0, y: 0, z: 0}
+    deployPrefab: {fileID: 0}
+    deployPosition: {x: 0, y: 0, z: 0}
+    deployEulerAngles: {x: 0, y: 0, z: 0}
+    bodyPosition: {x: 0, y: 0, z: 0}
+    bodyYaw: 0
+  basicAttackEffect: {fileID: 0}
+  basicAttackProjectile: {fileID: 7301014002366208029, guid: 3d048460be0d93343b571a8a5f14a23e, type: 3}
+  summonBodyMaterial: {fileID: 0}
+  summonAura: {fileID: 0}
+  summonSpawnEffect: {fileID: 0}
+  summonAppearDelay: 0.25
+  summonAppearTime: 0.35
+  summonVanishEffect: {fileID: 0}
+  summonBasicAttackEffect: {fileID: 0}
+  skillEffects:
+  - skillId: CHEMIST_POISON_GAS
+    prefab: {fileID: 0}
+    castEffect: {fileID: 0}
+    castOnMotionStart: 0
+    hitEffect: {fileID: 0}
+    projectileEffect: {fileID: 7301014002366208029, guid: 2387b9d41e3ff184394c818b76853d19, type: 3}
+    throwToAreaCenter: 1
+    pathEffect: {fileID: 0}
+    travelEffect: {fileID: 0}
+    strikeEffect: {fileID: 0}
+    warpEffect: {fileID: 0}
+    pushEffect: {fileID: 0}
+    chainStrikeEffect: {fileID: 0}
+    handCastEffect: {fileID: 8648652045324895860, guid: 370c48a9c65f7c246a57124bf3be3a45, type: 3}
+  - skillId: CHEMIST_ROOT_TRAP
+    prefab: {fileID: 0}
+    castEffect: {fileID: 6247382318637519767, guid: a0d3fb692c3ab2744a8a1f1dbfa95619, type: 3}
+    castOnMotionStart: 1
+    hitEffect: {fileID: 0}
+    projectileEffect: {fileID: 0}
+    throwToAreaCenter: 0
+    pathEffect: {fileID: 0}
+    travelEffect: {fileID: 0}
+    strikeEffect: {fileID: 0}
+    warpEffect: {fileID: 0}
+    pushEffect: {fileID: 0}
+    chainStrikeEffect: {fileID: 0}
+    handCastEffect: {fileID: 0}

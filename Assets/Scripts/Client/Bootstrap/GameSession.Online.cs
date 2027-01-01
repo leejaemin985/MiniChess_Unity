@@ -160,7 +160,7 @@ namespace MiniChess.Client.Bootstrap
         /// <summary>보이던 경기 화면(온라인 경기, 로컬 경기)과 기다리던 경기 시작을 버린다.</summary>
         private void ClearMatchView()
         {
-            _pendingBegin = null;
+            ClearPending();
             Selection.Deselect();
             // 남은 연출이 끝나며 이전 경기 화면을 다시 걸지 않게(ApplyView) 버린다.
             screen.ClearPresentation();
@@ -196,7 +196,13 @@ namespace MiniChess.Client.Bootstrap
             if (message != null && ReturnToLoginIfExpired(message))
                 return;
             if (message != null)
+            {
+                // 자원을 받는 사이 경기가 끊겼으면 받은 뒤에 그 경기를 열지 않는다.
+                if (Game == null)
+                    ClearPending();
                 ReportFailure(message);
+            }
+
             StatusChanged?.Invoke();
         }
     }

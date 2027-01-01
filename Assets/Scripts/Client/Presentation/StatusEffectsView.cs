@@ -6,7 +6,7 @@ using UnityEngine;
 namespace MiniChess.Client.Presentation
 {
     /// <summary>
-    /// 상태 이펙트를 재생한다. 상태별 이펙트는 StatusVisual 에서 찾고, 상태를 건 유닛(EffectCaster)의 풀에서 꺼낸다.
+    /// 상태 이펙트를 재생한다. 상태별 이펙트는 StatusEffectCatalog 에서 찾고, 상태를 건 유닛(EffectCaster)의 풀에서 꺼낸다.
     ///   - 걸림/풀림(PlayApplied/PlayRemoved): 걸린 유닛 자리에서 한 번 재생한다(그 유닛의 풀).
     ///   - 반응(PlayReaction): 상태가 걸린 유닛 → 상태를 건 유닛으로 재생한다(호위: 보호 대상 → 호위자).
     /// </summary>
@@ -17,7 +17,7 @@ namespace MiniChess.Client.Presentation
 
         private EffectCasterRegistry _casters;
         private UnitsView _units;
-        private StatusVisualCatalog _statusVisuals;
+        private StatusEffectCatalog _statusEffects;
 
         public void Initialize(EffectCasterRegistry casters, UnitsView units)
         {
@@ -25,22 +25,22 @@ namespace MiniChess.Client.Presentation
             _units = units;
         }
 
-        /// <param name="statusVisuals">상태별 이펙트(전투 자원). null 이면 상태 이펙트를 재생하지 않는다.</param>
-        public void Build(StatusVisualCatalog statusVisuals)
+        /// <param name="statusEffects">상태별 이펙트(전투 자원). null 이면 상태 이펙트를 재생하지 않는다.</param>
+        public void Build(StatusEffectCatalog statusEffects)
         {
-            _statusVisuals = statusVisuals;
+            _statusEffects = statusEffects;
         }
 
         /// <summary>상태가 새로 걸린 순간의 이펙트를 걸린 유닛 자리에서 재생한다(봉인 → 굳기 경계를 따라 오르는 연기 링과 돌가루). 이펙트가 없거나 유닛이 보드에 없으면 재생하지 않는다.</summary>
         public void PlayApplied(string statusId, int targetId)
         {
-            PlayOnUnit(_statusVisuals != null ? _statusVisuals.Find(statusId)?.ApplyEffect : null, targetId);
+            PlayOnUnit(_statusEffects != null ? _statusEffects.Find(statusId)?.ApplyEffect : null, targetId);
         }
 
         /// <summary>상태가 풀린 순간의 이펙트를 걸렸던 유닛 자리에서 재생한다(봉인 → 대리석 조각).</summary>
         public void PlayRemoved(string statusId, int targetId)
         {
-            PlayOnUnit(_statusVisuals != null ? _statusVisuals.Find(statusId)?.RemoveEffect : null, targetId);
+            PlayOnUnit(_statusEffects != null ? _statusEffects.Find(statusId)?.RemoveEffect : null, targetId);
         }
 
         private void PlayOnUnit(CastEffect prefab, int targetId)
@@ -60,7 +60,7 @@ namespace MiniChess.Client.Presentation
         /// </summary>
         public float PlayReaction(string statusId, int targetId, int sourceId)
         {
-            LineEffect prefab = _statusVisuals != null ? _statusVisuals.Find(statusId)?.ReactionEffect : null;
+            LineEffect prefab = _statusEffects != null ? _statusEffects.Find(statusId)?.ReactionEffect : null;
             if (prefab == null || _casters == null || _units == null)
                 return 0f;
             if (!_units.TryGetView(targetId, out UnitView target) || !_units.TryGetView(sourceId, out UnitView source))

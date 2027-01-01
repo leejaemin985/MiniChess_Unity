@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a95e7c3ba4e77e08dcd93ad07a094d6d, type: 3}
+  m_Name: BattleCommon
+  m_EditorClassIdentifier: 
+  fieldEffects: {fileID: 11400000, guid: bd393f3dc0487b84da6681840ed1e25f, type: 2}
+  statusEffects: {fileID: 11400000, guid: f4186054146f715fc91feea01cd5efa1, type: 2}
+  basicAttackEffect: {fileID: 2180478952364729171, guid: 74196e2ddc0552d4da604df8f17c894d, type: 3}
+  sharedShield: {fileID: 9027078182666480223, guid: 5bc15b9b76a57e5449da725078f20531, type: 3}
+  spawnLight: {fileID: 4102233445566778805, guid: ece49161a2e5bee38610a2066f1880d2, type: 3}
+  hpToken: {fileID: 100000, guid: 59ab0243842a48bfbc634e9a4ccc6445, type: 3}
+  apToken: {fileID: 100000, guid: cfe1834017034edc970e1bc9053d1669, type: 3}

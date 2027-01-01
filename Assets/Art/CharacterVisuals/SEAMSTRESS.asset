@@ -17,32 +17,3 @@ MonoBehaviour:
   illustration: {fileID: 21300000, guid: 79206c58778e13040b2a5f4285eda08e, type: 3}
   faceCenter: {x: 0.4875, y: 0.72291666}
   faceSize: 0.28
-  bodyPrefab: {fileID: 7119488382743732208, guid: 59d783c6ecc0b384996d13d3181e4dfb, type: 3}
-  animatorController: {fileID: 22100000, guid: 576337f80e50b7e45817c256b14c4bac, type: 2}
-  weaponPrefab: {fileID: 2124514505393277440, guid: 598b8a9c379b9d548a5c786ce492ad3f, type: 3}
-  offHandWeaponPrefab: {fileID: 0}
-  companions:
-  - prefab: {fileID: 2464635380445138148, guid: 14937b91e2fde80459d8a5ce1e958f12, type: 3}
-    localPosition: {x: 0, y: 0, z: 0}
-    localEulerAngles: {x: 0, y: 0, z: 0}
-    followBone: 0
-    bone: 0
-  installStance:
-    enabled: 0
-    stowBone: 0
-    stowPosition: {x: 0, y: 0, z: 0}
-    stowEulerAngles: {x: 0, y: 0, z: 0}
-    deployPrefab: {fileID: 0}
-    deployPosition: {x: 0, y: 0, z: 0}
-    deployEulerAngles: {x: 0, y: 0, z: 0}
-    bodyPosition: {x: 0, y: 0, z: 0}
-    bodyYaw: 0
-  basicAttackEffect: {fileID: 6636270423551644939, guid: f0ac45f53672cf649b0eb0fc58e56b8e, type: 3}
-  basicAttackProjectile: {fileID: 0}
-  summonBodyMaterial: {fileID: 0}
-  summonAura: {fileID: 0}
-  summonSpawnEffect: {fileID: 0}
-  summonAppearDelay: 0.25
-  summonAppearTime: 0.35
-  summonVanishEffect: {fileID: 0}
-  summonBasicAttackEffect: {fileID: 0}

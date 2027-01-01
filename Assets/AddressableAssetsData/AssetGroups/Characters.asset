@@ -1,0 +1,85 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: Characters
+  m_EditorClassIdentifier: 
+  m_GroupName: Characters
+  m_Data:
+    m_SerializedData: []
+  m_GUID: 65260e8d61850ec4b9e071db8bfdbe11
+  m_SerializeEntries:
+  - m_GUID: 0c1bc9885426f37eebad6caf3a56ec74
+    m_Address: Character/SCYTHE
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 46fd42f41afa8b0072613180c1355205
+    m_Address: Character/CHEMIST
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 6f82cf9c25dcb31ee0ef852d16339c4d
+    m_Address: Character/ASSASSIN
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 79bd6e19e4c48909fb54b6a681585932
+    m_Address: Character/CHAIN_GUARD
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7bb77c70b0f1fb6e9de754f4d5524329
+    m_Address: Character/WARRIOR
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 7c5a8ec2fb182f30281b852ac6a811af
+    m_Address: Character/ARCHER
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 88577bc751a52c2902c731b474b5902c
+    m_Address: Character/SEAMSTRESS
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: b22dc3ce68c7aa8ce977538bc48d67c2
+    m_Address: Character/SCULPTOR
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c9fb896e1520d073952bbe09a70db9eb
+    m_Address: Character/MORTAR
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: cadf40924f706a8d2031c55498be5f07
+    m_Address: Character/GARDENER
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d0d865d984bfe86a6f54176026de4bc8
+    m_Address: Character/INQUISITOR
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ef7e25fe06f57cecbe6050193f034939
+    m_Address: Character/FLAME
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: c5978b8ccd998f6499aa7c39bedd16e9, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: 64ad8c6fcb564124fa95d9f875484edf, type: 2}
+    - {fileID: 11400000, guid: a92ae5482ab9afa4da178ea81d472d55, type: 2}

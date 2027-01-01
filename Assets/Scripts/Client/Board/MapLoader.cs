@@ -10,10 +10,10 @@ namespace MiniChess.Client.Board
 {
     /// <summary>
     /// 맵 씬을 불러와 경기에 쓸 판 정보를 꺼낸다(GameSession 에서 맵 준비를 떼어 낸 것).
-    ///   1. Load: 맵 씬을 지금 씬 위에 덧붙여(Additive) 불러오고, 그 씬의 MapSceneSettings 를 찾는다. 이미 불러온 맵이 있으면 먼저 내린다.
+    ///   1. Load: 맵 씬을 받아(ContentLoader) 지금 씬 위에 덧붙여(Additive) 불러오고, 그 씬의 MapSceneSettings 를 찾는다. 이미 불러온 맵이 있으면 먼저 내린다.
     ///      맵 씬을 활성 씬으로 해 그 맵의 하늘/주변광을 쓴다(햇빛/볼륨/배경 안개도 맵 씬에 있다). 불러오는 쪽 씬은 환경 설정을 갖지 않는다.
     ///   2. Prepare: 코어 보드와 맵 씬이 맞는지 검사하고(MapSceneSettings.Validate), 맵에 놓인 타일을 읽는 좌표 변환(BoardCoordinates)을 만든다.
-    /// 맵 씬은 Build Settings 의 씬 목록에 들어 있어야 불러올 수 있다.
+    /// 맵 씬은 Build Settings 의 씬 목록에 넣지 않는다(넣으면 기본 앱에 들어간다). 주소는 ContentAddress.Map 이고, 묶음은 에디터 메뉴 ContentGroupsMenu 가 만든다.
     /// 규칙/판정은 코어가 하므로, 검사에 실패한 맵으로는 경기를 시작하지 않는다(보이는 판과 판정이 어긋나므로).
     /// </summary>
     public class MapLoader : MonoBehaviour
@@ -21,6 +21,8 @@ namespace MiniChess.Client.Board
         [Tooltip("따로 정하지 않았을 때 불러올 맵 씬 이름.")]
         [SerializeField] private string defaultMapScene = "RuinsMap";
 
+        private ContentLoader _loader;
+        private string _address;
         private Scene _scene;
 
         /// <summary>불러온 맵 씬의 등록표. 불러오지 않았으면 null.</summary>
@@ -33,7 +35,7 @@ namespace MiniChess.Client.Board
         /// 맵 씬을 불러온다(코루틴). 끝나면 onLoaded 에 등록표를 넘긴다(불러오지 못했으면 null).
         /// 같은 씬이 이미 올라와 있으면 다시 불러오지 않는다.
         /// </summary>
-        public IEnumerator Load(string sceneName, Action<MapSceneSettings> onLoaded)
+        public IEnumerator Load(ContentLoader loader, string sceneName, Action<MapSceneSettings> onLoaded)
         {
             if (string.IsNullOrEmpty(sceneName))
                 sceneName = defaultMapScene;
@@ -47,24 +49,21 @@ namespace MiniChess.Client.Board
             IsLoading = true;
             yield return UnloadRoutine();
 
-            if (!Application.CanStreamedLevelBeLoaded(sceneName))
+            _loader = loader;
+            _address = ContentAddress.Map(sceneName);
+            yield return loader.LoadScene(_address);
+
+            _scene = loader.GetScene(_address);
+            Current = FindSettings(_scene);
+            IsLoading = false;
+            if (!_scene.IsValid())
             {
-                Debug.LogError($"[MapLoader] 맵 씬 '{sceneName}' 을 불러올 수 없음(Build Settings 의 씬 목록에 있는지 확인)");
-                IsLoading = false;
                 onLoaded?.Invoke(null);
                 yield break;
             }
 
-            AsyncOperation loading = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Additive);
-            yield return loading;
-
-            _scene = SceneManager.GetSceneByName(sceneName);
-            Current = FindSettings(_scene);
-            IsLoading = false;
-
             // 하늘/주변광/안개(RenderSettings)는 활성 씬의 것을 쓰므로 맵 씬을 활성으로 한다(맵마다 분위기가 다르고, 불러오는 씬은 영향을 주지 않게).
-            if (_scene.IsValid())
-                SceneManager.SetActiveScene(_scene);
+            SceneManager.SetActiveScene(_scene);
 
             if (Current == null)
                 Debug.LogError($"[MapLoader] 맵 씬 '{sceneName}' 에 MapSceneSettings 가 없음");
@@ -106,10 +105,8 @@ namespace MiniChess.Client.Board
             if (SceneManager.GetActiveScene() == _scene)
                 SceneManager.SetActiveScene(gameObject.scene);
 
-            AsyncOperation unloading = SceneManager.UnloadSceneAsync(_scene);
             _scene = default;
-            if (unloading != null)
-                yield return unloading;
+            yield return _loader.UnloadScene(_address);
         }
 
         private static MapSceneSettings FindSettings(Scene scene)
