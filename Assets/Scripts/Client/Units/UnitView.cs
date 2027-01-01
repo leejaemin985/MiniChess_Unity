@@ -70,7 +70,7 @@ namespace MiniChess.Client.Units
             view._recoil.SetParent(root.transform, false);
             view._body = UnitBody.Create(view._recoil, bodyPrefab, BodyHeight, BodyWidth, scale * unitScale);
             view._pickBodyTop = BodyHeight * scale * unitScale;
-            view._pickRadius = PickRadius * unitScale;
+            view._pickRadius = BodyPick.Radius * unitScale;
             view._overhead = UnitOverhead.Create(
                 root, unitScale, BodyHeight * scale, scale, unit.IsSummon, teamColor, ringColor, ringActedColor,
                 face, faceMask, frameShape, statusVisuals, statusStyle, sharedShield);
