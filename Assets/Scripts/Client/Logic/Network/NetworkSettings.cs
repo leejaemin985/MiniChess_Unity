@@ -13,16 +13,17 @@ namespace MiniChess.Client.Network
     public static class NetworkSettings
     {
         /// <summary>
-        /// 기본 서버의 호스트(IP 또는 도메인). 같은 PC 의 서버는 localhost 대신 127.0.0.1 을 쓴다:
+        /// 기본 서버의 호스트(IP 또는 도메인). 지금은 배포 서버의 임시 주소다. 정식 도메인이 생기면 이 값과 서버의 /etc/rune-server/address.env 를 같이 바꾸고 다시 빌드한다.
+        /// 개발 PC 의 서버(StartServer.bat)로 시험할 때는 Host "127.0.0.1", Port 5055, Scheme "ws" 로 잠깐 바꾼다. localhost 는 쓰지 않는다:
         /// 서버는 IPv4 로만 받는데 Windows 는 localhost 를 IPv6(::1)로 먼저 시도했다가 다시 시도해, 연결마다 약 2초 늦어진다.
         /// </summary>
-        public const string Host = "127.0.0.1";
+        public const string Host = "43-200-44-55.sslip.io";
 
-        /// <summary>기본 서버의 포트(서버를 켤 때의 포트, StartServer.bat).</summary>
-        public const int Port = 5055;
+        /// <summary>기본 서버의 포트. 배포 서버는 TLS 를 여는 프록시의 443, 개발 PC 의 서버는 5055(StartServer.bat).</summary>
+        public const int Port = 443;
 
         /// <summary>로비 연결의 스킴. "ws", 또는 서버 앞에 TLS 를 여는 프록시가 있으면 "wss"(HTTP 요청은 각각 http, https 가 된다).</summary>
-        public const string Scheme = "ws";
+        public const string Scheme = "wss";
 
         /// <summary>기본 서버의 로비 주소(ws://Host:Port/LobbyPath). 로그인, 계정 API, 방 목록, 인게임 주소를 모두 이 주소에서 만든다.</summary>
         public static string ServerUrl => $"{Scheme}://{Host}:{Port}/{ProtocolInfo.LobbyPath}";
@@ -34,8 +35,8 @@ namespace MiniChess.Client.Network
         /// </summary>
         public const string ContentUrl = "https://leejaemin-rune-skirmisher.s3.ap-northeast-2.amazonaws.com/resources";
 
-        /// <summary>서버 주소 입력 안내에 보이는 예시(같은 망의 다른 PC 의 서버).</summary>
-        public static string AddressExample => $"192.168.100.23:{Port}";
+        /// <summary>서버 주소 입력 안내에 보이는 예시(같은 망의 다른 PC 의 서버). 그 서버는 TLS 가 없어 기본 서버와 스킴이 다르므로 전체 주소로 적는다.</summary>
+        public static string AddressExample => $"ws://192.168.100.23:5055/{ProtocolInfo.LobbyPath}";
 
         /// <summary>WebSocket 연결을 여는 제한 시간(초). 넘으면 연결 실패로 본다.</summary>
         public const int ConnectTimeoutSeconds = 10;

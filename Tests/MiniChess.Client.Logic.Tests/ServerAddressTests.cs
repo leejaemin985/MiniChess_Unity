@@ -50,11 +50,12 @@ namespace MiniChess.Client.Tests
 
             Assert.True(ServerAddress.TryGetLobbyUri(NetworkSettings.ServerUrl, out Uri lobby));
             Assert.Equal((NetworkSettings.Host, NetworkSettings.Port, "/" + ProtocolInfo.LobbyPath), (lobby.Host, lobby.Port, lobby.AbsolutePath));
-            Assert.Equal($"{http}://{NetworkSettings.Host}:{NetworkSettings.Port}/{ProtocolInfo.PasswordLoginPath}",
-                ServerAddress.HttpUri(lobby, ProtocolInfo.PasswordLoginPath).ToString());
+            // 기본 포트(443)는 주소 문자열에서 빠지므로 Uri 로 비교한다.
+            Assert.Equal(new Uri($"{http}://{NetworkSettings.Host}:{NetworkSettings.Port}/{ProtocolInfo.PasswordLoginPath}"),
+                ServerAddress.HttpUri(lobby, ProtocolInfo.PasswordLoginPath));
 
             Assert.True(ServerAddress.TryResolve(NetworkSettings.ServerUrl, "192.168.100.23", out string lan));
-            Assert.Equal($"{NetworkSettings.Scheme}://192.168.100.23:{NetworkSettings.Port}/{ProtocolInfo.LobbyPath}", lan);
+            Assert.Equal(new Uri($"{NetworkSettings.Scheme}://192.168.100.23:{NetworkSettings.Port}/{ProtocolInfo.LobbyPath}"), new Uri(lan));
         }
 
         [Theory]
