@@ -73,7 +73,7 @@ namespace MiniChess.Client.UI
 
             KoreanFont.ApplyToDefaultTexts(gameObject);
             againText.text = ResultText.PlayAgain;
-            lobbyText.text = ResultText.ToLobby;
+            lobbyText.text = LoginProfile.Practice ? ResultText.ToStart : ResultText.ToLobby;
             againButton.onClick.AddListener(PlayAgain);
             lobbyButton.onClick.AddListener(() => _session.ReturnToLobby());
 

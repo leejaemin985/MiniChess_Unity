@@ -11,6 +11,7 @@ namespace MiniChess.Client.Bootstrap
     ///     기기에 기억해서 경기 씬으로 바로 플레이해도 마지막 닉네임을 쓴다. 기억한 것이 없거나 규칙에 맞지 않으면 "플레이어" 뒤에 숫자 넷을 붙여 만든다.
     ///   - Notice: 경기 씬에서 로그인 화면으로 돌려보낼 때(로그인 만료 등) 로그인 화면에 띄울 안내. 띄우면 지운다.
     ///   - RejoinMatch: 로그인 화면의 진행 중인 경기 알림에서 확인을 눌렀다. 경기 씬이 시작하면 로비를 거치지 않고 그 경기에 다시 들어가고(MatchMode.Rejoin) 지운다.
+    ///   - Practice: 로그인 화면의 연습하기를 눌렀다(서버 없이 봇과 둔다). 경기 씬이 로비를 거치지 않고 바로 로컬 경기를 시작하고, 로그인 씬으로 돌아갈 때 지운다.
     /// </summary>
     public static class LoginProfile
     {
@@ -22,6 +23,8 @@ namespace MiniChess.Client.Bootstrap
         public static string Notice { get; set; }
 
         public static bool RejoinMatch { get; set; }
+
+        public static bool Practice { get; set; }
 
         public static string Nickname
         {

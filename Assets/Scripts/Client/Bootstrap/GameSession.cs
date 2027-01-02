@@ -220,6 +220,9 @@ namespace MiniChess.Client.Bootstrap
 
         private void Start()
         {
+            // 화면을 잇기 전에 정해야 로비가 보이지 않고 서버에 방 목록도 묻지 않는다.
+            PreparePractice();
+
             // 둘 다 보드 하이라이트를 쓰므로, 상태 변경 시 선택(지우기) → 배치(다시 그리기) 순으로 처리되도록 이 순서로 초기화한다.
             selection.Initialize(this, screen.BoardInput, screen.BoardView, screen.UnitsView);
             placement.Initialize(this, screen.BoardInput, screen.BoardView, placementPreview);
@@ -236,6 +239,8 @@ namespace MiniChess.Client.Bootstrap
             StartCoroutine(OpenContent());
             StatusChanged?.Invoke();
             RejoinIfAsked();
+            if (LoginProfile.Practice)
+                StartLocal();
         }
 
         /// <summary>서버 없이 이 화면에서 경기를 시작한다(봇/한 화면 교대).</summary>

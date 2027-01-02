@@ -103,7 +103,7 @@ namespace MiniChess.Client.UI
             AddText(failure, "Message", LoadingText.Failed, 38f, 90f);
             Button retry = UiFactory.CreateButton(failure, "Retry", LoadingText.Retry, HudPalette.Confirm, () => _session.RetryContent());
             UiFactory.Place((RectTransform)retry.transform, center, new Vector2(-170f, -70f), new Vector2(310f, 96f));
-            Button leave = UiFactory.CreateButton(failure, "Leave", LoadingText.Leave, HudPalette.ButtonFill, () => _session.ReturnToLobby());
+            Button leave = UiFactory.CreateButton(failure, "Leave", LoginProfile.Practice ? ResultText.ToStart : LoadingText.Leave, HudPalette.ButtonFill, () => _session.ReturnToLobby());
             UiFactory.Place((RectTransform)leave.transform, center, new Vector2(170f, -70f), new Vector2(310f, 96f));
         }
 

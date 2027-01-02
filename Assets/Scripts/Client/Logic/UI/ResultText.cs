@@ -24,6 +24,9 @@ namespace MiniChess.Client.UI
         public const string PlayAgain = "다시 하기";
         public const string ToLobby = "로비로 이동";
 
+        /// <summary>연습(로비가 없다)에서 나가기. 로그인 화면으로 간다.</summary>
+        public const string ToStart = "처음으로";
+
         /// <summary>보는 사람이 한 팀이 아니면 이긴 팀을 축하하는 화면으로 본다(Win).</summary>
         public static MatchOutcome Outcome(GameState state, Team? soleLocalTeam)
         {

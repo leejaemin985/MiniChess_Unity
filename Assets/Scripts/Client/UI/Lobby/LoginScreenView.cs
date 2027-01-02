@@ -16,6 +16,7 @@ namespace MiniChess.Client.UI
     /// 답을 기다리는 동안은 SetBusy 로 막고, 실패 안내는 ShowMessage 로 띄운다.
     ///   - 회원가입을 누르면 로고는 그대로 두고 입력 묶음만 회원가입으로 바뀐다(부분 파일 LoginScreenView.SignUp).
     ///   - 비밀번호 찾기는 준비 중 안내만 띄운다.
+    ///   - 연습하기(서버 없이 봇과 대전)를 누르면 PracticeRequested 로 알린다.
     ///   - 진행 중인 경기 알림 창(MatchInProgress)이 화면 위에 숨어 있다. 띄우고 답을 받는 것은 LoginEntry 가 한다.
     ///   - 입력칸에서 Tab 을 누르면 보이는 입력 묶음의 다음 칸으로, Shift+Tab 이면 앞 칸으로 넘어간다(끝에서는 처음으로 돌아간다).
     /// </summary>
@@ -39,6 +40,8 @@ namespace MiniChess.Client.UI
         [SerializeField] private Button loginButton;
         [SerializeField] private Button signUpButton;
         [SerializeField] private Button findPasswordButton;
+        [Tooltip("서버 없이 봇과 두는 연습 버튼.")]
+        [SerializeField] private Button practiceButton;
         [Tooltip("로그인 입력 아래의 안내 문구(실패, 준비 중). 잠깐 보였다가 흐려진다.")]
         [SerializeField] private TextMeshProUGUI notice;
 
@@ -76,6 +79,9 @@ namespace MiniChess.Client.UI
         /// <summary>가입을 눌렀고 아이디, 비밀번호, 비밀번호 확인이 규칙에 맞다. 다듬은 아이디와 비밀번호를 넘긴다.</summary>
         public event Action<string, string> SignUpRequested;
 
+        /// <summary>연습하기를 눌렀다.</summary>
+        public event Action PracticeRequested;
+
         /// <summary>진행 중인 경기 알림 창. Bind 가 숨겨 둔다.</summary>
         public MatchInProgressPopupView MatchInProgress => matchInProgressPopup;
 
@@ -90,6 +96,7 @@ namespace MiniChess.Client.UI
             loginButton.onClick.AddListener(OnLoginClicked);
             signUpButton.onClick.AddListener(OpenSignUp);
             findPasswordButton.onClick.AddListener(ShowPendingNotice);
+            practiceButton.onClick.AddListener(() => PracticeRequested?.Invoke());
             SetNoticeAlpha(notice, 0f);
 
             BindSignUp();

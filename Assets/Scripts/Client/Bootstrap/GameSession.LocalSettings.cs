@@ -72,6 +72,23 @@ namespace MiniChess.Client.Bootstrap
             return team == Team.Player1 ? player1BotSearch : player2BotSearch;
         }
 
+        /// <summary>
+        /// 로그인 화면에서 연습하기로 들어왔으면(LoginProfile.Practice) 로비 없이 사람(Player1)과 봇(Player2)의 로컬 경기로 정한다.
+        /// 로비의 설정 창을 거치지 않으므로 인스펙터의 조작, Quick Start, 테스트 모드 값은 쓰지 않는다(봇 난이도는 쓴다).
+        /// </summary>
+        private void PreparePractice()
+        {
+            if (!LoginProfile.Practice)
+                return;
+
+            online = false;
+            IsModeChosen = true;
+            quickStart = false;
+            SetControl(Team.Player1, PlayerControl.Human);
+            SetControl(Team.Player2, PlayerControl.Bot);
+            TestFreeAp = TestUnlimitedActions = TestUnlimitedZones = false;
+        }
+
         /// <summary>로컬 경기 설정: 인스펙터(인게임 설정 창이 바꾼 값 포함)의 Quick Start, 조작, 테스트 모드와 지금 켜진 콘텐츠.</summary>
         private LocalMatchSettings CreateLocalSettings()
         {

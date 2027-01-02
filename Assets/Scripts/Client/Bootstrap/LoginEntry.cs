@@ -12,6 +12,7 @@ namespace MiniChess.Client.Bootstrap
     /// 로비와 경기도 이 서버에 들어간다) 로그인한 것을 LoginProfile 에 넘긴 뒤 경기 씬(GameSession 이 있는 Battle)을 불러와 로그인 씬과 바꾼다. 불러오는 동안 로그인 화면은 그대로 보인다.
     /// 로그인했는데 이 계정의 경기가 진행 중이면(다른 곳에서 하던 경기, 앱을 껐다 켬) 진행 중인 경기 알림을 띄운다.
     /// 확인을 누르면 경기 씬에서 그 경기에 바로 다시 들어가고(LoginProfile.RejoinMatch), 닫기나 X 를 누르면 앱을 끈다.
+    /// 연습하기를 누르면 로그인하지 않고 경기 씬에서 바로 봇과 둔다(LoginProfile.Practice. 서버가 없어도 된다).
     /// 경기 씬에서 로그인 만료 등으로 돌아왔으면 그 안내(LoginProfile.Notice)를 띄운다.
     /// 에디터에서 경기 씬으로 바로 플레이하면 로그인을 건너뛰고 마지막 닉네임의 게스트 계정으로 들어간다.
     /// </summary>
@@ -33,6 +34,7 @@ namespace MiniChess.Client.Bootstrap
             loginScreen.Bind();
             loginScreen.LogInRequested += (loginId, password) => Submit(loginId, password, _account.LogInWithPassword);
             loginScreen.SignUpRequested += (loginId, password) => Submit(loginId, password, _account.SignUpWithPassword);
+            loginScreen.PracticeRequested += StartPractice;
             loginScreen.MatchInProgress.Confirmed += () => LoadBattle(rejoin: true);
             loginScreen.MatchInProgress.Dismissed += Quit;
 
@@ -72,6 +74,15 @@ namespace MiniChess.Client.Bootstrap
                 else
                     LoadBattle(rejoin: false);
             });
+        }
+
+        /// <summary>서버 없이 봇과 두는 경기를 바로 시작한다. 경기 씬을 불러오는 동안 화면을 막는다.</summary>
+        private void StartPractice()
+        {
+            loginScreen.SetBusy(true);
+            LoginProfile.Session = null;
+            LoginProfile.Practice = true;
+            LoadBattle(rejoin: false);
         }
 
         /// <summary>경기 씬을 불러온다. rejoin 이면 경기 씬이 시작하자마자 진행 중인 경기에 다시 들어간다.</summary>

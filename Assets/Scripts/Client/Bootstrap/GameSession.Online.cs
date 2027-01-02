@@ -76,6 +76,7 @@ namespace MiniChess.Client.Bootstrap
             _roomList.Cancel();
             _match.LeaveOnline();
             LoginProfile.Session = null;
+            LoginProfile.Practice = false;
             SceneManager.LoadScene(loginScene);
         }
 
@@ -139,9 +140,16 @@ namespace MiniChess.Client.Bootstrap
 
         /// <summary>
         /// 끝난 경기의 결과 화면을 닫고 로비(방 목록)로 간다. 온라인이면 다시 이은 대기방에서도 나간다. 경기 방식은 로비에서 다시 고른다.
+        /// 연습(LoginProfile.Practice)이면 로비가 없으므로 로그인 씬으로 돌아간다.
         /// </summary>
         public void ReturnToLobby()
         {
+            if (LoginProfile.Practice)
+            {
+                ReturnToLogin();
+                return;
+            }
+
             _match.LeaveOnline();
             online = false;
             IsModeChosen = false;
