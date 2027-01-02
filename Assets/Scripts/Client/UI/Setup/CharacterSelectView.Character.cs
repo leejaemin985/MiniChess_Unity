@@ -8,9 +8,11 @@ using UnityEngine;
 
 namespace MiniChess.Client.UI
 {
-    // 보고 있는 캐릭터: 일러스트, 짧은 이름과 소개, 평타와 스킬 타일, 고른 타일의 이름, 비용, 설명.
+    // 보고 있는 캐릭터: 일러스트, 짧은 이름, 역할, 키워드, 수치, 기본 공격과 스킬 타일, 고른 타일의 이름, 비용, 설명.
     public partial class CharacterSelectView
     {
+        private const string BasicAttackLabel = "기본 공격";
+
         private void RefreshCharacter()
         {
             CharacterDefinition character = Find(_focusedId);
@@ -19,12 +21,28 @@ namespace MiniChess.Client.UI
             Sprite art = visual != null ? visual.Illustration : null;
             illustration.gameObject.SetActive(art != null);
             if (art != null)
+            {
                 illustration.SetAnchored(art, visual.FaceCenter.y, illustrationFaceFromTop, Color.white);
+                PlaceIllustration(visual.FaceCenter.x);
+            }
 
             nameText.text = character != null ? character.Name : string.Empty;
-            taglineText.text = visual != null ? visual.Tagline : string.Empty;
+            roleText.text = character != null ? RoleText.Name(character.Role) : string.Empty;
+            keywordsText.text = visual != null ? visual.Keywords : string.Empty;
+            hpText.text = StatLabel(character?.MaxHp);
+            attackText.text = StatLabel(character?.Attack);
+            rangeText.text = StatLabel(character?.AttackRange);
 
             RefreshSkills(character);
+        }
+
+        /// <summary>얼굴(일러스트 가로 비율 faceX)이 정한 자리에 오게 옮긴다. 오른쪽이 비지 않는 한도 안에서.</summary>
+        private void PlaceIllustration(float faceX)
+        {
+            var rect = (RectTransform)illustration.transform;
+            float width = rect.rect.width;
+            float left = Mathf.Clamp(illustrationFaceX - faceX * width, column.rect.width - width, illustrationMaxLeft);
+            rect.anchoredPosition = new Vector2(left, rect.anchoredPosition.y);
         }
 
         /// <summary>평타 + 스킬 칸 + 추가 스킬 순. 캐릭터를 바꾸면 첫 스킬을 본다(스킬이 없으면 평타).</summary>
@@ -67,7 +85,7 @@ namespace MiniChess.Client.UI
                 Color border = i == _skillIndex ? selectedSkillBorderColor : skillBorderColor;
                 if (ids[i] == null)
                 {
-                    _skillTiles[i].Set("평타", string.Empty, _visuals != null ? _visuals.BasicAttackIcon : null, skillColor, border);
+                    _skillTiles[i].Set(BasicAttackLabel, string.Empty, _visuals != null ? _visuals.BasicAttackIcon : null, skillColor, border);
                     _skillTiles[i].SetArt(null, 0.5f, Color.white);
                     continue;
                 }
@@ -102,9 +120,9 @@ namespace MiniChess.Client.UI
             Team team = LineupTeam;
             if (skillId == null)
             {
-                skillNameText.text = "평타";
+                skillNameText.text = BasicAttackLabel;
                 skillCostText.text = CostLabel(_session.State.Rules.GetBasicAttackCost(team));
-                skillDescriptionText.text = $"공격력 {character.Attack?.ToString() ?? "?"}의 피해 · 사거리 {character.AttackRange?.ToString() ?? "?"}";
+                skillDescriptionText.text = $"공격력 {StatLabel(character.Attack)}의 피해 · 사거리 {StatLabel(character.AttackRange)}";
                 return;
             }
 
@@ -113,6 +131,8 @@ namespace MiniChess.Client.UI
             skillCostText.text = CostLabel(definition?.ApCost != null ? _session.State.Rules.GetSkillCost(team, definition) : (int?)null);
             skillDescriptionText.text = _skillDescriptions != null ? _skillDescriptions.Find(skillId) ?? string.Empty : string.Empty;
         }
+
+        private static string StatLabel(int? value) => value?.ToString() ?? "?";
 
         private static string CostLabel(int? cost) =>
             $"<color=#FFFFFF40>|</color>  {HudPalette.Diamond} {cost?.ToString() ?? "?"} AP";

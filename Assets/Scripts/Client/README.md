@@ -129,7 +129,7 @@
 
 ### 편성과 배치
 경기가 만들어지면 코어의 단계(`GamePhase`)를 따라 화면이 바뀐다. 두 단계의 확정 전 입력은 `PlacementDraft` 가 맡고, 확정한 편성은 경기 상태에서 읽는다.
-1. `Lineup`: 캐릭터 선택 화면(`CharacterSelectView`)에서 캐릭터와 스펠을 골라 확정한다(`TrySelectLineup`). 상대가 아직이면 고른 것을 잠그고 기다린다. 한 화면 교대는 선공 팀부터 차례로 고르고, 봇은 사람을 기다리지 않고 고른다. 상대 편성은 두 팀이 모두 확정할 때까지 코어가 숨긴다.
+1. `Lineup`: 캐릭터 선택 화면(`CharacterSelectView`)에서 캐릭터와 스펠을 골라 확정한다(`TrySelectLineup`). 카드를 누르면 정보만 보이고, 추가 버튼으로 편성에 넣는다. 빼기는 같은 버튼이나 편성 칸의 X 로 한다. 로컬 경기에서만 뒤로 가기로 로비에 나갈 수 있다. 상대가 아직이면 고른 것을 잠그고 기다린다. 한 화면 교대는 선공 팀부터 차례로 고르고, 봇은 사람을 기다리지 않고 고른다. 상대 편성은 두 팀이 모두 확정할 때까지 코어가 숨긴다.
 2. `Setup` 시작: 대진 화면(`VersusView`)이 두 팀의 편성과 스펠을 경기마다 한 번 보인다. 버튼을 누르거나 시간이 지나면 닫힌다. 배치 제한 시간은 그동안에도 흐른다.
 3. `Setup`: 배치 패널(`PlacementPanelView`)과 보드로 자리를 정하고(놓은 캐릭터는 고른 뒤 다른 칸을 누르거나 끌어서 옮기고, 다른 캐릭터의 칸이면 맞바꾼다. 놓은 캐릭터에서 시작한 한 손가락 끌기는 카메라를 돌리지 않는다), 상단 바(`TopBarView`)의 배치 완료 버튼으로 확정한다(`TryPlaceUnits`). 확정하면 얼굴 토큰을 바로 지우고, 유닛은 전투가 시작될 때까지 보이지 않는다. 두 팀이 모두 확정하면 `Battle` 이 시작된다.
 4. `Battle` 시작: 유닛이 두 팀 동시에, 팀마다 배치한 순서대로 한 명씩(`SpawnOrder`) 빛줄기와 함께 나타난다(`UnitSpawnView`, 모습과 시간은 `Art/Battle/Effects/FX_SpawnLight`). 다 나타날 때까지 행동 연출처럼 입력과 다음 갱신을 막는다(`BattlePresenter.Hold`). 이미 전투 중인 경기를 열면(재접속, 자동 배치) 하지 않는다.
@@ -166,7 +166,7 @@
 
 ### 표시 데이터와 이펙트
 - 표시 데이터는 카탈로그에서 코어 Id 로 찾는다. `GameContent` 가 불러 넘긴다(3장 9번).
-  - 캐릭터 정보(`CharacterVisual`, 캐릭터마다 따로 받음): 한 줄 소개, 일러스트, 얼굴 영역, 스킬 설명과 아이콘(`SkillVisual`). 화면은 받은 것을 `CharacterVisualCatalog`, `SkillDescriptionCatalog` 로 찾는다. 모두가 같이 쓰는 얼굴 모양과 행동 아이콘은 `CharacterCommonVisual`(기본 앱)
+  - 캐릭터 정보(`CharacterVisual`, 캐릭터마다 따로 받음): 키워드, 일러스트, 얼굴 영역, 스킬 설명과 아이콘(`SkillVisual`). 화면은 받은 것을 `CharacterVisualCatalog`, `SkillDescriptionCatalog` 로 찾는다. 모두가 같이 쓰는 얼굴 모양과 행동 아이콘은 `CharacterCommonVisual`(기본 앱)
   - 캐릭터 전투 자원(`CharacterBattleVisual`, 캐릭터마다 따로 받음): 몸체 프리팹, 애니메이터, 무기, 기본 공격 이펙트, 그 캐릭터 스킬의 이펙트
   - 스킬 이펙트(`SkillEffectCatalog`): 불러온 캐릭터들의 스킬 이펙트를 스킬 Id 로 찾는다. 범위 라인, 시전, 손 시전(한 손 또는 양손), 이동, 칸별 타격 같은 이펙트 종류
   - 칸 효과(`FieldEffectCatalog`), 상태 정보(`StatusVisualCatalog`: 이름, 아이콘, 색, 설명)와 상태 연출(`StatusEffectCatalog`: 몸체 머티리얼과 굳기/깨지기, 걸린 동안 애니메이션 멈춤, 걸릴 때/풀릴 때 이펙트), 스펠 아이콘과 색, 설명(`SpellVisualCatalog`)

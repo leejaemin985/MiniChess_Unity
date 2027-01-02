@@ -17,7 +17,7 @@ namespace MiniChess.Client.Bootstrap
             Spells = spells;
         }
 
-        /// <summary>캐릭터 소개, 일러스트, 얼굴, 평타와 스킬 시전 아이콘.</summary>
+        /// <summary>캐릭터 키워드, 일러스트, 얼굴, 평타와 스킬 시전 아이콘.</summary>
         public CharacterVisualCatalog Characters { get; }
 
         /// <summary>스킬 설명과 스킬 그림.</summary>

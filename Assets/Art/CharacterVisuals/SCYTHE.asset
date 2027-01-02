@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: SCYTHE
   m_EditorClassIdentifier: 
   characterId: SCYTHE
-  tagline: "\uADF8\uB9BC\uC790 \uBD84\uC2E0\uACFC \uD568\uAED8 \uBCA0\uC5B4 \uB118\uACA8\uC694"
+  keywords: "\uADFC\uC811 \xB7 \uBD84\uC2E0 \xB7 \uC704\uCE58 \uAD50\uD658"
   illustration: {fileID: 21300000, guid: d9d303bb7b7aa914695d9fcee78d2074, type: 3}
   faceCenter: {x: 0.45625, y: 0.82708335}
   faceSize: 0.37

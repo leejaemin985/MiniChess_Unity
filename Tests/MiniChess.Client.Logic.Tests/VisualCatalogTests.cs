@@ -71,6 +71,15 @@ namespace MiniChess.Client.Tests
             Assert.All(visuals, entry => Assert.Equal(entry.Id + ".asset", entry.File));
         }
 
+        [Fact]
+        public void EveryCharacter_HasKeywords()
+        {
+            List<(string File, string Id)> keywords = ReadIds("Assets/Art/CharacterVisuals", "keywords");
+
+            Assert.Equal(CoreIds.Get(CoreIdKind.Character).Count, keywords.Count);
+            Assert.DoesNotContain(keywords, entry => string.IsNullOrWhiteSpace(entry.Id));
+        }
+
         /// <summary>
         /// 스킬 설명과 이펙트는 그 스킬을 가진 캐릭터의 에셋에 있어야 한다. 다른 캐릭터에 두면 그 캐릭터를 받지 않았을 때 빠진다.
         /// </summary>

@@ -6,7 +6,7 @@ using UnityEngine;
 namespace MiniChess.Client.Visuals
 {
     /// <summary>
-    /// 캐릭터 하나의 정보(소개, 일러스트, 얼굴, 스킬 설명과 그림). 코어 캐릭터 Id 로 유닛과 연결한다(코어는 그림을 모른다).
+    /// 캐릭터 하나의 정보(키워드, 일러스트, 얼굴, 스킬 설명과 그림). 코어 캐릭터 Id 로 유닛과 연결한다(코어는 그림을 모른다).
     /// 캐릭터마다 한 묶음으로 로비에서부터 받는다(ContentAddress.CharacterInfo). 몸체, 무기, 이펙트를 여기서 가리키면 로비에서 함께 받게 되므로 CharacterBattleVisual 에 둔다.
     /// 얼굴은 일러스트 안의 정사각형 영역(중심 + 한 변 길이)으로 지정하며, 배경이 함께 보여도 된다.
     /// </summary>
@@ -15,8 +15,8 @@ namespace MiniChess.Client.Visuals
     {
         [SerializeField, CoreId(CoreIdKind.Character)] private string characterId;
 
-        [Tooltip("캐릭터 선택 화면에서 이름 아래 보일 한 줄 소개.")]
-        [SerializeField] private string tagline;
+        [Tooltip("캐릭터 선택 화면에서 역할 아래 보일 키워드. 예: 근접 · 분신 · 위치 교환")]
+        [SerializeField] private string keywords;
 
         [SerializeField] private Sprite illustration;
 
@@ -33,7 +33,7 @@ namespace MiniChess.Client.Visuals
 
         public string CharacterId => characterId;
 
-        public string Tagline => tagline;
+        public string Keywords => keywords;
         public Sprite Illustration => illustration;
         public IReadOnlyList<SkillVisual> Skills => skills;
 

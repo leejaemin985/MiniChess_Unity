@@ -7,7 +7,6 @@ using MiniChess.Client.Interaction;
 using MiniChess.Client.Visuals;
 using MiniChess.Core.Common;
 using MiniChess.Core.Data;
-using MiniChess.Core.Spells;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -16,21 +15,18 @@ namespace MiniChess.Client.UI
 {
     /// <summary>
     /// 캐릭터 선택 화면(프리팹 Resources/UI/CharacterSelect). 편성 단계 동안 화면 전체를 덮는다. 확정한 뒤에는 고른 것을 잠그고 상대를 기다린다.
-    ///   - 위: 역할 탭(전체/전투형/수호형/유틸형) + 그 역할의 캐릭터 카드(얼굴 영역, 넘치면 가로 스크롤).
-    ///   - 가운데: 보고 있는 캐릭터의 일러스트(얼굴이 카드 줄 바로 아래에 오게 자름)와 짧은 이름, 한 줄 소개.
-    ///   - 스킬: 평타 + 스킬 타일. 누른 타일의 이름/비용/설명을 아래에 보이고, 옆 스킬샷 칸은 비워 둔다.
-    ///   - 아래: 편성 칸(팀 인원만큼)과 스펠 칸(누르면 스펠 선택 창 SpellSelectView), 편성에 추가/빼기, 편성 확정(편성이 다 차고 스펠을 고르면).
-    ///   - 오른쪽 위: 편성 남은 시간(온라인, LineupTimerView).
+    ///   - 위: 뒤로 가기(로컬 경기만), 보고 있는 캐릭터의 일러스트와 짧은 이름, 역할, 키워드, 체력/공격력/사거리. 오른쪽 위는 편성 남은 시간(온라인, LineupTimerView).
+    ///   - 스킬: 기본 공격 + 스킬 타일. 누른 타일의 이름/비용/설명을 아래에 보이고, 옆 스킬샷 칸은 비워 둔다.
+    ///   - 가운데: 역할 탭(전체/전투형/수호형/유틸형) + 그 역할의 캐릭터 카드(한 줄에 다섯인 격자, 넘치면 세로 스크롤). 카드를 누르면 그 캐릭터를 본다(편성은 바뀌지 않는다).
+    ///   - 아래: 편성 칸(팀 인원만큼, X 로 뺀다)과 마름모 스펠 칸(고르면 빛난다. 누르면 스펠 선택 창 SpellSelectView), 보고 있는 캐릭터를 편성에 넣거나 빼는 버튼, 편성 확정(편성이 다 차고 스펠을 고르면).
+    /// 세로로 긴 화면에서는 구역이 시안의 높이까지 늘고, 그보다 남는 높이는 캐릭터 격자가 쓴다(프리팹의 LayoutElement).
     /// 편성과 스펠 고르기, 확정은 배치 모델(PlacementDraft: LineupDraft, ToggleLineup, SelectSpell, ConfirmLineup)이 하고, 두 팀이 모두 확정하면 대진 화면(VersusView)이 이어받는다.
     /// 모양은 프리팹에서 자유롭게 바꾸고, 아래 참조만 유지하면 된다.
-    /// 보고 있는 캐릭터(일러스트, 이름, 스킬 타일과 설명)는 부분 파일 CharacterSelectView.Character 에 있다.
+    /// 부분 파일: 보고 있는 캐릭터(일러스트, 이름, 스킬 타일과 설명)는 CharacterSelectView.Character, 편성 칸과 스펠 칸, 아래 버튼은 CharacterSelectView.Lineup.
     /// </summary>
     public partial class CharacterSelectView : MonoBehaviour
     {
         public const string ResourcePath = "UI/CharacterSelect";
-
-        private const string ConfirmLabel = "편성 확정";
-        private const string WaitingLabel = "상대가 고르는 중";
 
         /// <summary>탭 순서와 표시 이름. 코어의 Control(제어형)은 화면에서 유틸형으로 부른다. null 은 전체.</summary>
         private static readonly (CharacterRole? Role, string Label)[] TabRoles =
@@ -46,13 +42,15 @@ namespace MiniChess.Client.UI
         {
             public Button button;
             public TMP_Text label;
-            [Tooltip("고른 탭에만 켜는 강조(바탕 + 아래 화살표).")]
+            [Tooltip("고른 탭에만 켜는 강조(바탕 + 아래 선).")]
             public GameObject highlight;
         }
 
         [Tooltip("보이고 숨길 묶음(캔버스 아래 패널).")]
         [SerializeField] private GameObject panel;
         [SerializeField] private LineupTimerView timer;
+        [Tooltip("로비로 나가기. 온라인 경기는 편성 중에 나가는 규칙이 없어 숨긴다.")]
+        [SerializeField] private Button backButton;
 
         [Header("Tabs / Cards")]
         [Tooltip("순서: 전체, 전투형, 수호형, 유틸형.")]
@@ -65,10 +63,22 @@ namespace MiniChess.Client.UI
 
         [Header("Character")]
         [SerializeField] private CoverImage illustration;
-        [Tooltip("일러스트의 얼굴 높이(CharacterVisual 얼굴 중심)가 일러스트 영역 위에서 내려올 거리(UI 단위). 카드 줄 바로 아래에 얼굴이 오게 맞춘다.")]
-        [SerializeField] private float illustrationFaceFromTop = 170f;
+        [Tooltip("일러스트의 얼굴 높이(CharacterVisual 얼굴 중심)가 일러스트 영역 위에서 내려올 거리(UI 단위).")]
+        [SerializeField] private float illustrationFaceFromTop = 230f;
+        [Tooltip("일러스트의 얼굴이 올 가로 위치(내용 왼쪽 끝부터, UI 단위). 왼쪽의 이름과 수치를 가리지 않게 오른쪽에 둔다.")]
+        [SerializeField] private float illustrationFaceX = 690f;
+        [Tooltip("얼굴을 맞추느라 일러스트 왼쪽 끝이 갈 수 있는 가장 오른쪽(UI 단위). 더 가면 왼쪽이 비어 보인다.")]
+        [SerializeField] private float illustrationMaxLeft = 300f;
+        [Tooltip("일러스트 오른쪽 끝을 흐리는 그늘. 화면이 내용 폭(1080)보다 넓어 그림이 화면 가운데에서 끊길 때만 켠다.")]
+        [SerializeField] private GameObject illustrationRightShade;
+        [Tooltip("내용이 들어가는 가운데 열. 폭을 화면 폭과 비교한다.")]
+        [SerializeField] private RectTransform column;
         [SerializeField] private TMP_Text nameText;
-        [SerializeField] private TMP_Text taglineText;
+        [SerializeField] private TMP_Text roleText;
+        [SerializeField] private TMP_Text keywordsText;
+        [SerializeField] private TMP_Text hpText;
+        [SerializeField] private TMP_Text attackText;
+        [SerializeField] private TMP_Text rangeText;
 
         [Header("Skills")]
         [SerializeField] private Transform skillContainer;
@@ -90,8 +100,15 @@ namespace MiniChess.Client.UI
         [Tooltip("스펠을 고르기 전 스펠 칸에 보일 아이콘.")]
         [SerializeField] private Sprite emptySpellIcon;
         [SerializeField] private SpellSelectView spellSelect;
+        [Tooltip("보고 있는 캐릭터를 편성에 넣는 버튼. 이미 넣은 캐릭터면 빼는 버튼이 된다.")]
         [SerializeField] private Button addButton;
         [SerializeField] private TMP_Text addText;
+        [Tooltip("더하기 그림의 세로 막대. 빼는 버튼이면 꺼서 빼기 그림으로 보인다.")]
+        [SerializeField] private Image addIconVertical;
+        [SerializeField] private Image addIconHorizontal;
+        [SerializeField] private Color addColor = new Color32(0xFF, 0xD2, 0x5F, 0xFF);
+        [Tooltip("빼는 버튼의 바탕색. 편성 확정보다 눈에 덜 띄게 한다.")]
+        [SerializeField] private Color removeColor = new Color32(0x51, 0x39, 0x81, 0xFF);
         [SerializeField] private Button startButton;
         [SerializeField] private TMP_Text startText;
         [SerializeField] private Color buttonTextColor = new Color32(0x2A, 0x21, 0x12, 0xFF);
@@ -141,6 +158,7 @@ namespace MiniChess.Client.UI
             spellSelect.Bind(session);
             spellSelect.Confirmed += _placement.SelectSpell;
             spellSlot.Button.onClick.AddListener(OnSpellSlotClicked);
+            backButton.onClick.AddListener(_session.ReturnToLobby);
             addButton.onClick.AddListener(OnAddClicked);
             startButton.onClick.AddListener(OnStartClicked);
 
@@ -191,6 +209,8 @@ namespace MiniChess.Client.UI
 
         private void RefreshAll()
         {
+            backButton.gameObject.SetActive(!_session.IsOnline);
+            illustrationRightShade.SetActive(((RectTransform)panel.transform).rect.width > column.rect.width + 1f);
             RefreshTabs();
             RefreshCards();
             RefreshCharacter();
@@ -266,7 +286,7 @@ namespace MiniChess.Client.UI
         private void ResetCardScroll()
         {
             if (cardScroll != null)
-                cardScroll.horizontalNormalizedPosition = 0f;
+                cardScroll.verticalNormalizedPosition = 1f;
         }
 
         private void Focus(string characterId)
@@ -277,88 +297,6 @@ namespace MiniChess.Client.UI
             _focusedId = characterId;
             _skillIndex = DefaultSkillIndex(Find(characterId));
             RefreshAll();
-        }
-
-        #endregion
-
-        #region Lineup
-
-        private void RefreshLineup()
-        {
-            int required = _placement.RequiredCount;
-            while (_slots.Count < required)
-            {
-                int index = _slots.Count;
-                CharacterCardView slot = Instantiate(slotTemplate, slotContainer);
-                slot.name = $"Slot {index}";
-                slot.Button.onClick.AddListener(() => OnSlotClicked(index));
-                _slots.Add(slot);
-            }
-
-            IReadOnlyList<string> draft = _placement.LineupDraft;
-            for (int i = 0; i < _slots.Count; i++)
-            {
-                _slots[i].gameObject.SetActive(i < required);
-                if (i < draft.Count)
-                    _slots[i].Set(FindFace(draft[i]), null, draft[i] == _focusedId, false, true);
-                else
-                    _slots[i].SetEmpty();
-            }
-
-            string whose = TeamText.Whose(LineupTeam, _session.SoleLocalTeam);
-            lineupText.text = $"{whose} 편성  <color=#{ColorUtility.ToHtmlStringRGB(HudPalette.ApFilled)}>{draft.Count}</color> / {required}";
-
-            bool inLineup = _focusedId != null && draft.Contains(_focusedId);
-            addText.text = inLineup ? "편성에서 빼기" : "편성에 추가";
-            addButton.interactable = _placement.CanToggleLineup(Find(_focusedId));
-            startButton.interactable = _placement.CanConfirmLineup;
-            addText.color = addButton.interactable ? buttonTextColor : disabledButtonTextColor;
-            if (startText != null)
-            {
-                startText.text = _placement.IsWaitingForLineup ? WaitingLabel : ConfirmLabel;
-                startText.color = startButton.interactable ? buttonTextColor : disabledButtonTextColor;
-            }
-        }
-
-        private void RefreshSpellSlot()
-        {
-            string spellId = _placement.SpellId;
-            SpellDefinition spell = _session.Game.GetSpells().FirstOrDefault(s => s.Id == spellId);
-            if (spell == null)
-            {
-                spellSlot.SetEmpty(emptySpellIcon, _placement.IsLineupFull && _placement.NeedsSpell);
-                return;
-            }
-
-            SpellVisualCatalog visuals = _session.Content.Lobby.Spells;
-            Color color = Color.white;
-            Sprite icon = visuals != null ? visuals.FindIcon(spellId, out color) : null;
-            spellSlot.Set(spell.Name, icon, color, true);
-        }
-
-        private void OnSpellSlotClicked()
-        {
-            if (_placement.PickingTeam.HasValue)
-                spellSelect.Open(_placement.SpellId);
-        }
-
-        /// <summary>채워진 편성 칸을 누르면 그 캐릭터를 본다(빼기는 편성에서 빼기 버튼으로).</summary>
-        private void OnSlotClicked(int index)
-        {
-            if (index < _placement.LineupDraft.Count)
-                Focus(_placement.LineupDraft[index]);
-        }
-
-        /// <summary>보고 있는 캐릭터를 편성에 넣거나 뺀다. 바뀌면 Changed → Refresh 로 다시 그린다.</summary>
-        private void OnAddClicked()
-        {
-            _placement.ToggleLineup(Find(_focusedId));
-        }
-
-        private void OnStartClicked()
-        {
-            // 확정이 반영되면 Changed → Refresh 에서 다음 팀으로 넘어가거나, 상대를 기다리거나, 이 화면이 닫힌다.
-            _placement.ConfirmLineup();
         }
 
         #endregion

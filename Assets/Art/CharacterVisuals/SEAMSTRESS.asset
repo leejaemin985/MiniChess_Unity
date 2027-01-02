@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: SEAMSTRESS
   m_EditorClassIdentifier: 
   characterId: SEAMSTRESS
-  tagline: "\uC2E4\uB85C \uAE38\uC744 \uC787\uACE0 \uB9C9\uC544\uC694"
+  keywords: "\uC6D0\uAC70\uB9AC \xB7 \uAD00\uBB38 \xB7 \uC7A5\uC560\uBB3C"
   illustration: {fileID: 21300000, guid: 79206c58778e13040b2a5f4285eda08e, type: 3}
   faceCenter: {x: 0.4875, y: 0.72291666}
   faceSize: 0.28

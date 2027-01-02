@@ -12,15 +12,17 @@ namespace MiniChess.Client.UI
     {
         [SerializeField] private Button button;
         [SerializeField] private Image icon;
-        [Tooltip("스펠 이름. 아이콘만 보이는 편성 옆 스펠 칸은 비운다.")]
+        [Tooltip("스펠 이름. 비워도 된다.")]
         [SerializeField] private TMP_Text nameText;
+        [Tooltip("스펠을 고르기 전 이름 자리에 보일 글자(편성 옆 스펠 칸).")]
+        [SerializeField] private string emptyName;
         [SerializeField] private Image background;
         [SerializeField] private Image frame;
         [Tooltip("평소 테두리 그림(흰색, 9-slice).")]
         [SerializeField] private Sprite frameSprite;
         [Tooltip("고른 스펠의 굵은 테두리 그림(흰색, 9-slice).")]
         [SerializeField] private Sprite selectedFrameSprite;
-        [Tooltip("고른 스펠에만 켜는 표시(모서리 체크). 비워도 된다.")]
+        [Tooltip("고른 스펠에만 켜는 표시(모서리 체크, 편성 옆 스펠 칸은 빛번짐). 비워도 된다.")]
         [SerializeField] private GameObject selectedMark;
 
         [SerializeField] private Color backgroundColor = new Color32(0x18, 0x17, 0x1E, 0xFF);
@@ -41,7 +43,7 @@ namespace MiniChess.Client.UI
         /// <summary>고르기 전의 스펠 칸. required 면(나머지는 다 골랐음) 테두리를 강조한다.</summary>
         public void SetEmpty(Sprite sprite, bool required)
         {
-            Draw(string.Empty, sprite, emptyIconColor, false, required ? requiredFrameColor : frameColor);
+            Draw(emptyName, sprite, emptyIconColor, false, required ? requiredFrameColor : frameColor);
         }
 
         private void Draw(string spellName, Sprite sprite, Color iconColor, bool selected, Color border)

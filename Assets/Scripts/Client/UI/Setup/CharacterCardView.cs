@@ -6,7 +6,7 @@ namespace MiniChess.Client.UI
 {
     /// <summary>
     /// 캐릭터 선택 화면의 캐릭터 카드 하나(프리팹 템플릿): 얼굴 그림, 이름 띠, 테두리, 편성 표시.
-    /// 위쪽 캐릭터 격자와 아래 편성 칸이 함께 쓴다(편성 칸은 이름 없이 얼굴만, 비면 빈 칸 표시).
+    /// 캐릭터 격자와 아래 편성 칸이 함께 쓴다(편성 칸은 이름 없이 얼굴과 빼기 버튼만, 비면 빈 칸 표시).
     /// 모양은 프리팹에서 자유롭게 바꾸고, 아래 참조만 유지하면 된다.
     /// </summary>
     public class CharacterCardView : MonoBehaviour
@@ -19,12 +19,14 @@ namespace MiniChess.Client.UI
         [SerializeField] private TMP_Text nameText;
         [Tooltip("보고 있는 캐릭터면 강조색으로 칠할 테두리.")]
         [SerializeField] private Image frame;
-        [Tooltip("보고 있는 캐릭터면 켜는 바깥 빛. 비워도 된다.")]
+        [Tooltip("보고 있는 캐릭터면 켜는 굵은 테두리. 비워도 된다.")]
         [SerializeField] private GameObject glow;
         [Tooltip("편성에 넣은 캐릭터 표시. 비워도 된다.")]
         [SerializeField] private GameObject lineupBadge;
         [Tooltip("비어 있는 편성 칸 표시(옅은 테두리 등). 비워도 된다.")]
         [SerializeField] private GameObject emptyMark;
+        [Tooltip("편성 칸 모서리의 빼기(X) 버튼. 비워도 된다(격자 카드).")]
+        [SerializeField] private Button removeButton;
 
         [SerializeField] private Color frameColor = new Color(1f, 1f, 1f, 0.18f);
         [SerializeField] private Color focusedFrameColor = new Color32(0xF2, 0xC9, 0x6B, 0xFF);
@@ -33,12 +35,16 @@ namespace MiniChess.Client.UI
 
         public Button Button => button;
 
+        /// <summary>편성에서 빼는 버튼. 격자 카드에는 없다(null).</summary>
+        public Button RemoveButton => removeButton;
+
         /// <param name="faceSprite">얼굴 그림. null 이면 비운다.</param>
         /// <param name="displayName">이름 띠 글자. 이름 띠가 없는 카드(편성 칸)는 무시한다.</param>
-        /// <param name="focused">지금 보고 있는 캐릭터(강조 테두리 + 빛).</param>
+        /// <param name="focused">지금 보고 있는 캐릭터(강조 테두리).</param>
         /// <param name="inLineup">편성에 넣은 캐릭터.</param>
         /// <param name="available">편성에 쓸 수 있는 캐릭터. 아니면 얼굴을 어둡게 한다.</param>
-        public void Set(Sprite faceSprite, string displayName, bool focused, bool inLineup, bool available)
+        /// <param name="removable">지금 편성에서 뺄 수 있다(빼기 버튼을 보인다).</param>
+        public void Set(Sprite faceSprite, string displayName, bool focused, bool inLineup, bool available, bool removable = false)
         {
             face.gameObject.SetActive(faceSprite != null);
             if (faceSprite != null)
@@ -56,6 +62,8 @@ namespace MiniChess.Client.UI
                 lineupBadge.SetActive(inLineup);
             if (emptyMark != null)
                 emptyMark.SetActive(false);
+            if (removeButton != null)
+                removeButton.gameObject.SetActive(removable);
             button.interactable = true;
         }
 
@@ -72,6 +80,8 @@ namespace MiniChess.Client.UI
                 lineupBadge.SetActive(false);
             if (emptyMark != null)
                 emptyMark.SetActive(true);
+            if (removeButton != null)
+                removeButton.gameObject.SetActive(false);
             button.interactable = false;
         }
     }
