@@ -26,10 +26,40 @@ namespace MiniChess.Client.Common
         /// <summary>지금 불러오는 중인 것들의 주소. 진행률을 재는 대상이다. 모두 불러온 뒤 새로 시작하면 비우고 다시 모은다.</summary>
         private readonly HashSet<string> _batch = new HashSet<string>();
 
+        /// <summary>_batch 가 내려받을 바이트 수. 실패한 묶음은 그 순간 전체 크기에서 빠지므로 본 것 중 가장 큰 값을 쓴다(줄면 막대가 다 찬 것처럼 튄다).</summary>
+        private long _batchBytes;
+
         private bool _disposed;
 
-        /// <summary>지금 불러오는 것들의 진행률(0~1). 실패해 다시 해 보려고 기다리는 것은 0 으로 센다. 불러오는 것이 없으면 1.</summary>
-        public float Progress => _batch.Count == 0 ? 1f : _batch.Sum(ProgressOf) / _batch.Count;
+        /// <summary>
+        /// 지금 불러오는 것들의 진행률(0~1). 내려받는 것이 있으면 받은 바이트 기준이다(개수로 재면 작은 것만 받고도 거의 찬 것처럼 보인다). 없으면 개수 기준.
+        /// 실패해 다시 해 보려고 기다리는 것이 있으면 얼마나 받아야 할지 알 수 없어 0. 불러오는 것이 없으면 1.
+        /// </summary>
+        public float Progress
+        {
+            get
+            {
+                if (_batch.Count == 0)
+                    return 1f;
+
+                long total = 0;
+                long downloaded = 0;
+                float opened = 0f;
+                foreach (string address in _batch)
+                {
+                    if (!_handles.TryGetValue(address, out AsyncOperationHandle handle) || !handle.IsValid() || (handle.IsDone && !IsSucceeded(handle)))
+                        return 0f;
+
+                    DownloadStatus download = handle.GetDownloadStatus();
+                    total += download.TotalBytes;
+                    downloaded += download.DownloadedBytes;
+                    opened += handle.PercentComplete;
+                }
+
+                _batchBytes = Math.Max(_batchBytes, total);
+                return _batchBytes > downloaded ? (float)downloaded / _batchBytes : opened / _batch.Count;
+            }
+        }
 
         public bool IsLoaded(string address)
         {
@@ -135,7 +165,10 @@ namespace MiniChess.Client.Common
                 return;
 
             if (_batch.All(IsLoaded))
+            {
                 _batch.Clear();
+                _batchBytes = 0;
+            }
 
             _handles[address] = start(address);
             _batch.Add(address);
@@ -155,18 +188,6 @@ namespace MiniChess.Client.Common
         private static bool IsSucceeded(AsyncOperationHandle handle)
         {
             return handle.IsValid() && handle.IsDone && handle.Status == AsyncOperationStatus.Succeeded;
-        }
-
-        /// <summary>내려받는 것이 있으면 받은 바이트 기준(묶음 수로 재면 큰 묶음에서 멈춘 것처럼 보인다), 없으면 작업 기준.</summary>
-        private float ProgressOf(string address)
-        {
-            if (!_handles.TryGetValue(address, out AsyncOperationHandle handle) || !handle.IsValid())
-                return 0f;
-            if (handle.IsDone)
-                return handle.Status == AsyncOperationStatus.Succeeded ? 1f : 0f;
-
-            DownloadStatus download = handle.GetDownloadStatus();
-            return download.TotalBytes > 0 && !download.IsDone ? download.Percent : handle.PercentComplete;
         }
     }
 }
