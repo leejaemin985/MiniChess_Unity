@@ -97,6 +97,7 @@
 5. 맵과 직전 경기의 캐릭터는 로비로 나가도 남겨 두고(다시 하기), 다음 경기를 열 때 그 경기에 없는 캐릭터를 푼다.
 
 빌드할 때 `ContentBuildProcessor` 가 묶음을 새로 만든다. 웹이 아닌 빌드(Steam)는 모두 앱에 넣는다. 웹은 `NetworkSettings.ContentUrl` 이 비어 있으면 페이지와 같은 곳(`StreamingAssets`)에 두고, 주소가 있으면 앱에서 빼 그 주소에서 받는다(아래 게시와 같은 폴더가 나온다). 둘 다 첫 화면 데이터에는 들지 않고 필요할 때 받는다.
+휴대폰 브라우저의 메모리를 줄이려고 웹에서만 맵의 노멀과 거칠기 텍스처(`Assets/Art/Maps` 의 `_Normal`, `_Roughness`)를 절반 크기로 쓴다. 묶음을 맞출 때 `MapTextureWebSize` 가 텍스처의 WebGL 설정을 맞추므로 손으로 고치지 않는다. 휴대폰의 화면 해상도는 페이지 템플릿(`Assets/WebGLTemplates/MiniChessPWA/index.html`)이 2배까지로 제한한다.
 에디터에서는 묶음 없이 에셋을 바로 읽는다. 실제 묶음으로 확인하려면 메뉴 `MiniChess/Content/Build Content (Active Platform)` 을 돌리고 Addressables Groups 창의 Play Mode Script 를 Use Existing Build 로 바꾼다.
 
 ### 자원 맞추기

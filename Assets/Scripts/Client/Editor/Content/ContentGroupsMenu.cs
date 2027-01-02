@@ -19,6 +19,7 @@ namespace MiniChess.Client.Editor
     ///   - Characters: 캐릭터마다 한 묶음(CharacterBattleVisual)
     ///   - Maps: 맵 씬마다 한 묶음(Assets/Scenes 의 "...Map" 씬)
     ///   - Shared: 위 묶음 둘 이상이 같이 쓰는 에셋. 따로 묶지 않으면 묶음마다 복사되어 들어간다. 의존성을 보고 매번 다시 정한다.
+    /// 맵 텍스처의 웹용 크기도 함께 맞춘다(MapTextureWebSize).
     /// 묶음을 손으로 고치지 않는다(다시 돌리면 이 규칙대로 돌아간다). 앱에 넣을지 서버에서 받을지는 프로필이 정한다(ContentBuildProcessor).
     /// </summary>
     public static class ContentGroupsMenu
@@ -61,8 +62,9 @@ namespace MiniChess.Client.Editor
             // Unity 기본 셰이더의 묶음은 기본 그룹의 위치를 따른다. 다른 묶음과 함께 배포되도록 우리 그룹을 기본으로 둔다.
             settings.DefaultGroup = settings.FindGroup("Shared");
 
+            int resized = MapTextureWebSize.Apply();
             AssetDatabase.SaveAssets();
-            Debug.Log($"[ContentGroupsMenu] 캐릭터 {characters.Count}, 맵 {maps.Count}, 같이 쓰는 에셋 {shared.Count}");
+            Debug.Log($"[ContentGroupsMenu] 캐릭터 {characters.Count}, 맵 {maps.Count}, 같이 쓰는 에셋 {shared.Count}, 웹용 크기를 바꾼 맵 텍스처 {resized}");
         }
 
         private static void Configure(AddressableAssetSettings settings)

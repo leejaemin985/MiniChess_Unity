@@ -123,9 +123,8 @@
         container.className = "unity-mobile";
         canvas.className = "unity-mobile";
 
-        // To lower canvas resolution on mobile devices to gain some
-        // performance, uncomment the following line:
-        // config.devicePixelRatio = 1;
+        // 휴대폰 화면은 3배 이상으로 촘촘하다. 그대로 그리면 메모리와 그래픽 부담이 크므로 2배까지만 그린다.
+        config.devicePixelRatio = Math.min(window.devicePixelRatio || 1, 2);
 
 #if SHOW_DIAGNOSTICS
         // position the diagnostics icon in the corner on the canvas
