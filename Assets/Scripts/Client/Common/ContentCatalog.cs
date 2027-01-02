@@ -34,7 +34,9 @@ namespace MiniChess.Client.Common
         public const string PublishedRoot = "http://published.invalid";
 
         private const string SavedKey = "MiniChess.ContentCatalog";
-        private const float StallSeconds = 30f;
+
+        /// <summary>받는 중에 이 시간(초) 동안 아무것도 오지 않으면 끊고 다시 받는다.</summary>
+        private const int StallSeconds = 30;
         private const float UnloadSeconds = 10f;
         private static readonly float[] RetryDelays = { 1f, 3f };
 
@@ -246,6 +248,10 @@ namespace MiniChess.Client.Common
         /// <summary>목록의 묶음을 root 아래에서 받게 한다. 앱에 같은 것이 있으면 앱의 것을 읽는다.</summary>
         private static void AddPaths(ResourceLocationMap map, string root)
         {
+            // 묶음 설정의 기본값은 제한이 없어, 통신이 멈추면 실패하지도 않고 로딩 화면에 갇힌다. 이미 올린 목록에도 걸리도록 실행할 때 정한다.
+            foreach (IResourceLocation bundle in BundlesOf(map))
+                OptionsOf(bundle).Timeout = StallSeconds;
+
             foreach (IResourceLocation bundle in BundlesOf(map).Where(bundle => IsPublished(bundle) && !InApp.Contains(NameOf(bundle))))
                 Paths[NameOf(bundle)] = root + bundle.InternalId.Substring(PublishedRoot.Length).Replace('\\', '/');
         }
