@@ -5,6 +5,7 @@ using MiniChess.Client.Network;
 using MiniChess.Core.Controller;
 using MiniChess.Core.Events;
 using MiniChess.Core.State;
+using MiniChess.Protocol;
 using UnityEngine.SceneManagement;
 
 namespace MiniChess.Client.Bootstrap
@@ -37,8 +38,8 @@ namespace MiniChess.Client.Bootstrap
         /// <summary>자원을 받지 못해 멈췄는지. RetryContent 로 다시 받는다.</summary>
         public bool HasContentFailed { get; private set; }
 
-        /// <summary>받고 있는 자원의 진행률(0~1).</summary>
-        public float ContentProgress => _content?.Loader.Progress ?? 0f;
+        /// <summary>받고 있는 자원의 진행률(0~1). 자원 목록을 정하기 전에는 아직 받기 시작하지 않았으므로 0.</summary>
+        public float ContentProgress => _isContentOpen ? _content.Loader.Progress : 0f;
 
         /// <summary>받지 못한 자원을 다시 받는다.</summary>
         public void RetryContent()
@@ -72,11 +73,20 @@ namespace MiniChess.Client.Bootstrap
         private IEnumerator SyncContent()
         {
             _isSyncingContent = true;
-            yield return ContentCatalog.Prepare(_release.Current.FindAssets(ContentCatalog.Platform, ContentCatalog.Compatibility));
+            ContentAssets wanted;
+            do
+            {
+                wanted = PublishedAssets();
+                yield return ContentCatalog.Prepare(wanted);
+            }
+            while (!ContentAssets.AreSame(wanted, PublishedAssets())); // 준비하는 사이 서버가 다른 목록을 알렸으면 그것으로 다시 한다.
             _isSyncingContent = false;
             if (ContentCatalog.HasPending && Game == null && _pendingBegin == null && !HasConnection)
                 SceneManager.LoadScene(gameObject.scene.name);
         }
+
+        /// <summary>지금 게시된 콘텐츠가 이 앱에 알리는 자원 목록. 없으면 null(앱에 든 것).</summary>
+        private ContentAssets PublishedAssets() => _release.Current.FindAssets(ContentCatalog.Platform, ContentCatalog.Compatibility);
 
         /// <summary>로비에 있는 동안 켜진 캐릭터의 정보를 미리 받는다(콘텐츠를 받을 때마다 다시 불려 없는 것만 더 받는다). 덜 받았거나 실패한 것은 경기에 들어갈 때 PrepareStage 가 이어서 받는다.</summary>
         private void PrepareLobby()
