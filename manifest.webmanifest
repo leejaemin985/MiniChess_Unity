@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "MiniChess",
-  "short_name": "MiniChess",
-  "description": "MiniChess tactical battle game",
+  "name": "Rune Skirmisher",
+  "short_name": "Rune Skirmisher",
+  "description": "Rune Skirmisher tactical battle game",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",

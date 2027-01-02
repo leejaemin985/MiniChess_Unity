@@ -1,0 +1,147 @@
+<linker>
+  <assembly fullname="MiniChess.Client, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null">
+    <type fullname="MiniChess.Client.Board.MapEnvironment" preserve="all" />
+    <type fullname="MiniChess.Client.Board.MapSceneSettings" preserve="all" />
+    <type fullname="MiniChess.Client.Board.TokenView" preserve="all" />
+    <type fullname="MiniChess.Client.Bootstrap.BattleCommonAssets" preserve="all" />
+    <type fullname="MiniChess.Client.Units.SharedShield" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.BowString" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.ChainWeapon" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.CharacterBattleVisual" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.CharacterHandRig" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.CharacterVisual" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.CharacterWeapon" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.ChiselCrack" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.AimedShotEffect" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.BearTrapEffect" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.BearTrapInstallEffect" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.BearTrapRig" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.BearTrapSnapEffect" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.CastEffect" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.ChainBindEffect" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.ChainStrikeEffect" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.CompressedShellEffect" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.DashPathEffect" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.FieldEffect" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.FieldEffectCatalog" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.GrassFieldEffect" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.GuardLinkEffect" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.GuardRedirectEffect" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.HandCastEffect" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.HitEffect" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.HitLineEffect" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.MortarLaunchEffect" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.MortarStrikeEffect" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.PortalOpening" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.PortalRim" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.ProjectileEffect" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.PurifyEffect" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.SculptorHitEffect" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.SculptorStompEffect" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.ScytheSlashEffect" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.SeamstressHitEffect" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.ShadowCloneSpawnEffect" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.ShadowSwapEffect" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.ShieldBloomEffect" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.SnipeReticle" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.SpawnLightEffect" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.StatusBurstEffect" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.StatusEffectCatalog" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.StonePushEffect" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.ThreadPortalEffect" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.ThreadWebEffect" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.WeaponGhost" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.FloatingChisel" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.InstallStance" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.MagicThread" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.MortarMuzzle" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.NeedleFlight" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.PropSlamMotion" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.SpringBones" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.TwoBoneHandIK" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.WeaponTrail" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.WhipPoint" preserve="all" />
+    <type fullname="MiniChess.Client.Visuals.Effects.BearTrapRig/Jaw" preserve="nothing" serialized="true" />
+    <type fullname="MiniChess.Client.Visuals.Effects.FieldEffectCatalog/Entry" preserve="nothing" serialized="true" />
+    <type fullname="MiniChess.Client.Visuals.Effects.SpawnLightStyle" preserve="nothing" serialized="true" />
+    <type fullname="MiniChess.Client.Visuals.Effects.StatusEffectEntry" preserve="nothing" serialized="true" />
+    <type fullname="MiniChess.Client.Visuals.Effects.SkillEffectEntry" preserve="nothing" serialized="true" />
+    <type fullname="MiniChess.Client.Visuals.InstallStanceSettings" preserve="nothing" serialized="true" />
+    <type fullname="MiniChess.Client.Visuals.SpringBones/Capsule" preserve="nothing" serialized="true" />
+    <type fullname="MiniChess.Client.Visuals.SpringBones/Group" preserve="nothing" serialized="true" />
+    <type fullname="MiniChess.Client.Visuals.SpringBones/Settings" preserve="nothing" serialized="true" />
+    <type fullname="MiniChess.Client.Visuals.HideWindow" preserve="nothing" serialized="true" />
+    <type fullname="MiniChess.Client.Visuals.OffHandRelease" preserve="nothing" serialized="true" />
+    <type fullname="MiniChess.Client.Visuals.BodyCompanion" preserve="nothing" serialized="true" />
+    <type fullname="MiniChess.Client.Visuals.ShowWindow" preserve="nothing" serialized="true" />
+    <type fullname="MiniChess.Client.Visuals.TrailWindow" preserve="nothing" serialized="true" />
+    <type fullname="MiniChess.Client.Visuals.SkillVisual" preserve="nothing" serialized="true" />
+    <type fullname="MiniChess.Client.Board.MapSceneSettings/CellEntry" preserve="nothing" serialized="true" />
+  </assembly>
+  <assembly fullname="Unity.Addressables, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null" preserve="all">
+    <type fullname="UnityEngine.AddressableAssets.Addressables" preserve="all" />
+  </assembly>
+  <assembly fullname="Unity.RenderPipelines.Core.Runtime, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null">
+    <type fullname="UnityEngine.Rendering.Volume" preserve="all" />
+    <type fullname="UnityEngine.Rendering.VolumeProfile" preserve="all" />
+    <type fullname="UnityEngine.Rendering.BoolParameter" preserve="nothing" serialized="true" />
+    <type fullname="UnityEngine.Rendering.ClampedFloatParameter" preserve="nothing" serialized="true" />
+    <type fullname="UnityEngine.Rendering.ClampedIntParameter" preserve="nothing" serialized="true" />
+    <type fullname="UnityEngine.Rendering.ColorParameter" preserve="nothing" serialized="true" />
+    <type fullname="UnityEngine.Rendering.FloatParameter" preserve="nothing" serialized="true" />
+    <type fullname="UnityEngine.Rendering.MinFloatParameter" preserve="nothing" serialized="true" />
+    <type fullname="UnityEngine.Rendering.TextureParameter" preserve="nothing" serialized="true" />
+  </assembly>
+  <assembly fullname="Unity.RenderPipelines.Universal.Runtime, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null">
+    <type fullname="UnityEngine.Rendering.Universal.Bloom" preserve="all" />
+    <type fullname="UnityEngine.Rendering.Universal.ColorAdjustments" preserve="all" />
+    <type fullname="UnityEngine.Rendering.Universal.Tonemapping" preserve="all" />
+    <type fullname="UnityEngine.Rendering.Universal.UniversalAdditionalCameraData" preserve="all" />
+    <type fullname="UnityEngine.Rendering.Universal.UniversalAdditionalLightData" preserve="all" />
+    <type fullname="UnityEngine.Rendering.Universal.TemporalAA/Settings" preserve="nothing" serialized="true" />
+    <type fullname="UnityEngine.Rendering.Universal.DownscaleParameter" preserve="nothing" serialized="true" />
+    <type fullname="UnityEngine.Rendering.Universal.HDRACESPresetParameter" preserve="nothing" serialized="true" />
+    <type fullname="UnityEngine.Rendering.Universal.NeutralRangeReductionModeParameter" preserve="nothing" serialized="true" />
+    <type fullname="UnityEngine.Rendering.Universal.TonemappingModeParameter" preserve="nothing" serialized="true" />
+  </assembly>
+  <assembly fullname="Unity.ResourceManager, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null" preserve="all">
+    <type fullname="UnityEngine.ResourceManagement.ResourceProviders.AssetBundleProvider" preserve="all" />
+    <type fullname="UnityEngine.ResourceManagement.ResourceProviders.BundledAssetProvider" preserve="all" />
+    <type fullname="UnityEngine.ResourceManagement.ResourceProviders.InstanceProvider" preserve="all" />
+    <type fullname="UnityEngine.ResourceManagement.ResourceProviders.LegacyResourcesProvider" preserve="all" />
+    <type fullname="UnityEngine.ResourceManagement.ResourceProviders.SceneProvider" preserve="all" />
+  </assembly>
+  <assembly fullname="UnityEngine.AnimationModule, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null">
+    <type fullname="UnityEngine.AnimationClip" preserve="all" />
+    <type fullname="UnityEngine.Animator" preserve="all" />
+    <type fullname="UnityEngine.AnimatorOverrideController" preserve="all" />
+    <type fullname="UnityEngine.Avatar" preserve="all" />
+    <type fullname="UnityEngine.AvatarMask" preserve="all" />
+    <type fullname="UnityEngine.RuntimeAnimatorController" preserve="all" />
+  </assembly>
+  <assembly fullname="UnityEngine.CoreModule, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null">
+    <type fullname="UnityEngine.Camera" preserve="all" />
+    <type fullname="UnityEngine.Cubemap" preserve="all" />
+    <type fullname="UnityEngine.GameObject" preserve="all" />
+    <type fullname="UnityEngine.Light" preserve="all" />
+    <type fullname="UnityEngine.LightmapSettings" preserve="all" />
+    <type fullname="UnityEngine.LineRenderer" preserve="all" />
+    <type fullname="UnityEngine.Material" preserve="all" />
+    <type fullname="UnityEngine.Mesh" preserve="all" />
+    <type fullname="UnityEngine.MeshFilter" preserve="all" />
+    <type fullname="UnityEngine.MeshRenderer" preserve="all" />
+    <type fullname="UnityEngine.Object" preserve="all" />
+    <type fullname="UnityEngine.RenderSettings" preserve="all" />
+    <type fullname="UnityEngine.Shader" preserve="all" />
+    <type fullname="UnityEngine.SkinnedMeshRenderer" preserve="all" />
+    <type fullname="UnityEngine.Sprite" preserve="all" />
+    <type fullname="UnityEngine.SpriteRenderer" preserve="all" />
+    <type fullname="UnityEngine.Texture2D" preserve="all" />
+    <type fullname="UnityEngine.TrailRenderer" preserve="all" />
+    <type fullname="UnityEngine.Transform" preserve="all" />
+  </assembly>
+  <assembly fullname="UnityEngine.ParticleSystemModule, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null">
+    <type fullname="UnityEngine.ParticleSystem" preserve="all" />
+    <type fullname="UnityEngine.ParticleSystemRenderer" preserve="all" />
+  </assembly>
+</linker>
