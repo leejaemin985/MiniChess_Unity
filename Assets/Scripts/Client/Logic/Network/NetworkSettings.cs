@@ -32,7 +32,7 @@ namespace MiniChess.Client.Network
         /// 비우면 페이지와 같은 곳에서 받는다. 웹 말고는 자원이 모두 앱에 들어 있어 쓰지 않는다. 빌드할 때도 읽는다(ContentBuildProcessor. 게시할 때 assets.json 의 주소에도 쓴다).
         /// 배포한 뒤에 바뀐 자원은 이 값이 아니라 게임 서버가 알린 주소에서 받는다(ContentCatalog).
         /// </summary>
-        public const string ContentUrl = "";
+        public const string ContentUrl = "https://leejaemin-rune-skirmisher.s3.ap-northeast-2.amazonaws.com/resources";
 
         /// <summary>서버 주소 입력 안내에 보이는 예시(같은 망의 다른 PC 의 서버).</summary>
         public static string AddressExample => $"192.168.100.23:{Port}";

@@ -108,7 +108,7 @@
 - 자원은 이미 배포한 앱의 코드로 읽는다. 앱이 읽을 수 없게 바꿨으면 `ContentCatalog.Compatibility` 를 올리고 앱을 배포한다. 옛 앱은 자기 번호의 항목만 본다.
 - 에디터에서 묶음 없이 에셋을 바로 읽을 때는 맞추지 않는다.
 
-게시: 메뉴 `MiniChess/Content/Publish Content (Active Platform)` 이 `ServerData/{플랫폼}` 을 만든다.
+게시: 메뉴 `MiniChess/Content/Publish Content (Active Platform)` 이 `ServerData/{플랫폼}` 을 만든다. 지금 자원 서버는 S3 버킷(`NetworkSettings.ContentUrl`)이고, 올리는 키는 서버 저장소의 `.env`(`AWS_*`)에만 둔다.
 1. `assets.json` 을 뺀 전부를 폴더 모양 그대로 자원 서버에 올린다. 이전 파일은 지우지 않는다(아직 쓰는 앱이 있고, 되돌릴 때도 쓴다). 웹은 자원 서버가 CORS 를 열고, 묶음과 `catalog_*.json` 에 `Cache-Control: public, max-age=31536000, immutable` 을 붙여야 한다(웹은 Unity 가 묶음을 저장하지 않아, 없으면 방문할 때마다 다시 받는다. 이름에 해시가 있어 오래 저장해도 된다).
 2. `assets.json` 의 내용을 게임 서버의 게시 파일 `Assets` 에 넣는다(서버 README "켜진 콘텐츠"). `NetworkSettings.ContentUrl` 이 비어 있으면 `CatalogUrl` 앞에 자원 서버 주소를 붙인다.
 3. 플랫폼마다 따로 한다(`Windows`, `WebGL`). 앱을 새로 배포할 때도 같은 자원으로 게시한다. 하지 않으면 새 앱이 서버가 알린 옛 자원으로 돌아간다.
